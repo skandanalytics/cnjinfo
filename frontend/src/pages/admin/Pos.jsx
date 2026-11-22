@@ -383,9 +383,10 @@ export const Pos = () => {
     setShowTrackedOrderModal(false);
     setShowTablePicker(false);
 
+    const isPaid = ord?.payment_status === 'PAID' || ord?.paymentStatus === 'PAID' || ord?.is_paid;
     const rawStatus = String(ord?.backendStatus || ord?.status || '').toUpperCase();
-    if (rawStatus === 'COMPLETED' || rawStatus === 'CANCELLED') {
-      window.alert('This order has proceeded to bill and cannot be continued.');
+    if (rawStatus === 'COMPLETED' || rawStatus === 'CANCELLED' || isPaid) {
+      window.alert('This order has proceeded to bill or is paid and cannot be continued.');
       setParentOrder(null);
       return;
     }
@@ -563,9 +564,10 @@ export const Pos = () => {
           } else if (isContinue && activeOrderId) {
             staffJson(`/orders/${activeOrderId}/`).then((ord) => {
               if (ord) {
+                const isPaid = ord.payment_status === 'PAID' || ord.paymentStatus === 'PAID' || ord.is_paid;
                 const rawStatus = String(ord.status || '').toUpperCase();
-                if (rawStatus === 'COMPLETED' || rawStatus === 'CANCELLED') {
-                  window.alert('This order has proceeded to bill and cannot be continued.');
+                if (rawStatus === 'COMPLETED' || rawStatus === 'CANCELLED' || isPaid) {
+                  window.alert('This order has proceeded to bill or is paid and cannot be continued.');
                   setParentOrder(null);
                   return;
                 }
@@ -653,9 +655,10 @@ export const Pos = () => {
         } else if (isContinue && activeOrderId) {
           staffJson(`/orders/${activeOrderId}/`).then((ord) => {
             if (ord) {
+              const isPaid = ord.payment_status === 'PAID' || ord.paymentStatus === 'PAID' || ord.is_paid;
               const rawStatus = String(ord.status || '').toUpperCase();
-              if (rawStatus === 'COMPLETED' || rawStatus === 'CANCELLED') {
-                window.alert('This order has proceeded to bill and cannot be continued.');
+              if (rawStatus === 'COMPLETED' || rawStatus === 'CANCELLED' || isPaid) {
+                window.alert('This order has proceeded to bill or is paid and cannot be continued.');
                 setParentOrder(null);
                 return;
               }

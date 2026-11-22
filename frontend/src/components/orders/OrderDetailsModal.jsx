@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import formatCurrency from '../../utils/formatCurrency';
@@ -51,10 +51,11 @@ export const OrderDetailsModal = ({
   const [refundLoading, setRefundLoading] = useState(false);
   const [refundError, setRefundError] = useState('');
   const [notice, setNotice] = useState(null);
-  const [currentOrder, setCurrentOrder] = useState(order);
+  const [currentOrder, setCurrentOrder] = useState(order || null);
+  const loadedCouponOrderIdRef = useRef(null);
 
   useEffect(() => {
-    setCurrentOrder(order);
+    setCurrentOrder(order || null);
   }, [order]);
 
   useEffect(() => {
@@ -64,7 +65,50 @@ export const OrderDetailsModal = ({
     }
   }, [notice]);
 
-  const ord = currentOrder || order || {};
+  const activeOrder = currentOrder || order;
+  const targetOrderId = activeOrder?.parent_order_id || activeOrder?.parent_order || activeOrder?.id;
+
+  const loadEligibleCoupons = async () => {
+    const isPaidCheck = String(activeOrder?.payment_status || '').toUpperCase() === 'PAID' || String(activeOrder?.payment_status || '').toUpperCase() === 'COUNTER_PAID';
+    const isCompletedCheck = ['Completed', 'COMPLETED', 'Delivered', 'DELIVERED', 'Done', 'DONE', 'Settled', 'SETTLED'].includes(activeOrder?.status);
+    if (!targetOrderId || isPaidCheck || isCompletedCheck || String(activeOrder?.status || '').toLowerCase() === 'cancelled') {
+      return;
+    }
+    setCouponsLoading(true);
+    setCouponsError('');
+    try {
+      const { getOrderEligibleCoupons } = await import('../../services/adminApi');
+      const res = await getOrderEligibleCoupons(targetOrderId);
+      const list = Array.isArray(res?.coupons) ? res.coupons : [];
+      setAvailableCoupons(list);
+    } catch (err) {
+      console.error('Failed to load eligible coupons:', err);
+      setCouponsError('Failed to load coupons. Please try again.');
+    } finally {
+      setCouponsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen) {
+      loadedCouponOrderIdRef.current = null;
+      return;
+    }
+    const isPaidCheck = String(activeOrder?.payment_status || '').toUpperCase() === 'PAID' || String(activeOrder?.payment_status || '').toUpperCase() === 'COUNTER_PAID';
+    const isCompletedCheck = ['Completed', 'COMPLETED', 'Delivered', 'DELIVERED', 'Done', 'DONE', 'Settled', 'SETTLED'].includes(activeOrder?.status);
+    if (isOpen && activeOrder && !isPaidCheck && !isCompletedCheck && String(activeOrder?.status || '').toLowerCase() !== 'cancelled') {
+      if (loadedCouponOrderIdRef.current !== targetOrderId) {
+        loadedCouponOrderIdRef.current = targetOrderId;
+        loadEligibleCoupons();
+      }
+    }
+  }, [isOpen, targetOrderId, activeOrder?.payment_status, activeOrder?.status]);
+
+  if (!activeOrder && !isOpen) {
+    return null;
+  }
+
+  const ord = activeOrder || {};
 
   const isSub = Boolean(
     ord.parent_order_id ||
@@ -196,40 +240,7 @@ export const OrderDetailsModal = ({
     }
   };
 
-  const targetOrderId = currentOrder?.parent_order_id || currentOrder?.parent_order || currentOrder?.id;
 
-  const loadEligibleCoupons = async () => {
-    if (!targetOrderId || isPaid || isCompleted || String(currentOrder?.status || '').toLowerCase() === 'cancelled') {
-      return;
-    }
-    setCouponsLoading(true);
-    setCouponsError('');
-    try {
-      const { getOrderEligibleCoupons } = await import('../../services/adminApi');
-      const res = await getOrderEligibleCoupons(targetOrderId);
-      const list = Array.isArray(res?.coupons) ? res.coupons : [];
-      setAvailableCoupons(list);
-    } catch (err) {
-      console.error('Failed to load eligible coupons:', err);
-      setCouponsError('Failed to load coupons. Please try again.');
-    } finally {
-      setCouponsLoading(false);
-    }
-  };
-
-  const loadedCouponOrderIdRef = useRef(null);
-  useEffect(() => {
-    if (!isOpen) {
-      loadedCouponOrderIdRef.current = null;
-      return;
-    }
-    if (isOpen && currentOrder && !isPaid && !isCompleted && String(currentOrder.status || '').toLowerCase() !== 'cancelled') {
-      if (loadedCouponOrderIdRef.current !== targetOrderId) {
-        loadedCouponOrderIdRef.current = targetOrderId;
-        loadEligibleCoupons();
-      }
-    }
-  }, [isOpen, targetOrderId, isPaid, isCompleted, currentOrder?.status]);
 
   const handleSelectCoupon = (coupon) => {
     if (!coupon || !coupon.is_eligible) return;
@@ -411,7 +422,7 @@ export const OrderDetailsModal = ({
             <span>{isCompleted ? 'View E-Bill' : 'View Bill'}</span>
           </button>
 
-          {onContinueOrder && isDineIn && isActive && (
+          {onContinueOrder && isDineIn && isActive && !isPaid && (
             <button
               type="button"
               onClick={() => onContinueOrder(currentOrder)}

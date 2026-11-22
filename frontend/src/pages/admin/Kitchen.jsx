@@ -591,6 +591,20 @@ export const Kitchen = () => {
         {/* 4 Kanban Columns with Solid Color Headers (Matches Reference Screenshot 3) */}
         {loading ? (
           <Loader />
+        ) : !hasAnyActiveTickets && activeBranchFilteredOrders.length === 0 ? (
+          <div className="card border-0 rounded-4 shadow-xs bg-white p-5 text-center my-4">
+            <div className="rounded-circle d-inline-flex align-items-center justify-content-center mx-auto mb-3" style={{ width: '64px', height: '64px', backgroundColor: '#F8FAFC', color: '#94A3B8' }}>
+              <FiShoppingBag size={28} />
+            </div>
+            <h5 className="fw-bold text-dark mb-1">No Kitchen Orders Found</h5>
+            <p className="text-muted small mb-3">There are currently no active orders in the kitchen queue for this branch.</p>
+            <div>
+              <Button variant="outline-danger" className="rounded-pill px-4 btn-sm" onClick={() => fetchOrders(true)}>
+                <FiRefreshCw size={13} className="me-1.5" />
+                Check for Orders
+              </Button>
+            </div>
+          </div>
         ) : (
           <>
             {/* Mobile Stage Selector Tabs (Visible only on < 768px) */}

@@ -10,13 +10,20 @@ from uuid import uuid4
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 
+# pyrefly: ignore[missing-import]
 from apps.accounts.models import User
+# pyrefly: ignore[missing-import]
 from apps.branches.models import DiningTable
+# pyrefly: ignore[missing-import]
 from apps.carts.models import Cart
+# pyrefly: ignore[missing-import]
 from apps.carts.services import evaluate
+# pyrefly: ignore[missing-import]
 from apps.coupons.services import CouponError, redeem
+# pyrefly: ignore[missing-import]
 from apps.inventory.services import InsufficientStock, deduct_for_order, restore_for_order
 
+# pyrefly: ignore[missing-import]
 from apps.realtime.publish import publish_catalog_event
 from .models import Order, OrderItem, OrderStatusHistory
 from .pricing import PricingError, price_order
@@ -41,6 +48,7 @@ class OrderError(Exception):
 
 
 def _lines_of(cart):
+    # pyrefly: ignore[missing-import]
     from apps.orders.pricing import Line
     return [Line(i.food_id, i.quantity, [o.pk for o in i.options.all()], i.special_instructions)
             for i in cart.items.prefetch_related("options")]
@@ -86,6 +94,7 @@ def _invoice_contact(order):
         if p_chosen:
             method = max(p_chosen, key=lambda p: p.id).get_method_display()
     elif not method and hasattr(order, "continuations") and order.continuations.exists():
+        # pyrefly: ignore[missing-import]
         from apps.payments.models import Payment
         sub_payments = list(Payment.objects.filter(order__in=order.continuations.all()))
         s_succ = [p for p in sub_payments if p.status == "SUCCESS"]
@@ -267,9 +276,40 @@ def _owns_order(order, user):
     return order.customer_id == user.id or order.placed_by_id == user.id
 
 
+def is_continuation_eligible(order):
+    """Returns True only if an order session is currently active and eligible for continuation suborders.
+
+    A session is closed if:
+    1. Order type is not DINE_IN
+    2. Root or order status is CANCELLED or COMPLETED
+    3. Root or order payment_status is PAID
+    4. An invoice has been generated for the session (session billing / complete session)
+    """
+    if not order:
+        return False
+    root = order.parent_order if order.parent_order_id else order
+    if root.order_type != Order.Type.DINE_IN:
+        return False
+    if root.status in (Order.Status.CANCELLED, Order.Status.COMPLETED):
+        return False
+    if root.payment_status == Order.PaymentStatus.PAID:
+        return False
+    if order.status in (Order.Status.CANCELLED, Order.Status.COMPLETED):
+        return False
+    if order.payment_status == Order.PaymentStatus.PAID:
+        return False
+    # pyrefly: ignore[missing-import]
+    from apps.billing.models import Invoice
+    if Invoice.objects.filter(order=root).exists():
+        return False
+    return True
+
+
 @transaction.atomic
 def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_enabled=True, parent_order_id=None, customer_phone="", customer_name="", guest_token=None):
+    # pyrefly: ignore[missing-import]
     from apps.accounts.permissions import get_active_employee
+    # pyrefly: ignore[missing-import]
     from apps.accounts.scoping import can_access_branch
 
     is_authenticated = bool(user and getattr(user, 'is_authenticated', False))
@@ -287,6 +327,7 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
         cart = Cart.objects.select_for_update().filter(
             user=user, branch=branch, status=Cart.Status.ACTIVE).first()
     elif guest_token:
+        # pyrefly: ignore[missing-import]
         from apps.carts.services import hash_token
         cart = Cart.objects.select_for_update().filter(
             guest_token=hash_token(guest_token), branch=branch, status=Cart.Status.ACTIVE).first()
@@ -301,7 +342,10 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
     if parent_order_id:
         parent_order = Order.objects.select_for_update().filter(pk=parent_order_id).first()
         if parent_order:
-            if parent_order.status in (Order.Status.CANCELLED, Order.Status.COMPLETED):
+            root = parent_order.parent_order if parent_order.parent_order_id else parent_order
+            if root.id != parent_order.id:
+                root = Order.objects.select_for_update().get(pk=root.id)
+            if not is_continuation_eligible(root) or not is_continuation_eligible(parent_order):
                 if not assisted:
                     parent_order = None
                 else:
@@ -309,25 +353,17 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
             elif parent_order.branch_id != branch.id or parent_order.order_type != Order.Type.DINE_IN:
                 parent_order = None
             else:
-                root = parent_order.parent_order if parent_order.parent_order_id else parent_order
-                if root.id != parent_order.id:
-                    root = Order.objects.select_for_update().get(pk=root.id)
-                if root.status in (Order.Status.CANCELLED, Order.Status.COMPLETED):
-                    if not assisted:
-                        parent_order = None
-                    else:
-                        raise OrderError("This order has proceeded to bill and cannot be continued.", "continuation_closed", 400)
-                else:
-                    parent_order = root
-                    last_idx = Order.objects.filter(parent_order=parent_order).aggregate(models.Max('continuation_index'))['continuation_index__max'] or 0
-                    continuation_idx = last_idx + 1
-                    if parent_order.table_id and cart.table_id != parent_order.table_id:
-                        cart.table = parent_order.table
-                        cart.save(update_fields=['table'])
+                parent_order = root
+                last_idx = Order.objects.filter(parent_order=parent_order).aggregate(models.Max('continuation_index'))['continuation_index__max'] or 0
+                continuation_idx = last_idx + 1
+                if parent_order.table_id and cart.table_id != parent_order.table_id:
+                    cart.table = parent_order.table
+                    cart.save(update_fields=['table'])
 
     if cart.order_type in (Order.Type.TAKEAWAY, "SELF_SERVICE", getattr(Order.Type, "SELF_SERVICE", "SELF_SERVICE")):
         if parent_order:
             raise OrderError("Continuation orders must be Dine-In.", "invalid_order_type", 400)
+        # pyrefly: ignore[missing-import]
         from apps.carts.services import _branch_has_orderable_food
         if not _branch_has_orderable_food(branch):
             raise OrderError("Ordering is unavailable because no dishes are currently available.",
@@ -340,7 +376,7 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
             raise OrderError("Please select an available table for Dine-In.", "table_required", 400)
 
         # Automatic continuation detection: if no parent_order was specified, but there is an active
-        # Dine-In order for this table/branch that is not completed/cancelled, chain onto it
+        # Dine-In order for this table/branch that is not completed/cancelled/paid, chain onto it
         if parent_order is None and cart.table_id:
             active_root = (
                 Order.objects.select_for_update()
@@ -351,10 +387,11 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
                     parent_order__isnull=True,
                 )
                 .exclude(status__in=[Order.Status.CANCELLED, Order.Status.COMPLETED])
+                .exclude(payment_status=Order.PaymentStatus.PAID)
                 .order_by("-id")
                 .first()
             )
-            if active_root:
+            if active_root and is_continuation_eligible(active_root):
                 # Prevent cross-customer table reuse: another customer cannot arbitrarily piggyback
                 # unless they are the same customer or part of the same dining session.
                 is_same_customer = False
@@ -494,10 +531,15 @@ def _write_items(order, priced):
 @transaction.atomic
 def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=None, order_type=Order.Type.DINE_IN, coupon_code="", customer_phone="", customer_name="", mark_paid=False, payment_method="CASH", service_tax_enabled=True, parent_order_id=None):
     """Staff places a dine-in or takeaway order. The creator is the logged-in staff member."""
+    # pyrefly: ignore[missing-import]
     from apps.accounts.permissions import get_active_employee
+    # pyrefly: ignore[missing-import]
     from apps.accounts.scoping import can_access_branch
+    # pyrefly: ignore[missing-import]
     from apps.branches.models import Branch
+    # pyrefly: ignore[missing-import]
     from apps.orders.pricing import Line
+    # pyrefly: ignore[missing-import]
     from apps.payments.models import Payment
 
     emp = get_active_employee(staff_user)
@@ -517,15 +559,13 @@ def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=
     if parent_order_id:
         parent_order = Order.objects.select_for_update().filter(pk=parent_order_id).first()
         if parent_order:
-            if parent_order.status in (Order.Status.CANCELLED, Order.Status.COMPLETED):
-                raise OrderError("This order has proceeded to bill and cannot be continued.", "continuation_closed", 400)
-            if table_id and parent_order.table_id and parent_order.table_id != table_id:
-                raise OrderError("Cannot continue order on a different table.", "invalid_table", 400)
             root = parent_order.parent_order if parent_order.parent_order_id else parent_order
             if root.id != parent_order.id:
                 root = Order.objects.select_for_update().get(pk=root.id)
-            if root.status in (Order.Status.CANCELLED, Order.Status.COMPLETED):
-                raise OrderError("This order has proceeded to bill and cannot be continued.", "continuation_closed", 400)
+            if not is_continuation_eligible(root) or not is_continuation_eligible(parent_order):
+                raise OrderError("This order has proceeded to bill or is paid and cannot be continued.", "continuation_closed", 400)
+            if table_id and parent_order.table_id and parent_order.table_id != table_id:
+                raise OrderError("Cannot continue order on a different table.", "invalid_table", 400)
             parent_order = root
             last_idx = Order.objects.filter(parent_order=parent_order).aggregate(models.Max('continuation_index'))['continuation_index__max'] or 0
             continuation_idx = last_idx + 1
@@ -551,15 +591,19 @@ def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=
                     parent_order__isnull=True,
                 )
                 .exclude(status__in=[Order.Status.CANCELLED, Order.Status.COMPLETED])
+                .exclude(payment_status=Order.PaymentStatus.PAID)
                 .order_by("-id")
                 .first()
             )
-            if active_root:
+            if active_root and is_continuation_eligible(active_root):
                 parent_order = active_root
                 last_idx = Order.objects.filter(parent_order=parent_order).aggregate(models.Max('continuation_index'))['continuation_index__max'] or 0
                 continuation_idx = last_idx + 1
             else:
-                raise OrderError("Table is occupied.", "table_occupied", 409)
+                # The table was occupied from a prior session that has ended (paid, completed, or ready to clean).
+                # Start a new dining session as a fresh parent order without raising 409.
+                parent_order = None
+                continuation_idx = 0
         branch = table.branch
     elif order_type in (Order.Type.SELF_SERVICE, "SELF_SERVICE", getattr(Order.Type, "SELF_SERVICE", "SELF_SERVICE")):
         order_type = "SELF_SERVICE"
@@ -811,6 +855,7 @@ def reject_order(order_id, actor, scope="INDIVIDUAL", reason=""):
                 publish_order_event(ord_item)
 
         # Rule: remaining_session for coupon
+        # pyrefly: ignore[missing-import]
         from apps.coupons.models import CouponRedemption
         CouponRedemption.objects.filter(order=root).delete()
         root.coupon_discount_total = Decimal("0.00")
@@ -845,6 +890,7 @@ def reject_order(order_id, actor, scope="INDIVIDUAL", reason=""):
         all_valid = [root] + list(root.continuations.exclude(status=Order.Status.CANCELLED))
         valid_non_cancelled = [o for o in all_valid if o.status != Order.Status.CANCELLED]
         if not valid_non_cancelled or (root.id == order.id and not root.continuations.exclude(status=Order.Status.CANCELLED).exists()):
+            # pyrefly: ignore[missing-import]
             from apps.coupons.models import CouponRedemption
             CouponRedemption.objects.filter(order=root).delete()
             root.coupon_discount_total = Decimal("0.00")
@@ -858,6 +904,7 @@ def reject_order(order_id, actor, scope="INDIVIDUAL", reason=""):
                 session_dish_discount = sum((o.dish_discount_total for o in valid_non_cancelled), Decimal("0.00"))
                 qualifying = session_subtotal + session_customization - session_dish_discount
                 if c.min_order_amount and qualifying < c.min_order_amount:
+                    # pyrefly: ignore[missing-import]
                     from apps.coupons.models import CouponRedemption
                     CouponRedemption.objects.filter(order=root).delete()
                     root.coupon_discount_total = Decimal("0.00")
@@ -929,6 +976,7 @@ def change_status(order_id, new_status, actor, reason=""):
 
     if new_status == Order.Status.COMPLETED or (order.order_type == Order.Type.TAKEAWAY and new_status == Order.Status.SERVED):
         # E-bill after completion or takeaway serving.
+        # pyrefly: ignore[missing-import]
         from apps.billing.services import ensure_final_invoice
         try:
             ensure_final_invoice(order)

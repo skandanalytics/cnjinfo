@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useContext } from 'react';
+import React, { useEffect, useState, useContext, useRef } from 'react';
 import AdminLayout from '../../components/layout/AdminLayout';
 import PageHeader from '../../components/layout/PageHeader';
 import TableCard from '../../components/tables/TableCard';
@@ -13,6 +13,7 @@ import EmptyState from '../../components/common/EmptyState';
 import SearchBar from '../../components/common/SearchBar';
 import BranchRequiredState from '../../components/common/BranchRequiredState';
 import { tableService } from '../../services/tableService';
+import { tableCoordinator } from '../../services/tableCoordinator';
 import { useBranches } from '../../hooks/useBranches';
 import { productService } from '../../services/productService';
 import { menuService } from '../../services/menuService';
@@ -57,6 +58,8 @@ export const Tables = () => {
   const [trackingTable, setTrackingTable] = useState(null);
 
   const isFetchingRef = React.useRef(false);
+  const isSilentFetchingRef = React.useRef(false);
+  const silentDebounceTimerRef = React.useRef(null);
   const lastBranchRef = React.useRef(typeof window !== 'undefined' ? (localStorage.getItem('foodie_admin_selected_branch') || '') : '');
   const targetBranchIdRef = React.useRef(targetBranchId);
   React.useEffect(() => { targetBranchIdRef.current = targetBranchId; }, [targetBranchId]);
@@ -95,76 +98,73 @@ export const Tables = () => {
     return err.message || 'Tables could not be loaded.';
   };
 
-  const fetchTables = async () => {
-    if (isFetchingRef.current) return;
-    isFetchingRef.current = true;
-    setLoading(true);
-    setTablesLoadError('');
+  const checkHasDishes = async (branchId) => {
     try {
-      const data = await tableService.getTables(targetBranchId);
-      setTables(Array.isArray(data) ? data : []);
-    } catch (e) {
-      setTables([]);
-      setTablesLoadError(tablesAuthMessage(e));
-    }
-    try {
-      const [dishesData] = await Promise.all([
-        productService.getProducts(true, targetBranchId).catch(() => []),
-        menuService.getMenus(targetBranchId).catch(() => []),
-      ]);
+      const dishesData = await productService.getProducts(false, branchId).catch(() => []);
       const orderable = (dishesData || []).some((dish) => Number(dish.stock) > 0 && dish.status !== 'Out of Stock');
       setHasDishes(orderable);
     } catch {
       setHasDishes(true);
-    } finally {
-      setLoading(false);
-      isFetchingRef.current = false;
     }
   };
 
-  const fetchTablesSilently = async (branchIdOverride = undefined) => {
+  const fetchTables = (source = 'direct') => {
+    return tableCoordinator.scheduleRefresh(targetBranchIdRef.current, {
+      source: `Tables.jsx:${source}`,
+      force: true,
+      immediate: true,
+    });
+  };
+
+  const fetchTablesSilently = (branchIdOverride = undefined, source = 'silent') => {
     const branchToUse = branchIdOverride !== undefined ? branchIdOverride : targetBranchIdRef.current;
-    try {
-      const data = await tableService.getTables(branchToUse);
-      if (Array.isArray(data)) {
-        setTables(data);
-        setTablesLoadError('');
-      }
-    } catch (e) {
-      setTablesLoadError(tablesAuthMessage(e));
-    }
-    try {
-      const dishesData = await productService.getProducts(true, branchToUse).catch(() => []);
-      const orderable = (dishesData || []).some((dish) => Number(dish.stock) > 0 && dish.status !== 'Out of Stock');
-      setHasDishes(orderable);
-    } catch {
-      /* keep the last known dish availability */
-    }
+    return tableCoordinator.scheduleRefresh(branchToUse, {
+      source: `Tables.jsx:${source}`,
+      silent: true,
+      immediate: false,
+    });
   };
 
   useEffect(() => {
-    fetchTables();
-    const handleUpdated = () => fetchTablesSilently();
-    const handleBranchSync = (e) => {
-      const nextBranch = String(e?.detail?.branchId ?? localStorage.getItem('foodie_admin_selected_branch') ?? '');
-      if (lastBranchRef.current === nextBranch) return;
-      lastBranchRef.current = nextBranch;
-      const nextBranchId = (e?.detail?.branchId && e.detail.branchId !== 'ALL') ? Number(e.detail.branchId) : null;
-      setTargetBranchId(nextBranchId);
-      targetBranchIdRef.current = nextBranchId;
-      fetchTables();
+    tableCoordinator.initGlobalListeners();
+
+    const unsubscribe = tableCoordinator.subscribe((event) => {
+      if (event.type === 'start') {
+        if (!event.silent) {
+          setLoading(true);
+          setTablesLoadError('');
+        }
+      } else if (event.type === 'success') {
+        setTables(Array.isArray(event.data) ? event.data : []);
+        setTablesLoadError('');
+        setLoading(false);
+      } else if (event.type === 'error') {
+        if (!event.silent) {
+          setTables([]);
+          setTablesLoadError(tablesAuthMessage(event.error));
+        }
+        setLoading(false);
+      }
+    });
+
+    // Check orderable dishes once on mount
+    checkHasDishes(targetBranchIdRef.current);
+
+    // Initial table fetch
+    tableCoordinator.scheduleRefresh(targetBranchIdRef.current, {
+      source: 'Tables.jsx:mount',
+      immediate: true,
+      force: false,
+    });
+
+    const handleProductsUpdated = () => {
+      checkHasDishes(targetBranchIdRef.current);
     };
-    window.addEventListener('foodie_tables_updated', handleUpdated);
-    window.addEventListener('foodie_orders_updated', handleUpdated);
-    window.addEventListener('foodie_branch_selected', handleBranchSync);
-    window.addEventListener('foodie_data_sync_refetch', handleUpdated);
-    window.addEventListener('storage', handleUpdated);
+    window.addEventListener('foodie_products_updated', handleProductsUpdated);
+
     return () => {
-      window.removeEventListener('foodie_tables_updated', handleUpdated);
-      window.removeEventListener('foodie_orders_updated', handleUpdated);
-      window.removeEventListener('foodie_branch_selected', handleBranchSync);
-      window.removeEventListener('foodie_data_sync_refetch', handleUpdated);
-      window.removeEventListener('storage', handleUpdated);
+      unsubscribe();
+      window.removeEventListener('foodie_products_updated', handleProductsUpdated);
     };
   }, []);
 
@@ -367,11 +367,12 @@ export const Tables = () => {
   };
 
   const handleContinueFromModal = (ord) => {
+    const isPaid = ord?.payment_status === 'PAID' || ord?.paymentStatus === 'PAID' || ord?.is_paid;
     const rawStatus = String(ord?.backendStatus || ord?.status || '').toUpperCase();
-    if (rawStatus === 'COMPLETED' || rawStatus === 'CANCELLED') {
+    if (rawStatus === 'COMPLETED' || rawStatus === 'CANCELLED' || isPaid) {
       setTableNotice({
-        title: 'Session Billed',
-        message: 'This order has already proceeded to bill and cannot accept additional items.',
+        title: isPaid ? 'Session Paid' : 'Session Billed',
+        message: 'This order is paid or has already proceeded to bill and cannot accept additional items.',
       });
       return;
     }
@@ -410,12 +411,9 @@ export const Tables = () => {
     }
     const targetUrl = isAdmin ? '/admin/pos' : '/employee/pos';
     const activeOrderId = table.active_order_id || (table.active_order && table.active_order.id);
-    if ((table.status === 'Occupied' || table.status === 'OCCUPIED' || table.is_occupied) && activeOrderId) {
-      const rawStatus = String(table.active_order?.status || '').toUpperCase();
-      if (rawStatus === 'COMPLETED' || rawStatus === 'CANCELLED') {
-        // Open the order tracking modal so staff can see the completed order and view invoice
-        return handleTrackTableOrder(table);
-      }
+    const isPaid = table.active_order?.payment_status === 'PAID' || table.active_order?.paymentStatus === 'PAID' || table.active_order?.is_paid;
+    const rawStatus = String(table.active_order?.status || '').toUpperCase();
+    if ((table.status === 'Occupied' || table.status === 'OCCUPIED' || table.is_occupied) && activeOrderId && !isPaid && rawStatus !== 'COMPLETED' && rawStatus !== 'CANCELLED') {
       const activePhone = table.active_order?.customer_phone || table.active_order?.customerPhone || '';
       const activeName = table.active_order?.customer_name || table.active_order?.customerName || '';
       const params = new URLSearchParams();

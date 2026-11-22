@@ -200,10 +200,17 @@ export const OrderConfirmation = () => {
   const handleContinueOrder = async () => {
     if (!raw) return;
     const isTakeaway = raw.order_type === 'TAKEAWAY' || raw.orderType === 'Takeaway' || String(raw.table).toLowerCase() === 'takeaway';
+    const isPaid = raw.is_paid || raw.isPaid || String(raw.payment_status || raw.paymentStatus || '').toUpperCase() === 'PAID';
+    const isCompleted = ['COMPLETED', 'CANCELLED'].includes(String(raw.status || '').toUpperCase());
     if (!isTakeaway) {
-      const rootId = raw.parent_order_id || raw.parent_order || raw.id;
-      sessionStorage.setItem('foodie_parent_order_id', String(rootId));
-      localStorage.setItem('foodie_parent_order_id', String(rootId));
+      if (!isPaid && !isCompleted && !isBillConfirmed) {
+        const rootId = raw.parent_order_id || raw.parent_order || raw.id;
+        sessionStorage.setItem('foodie_parent_order_id', String(rootId));
+        localStorage.setItem('foodie_parent_order_id', String(rootId));
+      } else {
+        sessionStorage.removeItem('foodie_parent_order_id');
+        localStorage.removeItem('foodie_parent_order_id');
+      }
 
       let tid = raw.table_id || (typeof raw.table === 'object' ? raw.table?.id : (Number(raw.table) || null)) || raw.tableId;
       const tNum = raw.table_number || raw.tableNumber || (typeof raw.table === 'object' ? raw.table?.table_number || raw.table?.label : raw.table);

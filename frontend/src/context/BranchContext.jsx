@@ -42,6 +42,9 @@ export function BranchProvider({ children }) {
       return;
     }
     const val = String(nextBranchId || 'ALL');
+    if (val === selectedBranch) {
+      return;
+    }
     setSelectedBranchState(val);
     try {
       localStorage.setItem('foodie_admin_selected_branch', val);
@@ -58,7 +61,7 @@ export function BranchProvider({ children }) {
     window.dispatchEvent(new CustomEvent('foodie_inventory_updated'));
     window.dispatchEvent(new CustomEvent('foodie_offers_updated'));
     window.dispatchEvent(new CustomEvent('foodie_orders_updated'));
-  }, []);
+  }, [isSuperAdmin, user?.branchId, selectedBranch]);
 
   useEffect(() => {
     if (!isSuperAdmin && user?.branchId) {

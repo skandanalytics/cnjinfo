@@ -71,7 +71,7 @@ export const TrackOrderModal = ({
         Close
       </button>
       <div className="d-flex align-items-center gap-2">
-        {rawStatus !== 'COMPLETED' && rawStatus !== 'CANCELLED' && (
+        {!isPaid && rawStatus !== 'COMPLETED' && rawStatus !== 'CANCELLED' && (
           <button
             type="button"
             onClick={() => onContinueOrder && onContinueOrder(order)}

@@ -573,9 +573,16 @@ export const Home = () => {
 
   const handleContinueOrder = async (ord) => {
     if (!ord) return;
-    const rootId = ord.parent_order_id || ord.parent_order || ord.id;
-    sessionStorage.setItem('foodie_parent_order_id', String(rootId));
-    localStorage.setItem('foodie_parent_order_id', String(rootId));
+    const isPaid = ord.is_paid || ord.isPaid || String(ord.payment_status || ord.paymentStatus || '').toUpperCase() === 'PAID';
+    const isCompleted = ['COMPLETED', 'CANCELLED'].includes(String(ord.status || '').toUpperCase());
+    if (isPaid || isCompleted) {
+      sessionStorage.removeItem('foodie_parent_order_id');
+      localStorage.removeItem('foodie_parent_order_id');
+    } else {
+      const rootId = ord.parent_order_id || ord.parent_order || ord.id;
+      sessionStorage.setItem('foodie_parent_order_id', String(rootId));
+      localStorage.setItem('foodie_parent_order_id', String(rootId));
+    }
 
     let tableId = ord.table_id || ord.tableId || (typeof ord.table === 'object' ? ord.table?.id : null);
     const tableNumber = ord.table_number || ord.tableNumber || (typeof ord.table === 'object' ? ord.table?.table_number || ord.table?.label : ord.table);

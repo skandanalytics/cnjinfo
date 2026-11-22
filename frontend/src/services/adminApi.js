@@ -60,6 +60,17 @@ function roleToApi(role) {
 
 let branchMemo = null;
 
+let branchesCache = null;
+let branchesCacheTimestamp = 0;
+const BRANCHES_CACHE_TTL = 3000;
+let inFlightBranchesPromise = null;
+
+export function invalidateBranchesCache() {
+  branchesCache = null;
+  branchesCacheTimestamp = 0;
+  inFlightBranchesPromise = null;
+}
+
 export function cleanBranchParam(val) {
   if (val === null || val === undefined || typeof val === 'boolean') {
     return null;
@@ -120,7 +131,7 @@ export async function currentBranchId() {
       /* ignore */
     }
   }
-  const branches = listOf(await staffJson('/branches/'));
+  const branches = await listBranches();
   if (!branches.length) {
     throw new Error('Create a branch first to manage tables, meals, categories, employees, offers, and coupons.');
   }
@@ -188,44 +199,70 @@ export async function staffLogin(code, password) {
   return { token: data.access, refresh: data.refresh, user };
 }
 
-export async function syncStaffProfile() {
-  try {
-    const data = await staffJson('/auth/me/');
-    if (!data) return null;
-    const emp = data.employee;
-    const raw = sessionStorage.getItem('foodie_auth_admin') || localStorage.getItem('foodie_auth_admin');
-    let existing = {};
-    try { existing = JSON.parse(raw)?.user || {}; } catch {}
-    const updatedUser = {
-      ...existing,
-      id: data.id || existing.id,
-      name: data.name || existing.name,
-      phone: data.phone || existing.phone,
-      email: data.email || existing.email || '',
-      role: emp?.is_admin_level ? 'admin' : 'employee',
-      employeeCode: emp?.employee_code || existing.employeeCode || '',
-      designation: emp?.job_title || emp?.role || existing.designation || '',
-      department: emp?.department || existing.department || '',
-      branchId: emp?.branch?.id || null,
-      branchName: emp?.branch?.name || '',
-      backendRole: emp?.role || existing.backendRole || '',
-    };
-    const payload = JSON.stringify({ user: updatedUser, isAuthenticated: true });
-    sessionStorage.setItem('foodie_auth_admin', payload);
-    localStorage.setItem('foodie_auth_admin', payload);
-    if (updatedUser.branchId) {
-      branchMemo = updatedUser.branchId;
-      const bId = String(updatedUser.branchId);
-      sessionStorage.setItem('foodie_admin_selected_branch', bId);
-      localStorage.setItem('foodie_admin_selected_branch', bId);
-      sessionStorage.setItem('foodie_public_branch', bId);
-      localStorage.setItem('foodie_public_branch', bId);
-      window.dispatchEvent(new CustomEvent('foodie_branch_selected', { detail: { branchId: bId } }));
-    }
-    return updatedUser;
-  } catch (err) {
-    return null;
+let syncStaffProfilePromise = null;
+let lastSyncStaffProfileTime = 0;
+const SYNC_PROFILE_COOLDOWN = 5000;
+let lastSyncedUser = null;
+
+export async function syncStaffProfile(options = {}) {
+  const now = Date.now();
+  const force = Boolean(options?.force);
+  if (!force && lastSyncedUser && (now - lastSyncStaffProfileTime < SYNC_PROFILE_COOLDOWN)) {
+    return lastSyncedUser;
   }
+  if (!force && syncStaffProfilePromise) {
+    return syncStaffProfilePromise;
+  }
+
+  syncStaffProfilePromise = (async () => {
+    try {
+      const data = await staffJson('/auth/me/');
+      if (!data) return null;
+      const emp = data.employee;
+      const raw = sessionStorage.getItem('foodie_auth_admin') || localStorage.getItem('foodie_auth_admin');
+      let existing = {};
+      try { existing = JSON.parse(raw)?.user || {}; } catch {}
+      const updatedUser = {
+        ...existing,
+        id: data.id || existing.id,
+        name: data.name || existing.name,
+        phone: data.phone || existing.phone,
+        email: data.email || existing.email || '',
+        role: emp?.is_admin_level ? 'admin' : 'employee',
+        employeeCode: emp?.employee_code || existing.employeeCode || '',
+        designation: emp?.job_title || emp?.role || existing.designation || '',
+        department: emp?.department || existing.department || '',
+        branchId: emp?.branch?.id || null,
+        branchName: emp?.branch?.name || '',
+        backendRole: emp?.role || existing.backendRole || '',
+      };
+      const payload = JSON.stringify({ user: updatedUser, isAuthenticated: true });
+      sessionStorage.setItem('foodie_auth_admin', payload);
+      localStorage.setItem('foodie_auth_admin', payload);
+      lastSyncedUser = updatedUser;
+      lastSyncStaffProfileTime = Date.now();
+
+      if (updatedUser.branchId) {
+        branchMemo = updatedUser.branchId;
+        const bId = String(updatedUser.branchId);
+        const prevSelected = sessionStorage.getItem('foodie_admin_selected_branch') || localStorage.getItem('foodie_admin_selected_branch');
+        sessionStorage.setItem('foodie_admin_selected_branch', bId);
+        localStorage.setItem('foodie_admin_selected_branch', bId);
+        sessionStorage.setItem('foodie_public_branch', bId);
+        localStorage.setItem('foodie_public_branch', bId);
+        if (prevSelected !== bId) {
+          window.dispatchEvent(new CustomEvent('foodie_branch_selected', { detail: { branchId: bId } }));
+        }
+      }
+      return updatedUser;
+    } catch (err) {
+      return null;
+    } finally {
+      syncStaffProfilePromise = null;
+    }
+  })();
+
+  return syncStaffProfilePromise;
 }
 
 export async function staffLogout() {
@@ -279,12 +316,33 @@ function mapBranch(b) {
   };
 }
 
-export async function listBranches() {
-  const rows = listOf(await staffJson('/branches/'));
-  return rows.map(mapBranch);
+export async function listBranches(options = {}) {
+  const now = Date.now();
+  const force = Boolean(options?.force);
+  if (!force && branchesCache && (now - branchesCacheTimestamp < BRANCHES_CACHE_TTL)) {
+    return branchesCache;
+  }
+  if (!force && inFlightBranchesPromise) {
+    return inFlightBranchesPromise;
+  }
+
+  inFlightBranchesPromise = (async () => {
+    try {
+      const rows = listOf(await staffJson('/branches/'));
+      const mapped = rows.map(mapBranch);
+      branchesCache = mapped;
+      branchesCacheTimestamp = Date.now();
+      return mapped;
+    } finally {
+      inFlightBranchesPromise = null;
+    }
+  })();
+
+  return inFlightBranchesPromise;
 }
 
 export async function saveBranch(form, existingId) {
+  invalidateBranchesCache();
   const body = {
     name: form.name,
     address: form.address,
@@ -304,6 +362,7 @@ export async function saveBranch(form, existingId) {
     ? await staffJson(`/branches/${existingId}/`, { method: 'PATCH', body: JSON.stringify(body) })
     : await staffJson('/branches/', { method: 'POST', body: JSON.stringify(body) });
   branchMemo = null;
+  invalidateBranchesCache();
   if (data && data.id && form.status) {
     try {
       const savedStatusMap = JSON.parse(localStorage.getItem('foodie_branch_statuses') || '{}');
@@ -318,8 +377,10 @@ export async function saveBranch(form, existingId) {
 }
 
 export async function removeBranch(id) {
+  invalidateBranchesCache();
   const data = await staffJson(`/branches/${id}/`, { method: 'DELETE' });
   branchMemo = null;
+  invalidateBranchesCache();
   try {
     const selected = localStorage.getItem('foodie_admin_selected_branch');
     if (String(selected) === String(id)) {
@@ -363,23 +424,64 @@ function mapTable(t) {
   };
 }
 
+const inFlightTablesRequests = new Map();
+const tablesCache = new Map();
+const TABLES_CACHE_TTL = 1500; // 1.5s in-flight / near-instant deduplication
+
+export function invalidateTablesCache(branchId = null) {
+  if (branchId) {
+    const key = String(cleanBranchParam(branchId) || 'ALL');
+    tablesCache.delete(key);
+    tablesCache.delete('ALL');
+  } else {
+    tablesCache.clear();
+  }
+}
+
 export async function listTableViews() {
   return listOf(await staffJson('/table-views/'));
 }
 
 export async function listTables(branchId = null, options = {}) {
-  if (branchId === 'ALL' || options?.allowAll) {
-    return listOf(await staffJson('/tables/')).map(mapTable);
+  const allowAll = branchId === 'ALL' || options?.allowAll;
+  let targetBranch = allowAll ? 'ALL' : cleanBranchParam(branchId);
+  if (!allowAll && !targetBranch) {
+    targetBranch = getSelectedAdminBranch() || 'ALL';
   }
-  let targetBranch = cleanBranchParam(branchId);
-  if (!targetBranch) {
-    targetBranch = getSelectedAdminBranch();
+  const branchKey = String(targetBranch || 'ALL');
+  const now = Date.now();
+  const force = Boolean(options?.force);
+
+  // 1. Short-TTL cache check (1.5s)
+  if (!force && tablesCache.has(branchKey)) {
+    const entry = tablesCache.get(branchKey);
+    if (now - entry.timestamp < TABLES_CACHE_TTL) {
+      return entry.data;
+    }
   }
-  const query = targetBranch ? `?branch=${encodeURIComponent(targetBranch)}` : '';
-  return listOf(await staffJson(`/tables/${query}`)).map(mapTable);
+
+  // 2. In-flight request deduplication
+  if (!force && inFlightTablesRequests.has(branchKey)) {
+    return inFlightTablesRequests.get(branchKey);
+  }
+
+  const query = (branchKey !== 'ALL') ? `?branch=${encodeURIComponent(branchKey)}` : '';
+  const requestPromise = (async () => {
+    try {
+      const data = listOf(await staffJson(`/tables/${query}`)).map(mapTable);
+      tablesCache.set(branchKey, { data, timestamp: Date.now() });
+      return data;
+    } finally {
+      inFlightTablesRequests.delete(branchKey);
+    }
+  })();
+
+  inFlightTablesRequests.set(branchKey, requestPromise);
+  return requestPromise;
 }
 
 export async function createTable(data) {
+  invalidateTablesCache(data.branch);
   const branch = data.branch || await currentBranchId();
   const created = await staffJson('/tables/', {
     method: 'POST',
@@ -398,10 +500,12 @@ export async function createTable(data) {
     });
     created.status = 'RESERVED';
   }
+  invalidateTablesCache(branch);
   return mapTable(created);
 }
 
 export async function updateTable(id, data) {
+  invalidateTablesCache();
   let saved = await staffJson(`/tables/${id}/`, {
     method: 'PATCH',
     body: JSON.stringify({
@@ -416,6 +520,7 @@ export async function updateTable(id, data) {
       body: JSON.stringify({ status: tableStatusToApi(data.status) }),
     });
   }
+  invalidateTablesCache();
   return mapTable(saved);
 }
 
@@ -425,23 +530,29 @@ function tableStatusToApi(status) {
 }
 
 export async function updateTableStatus(id, status) {
+  invalidateTablesCache();
   const data = await staffJson(`/tables/${id}/set-status/`, {
     method: 'POST',
     body: JSON.stringify({ status: tableStatusToApi(status) }),
   });
+  invalidateTablesCache();
   return mapTable(data);
 }
 
 export async function cleanTable(id) {
+  invalidateTablesCache();
   const data = await staffJson(`/tables/${id}/clean/`, {
     method: 'POST',
     body: JSON.stringify({}),
   });
+  invalidateTablesCache();
   return mapTable(data);
 }
 
 export async function deleteTable(id) {
+  invalidateTablesCache();
   await staffJson(`/tables/${id}/`, { method: 'DELETE' });
+  invalidateTablesCache();
   return true;
 }
 
@@ -872,19 +983,53 @@ function mapCoupon(c) {
   };
 }
 
-export async function listCoupons(branchId = null) {
-  if (branchId === 'ALL') {
-    return listOf(await staffJson('/coupons/')).map(mapCoupon);
+const couponsCache = new Map();
+const inFlightCouponsRequests = new Map();
+const COUPONS_CACHE_TTL = 3000;
+
+export function invalidateCouponsCache() {
+  couponsCache.clear();
+  inFlightCouponsRequests.clear();
+}
+
+export async function listCoupons(branchId = null, options = {}) {
+  const allowAll = branchId === 'ALL' || options?.allowAll;
+  let targetBranch = allowAll ? 'ALL' : cleanBranchParam(branchId);
+  if (!allowAll && !targetBranch) {
+    targetBranch = getSelectedAdminBranch() || 'ALL';
   }
-  let targetBranch = cleanBranchParam(branchId);
-  if (!targetBranch && branchId !== 'ALL') {
-    targetBranch = getSelectedAdminBranch();
+  const branchKey = String(targetBranch || 'ALL');
+  const now = Date.now();
+  const force = Boolean(options?.force);
+
+  if (!force && couponsCache.has(branchKey)) {
+    const entry = couponsCache.get(branchKey);
+    if (now - entry.timestamp < COUPONS_CACHE_TTL) {
+      return entry.data;
+    }
   }
-  const query = targetBranch ? `?branch=${encodeURIComponent(targetBranch)}` : '';
-  return listOf(await staffJson(`/coupons/${query}`)).map(mapCoupon);
+
+  if (!force && inFlightCouponsRequests.has(branchKey)) {
+    return inFlightCouponsRequests.get(branchKey);
+  }
+
+  const query = (branchKey !== 'ALL') ? `?branch=${encodeURIComponent(branchKey)}` : '';
+  const requestPromise = (async () => {
+    try {
+      const data = listOf(await staffJson(`/coupons/${query}`)).map(mapCoupon);
+      couponsCache.set(branchKey, { data, timestamp: Date.now() });
+      return data;
+    } finally {
+      inFlightCouponsRequests.delete(branchKey);
+    }
+  })();
+
+  inFlightCouponsRequests.set(branchKey, requestPromise);
+  return requestPromise;
 }
 
 export async function createCoupon(couponData) {
+  invalidateCouponsCache();
   const branch = await currentBranchId();
   const from = new Date();
   let to;
@@ -928,6 +1073,7 @@ export async function createCoupon(couponData) {
 }
 
 export async function updateCoupon(id, couponData) {
+  invalidateCouponsCache();
   const disc = parseFloat(couponData.discount ?? couponData.discount_value ?? 0);
   const minOrd = parseFloat(couponData.minOrderValue ?? couponData.min_order_value ?? 0);
   if (minOrd <= disc) {
@@ -960,30 +1106,37 @@ export async function updateCoupon(id, couponData) {
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
+  invalidateCouponsCache();
   publishCatalogChange({ resource: 'coupon', action: 'updated' });
   return mapCoupon(updated);
 }
 
 export async function setCouponAutoApply(id, autoApply) {
+  invalidateCouponsCache();
   const updated = await staffJson(`/coupons/${id}/`, {
     method: 'PATCH',
     body: JSON.stringify({ auto_apply: Boolean(autoApply) }),
   });
+  invalidateCouponsCache();
   publishCatalogChange();
   return mapCoupon(updated);
 }
 
 export async function toggleCoupon(id, currentStatus) {
+  invalidateCouponsCache();
   const updated = await staffJson(`/coupons/${id}/`, {
     method: 'PATCH',
     body: JSON.stringify({ is_active: currentStatus !== 'Active' }),
   });
+  invalidateCouponsCache();
   publishCatalogChange({ resource: 'coupon', action: 'updated' });
   return listCoupons().then((rows) => rows.map((row) => (row.id === updated.id ? mapCoupon(updated) : row)));
 }
 
 export async function deleteCoupon(id) {
+  invalidateCouponsCache();
   await staffJson(`/coupons/${id}/`, { method: 'DELETE' });
+  invalidateCouponsCache();
   publishCatalogChange({ resource: 'coupon', action: 'deleted' });
   return listCoupons();
 }
@@ -1205,6 +1358,15 @@ export function mapOrder(o) {
   };
 }
 
+const ordersCache = new Map();
+const inFlightOrdersRequests = new Map();
+const ORDERS_CACHE_TTL = 1500;
+
+export function invalidateOrdersCache() {
+  ordersCache.clear();
+  inFlightOrdersRequests.clear();
+}
+
 export async function listOrdersForUi(options = {}) {
   let isMine = Boolean(options?.mine);
   let loggedInUser = null;
@@ -1229,18 +1391,45 @@ export async function listOrdersForUi(options = {}) {
   if (options?.fromDate) params.push(`from_date=${encodeURIComponent(options.fromDate)}`);
   if (options?.toDate) params.push(`to_date=${encodeURIComponent(options.toDate)}`);
   const query = params.length > 0 ? `?${params.join('&')}` : '';
-  const rows = listOf(await staffJson(`/orders/${query}`));
-  let mapped = rows.map(mapOrder);
-  if (isEmployee && loggedInUser?.id) {
-    mapped = mapped.filter((o) => {
-      const placedId = String(o.placedById || o.placed_by_id || o.employeeId || '');
-      return placedId === String(loggedInUser.id);
-    });
+
+  const cacheKey = `${query}_${isMine ? 'mine' : 'all'}_${loggedInUser?.id || ''}`;
+  const now = Date.now();
+  const force = Boolean(options?.force);
+
+  if (!force && ordersCache.has(cacheKey)) {
+    const entry = ordersCache.get(cacheKey);
+    if (now - entry.timestamp < ORDERS_CACHE_TTL) {
+      return entry.data;
+    }
   }
-  return mapped;
+
+  if (!force && inFlightOrdersRequests.has(cacheKey)) {
+    return inFlightOrdersRequests.get(cacheKey);
+  }
+
+  const requestPromise = (async () => {
+    try {
+      const rows = listOf(await staffJson(`/orders/${query}`));
+      let mapped = rows.map(mapOrder);
+      if (isEmployee && loggedInUser?.id) {
+        mapped = mapped.filter((o) => {
+          const placedId = String(o.placedById || o.placed_by_id || o.employeeId || '');
+          return placedId === String(loggedInUser.id);
+        });
+      }
+      ordersCache.set(cacheKey, { data: mapped, timestamp: Date.now() });
+      return mapped;
+    } finally {
+      inFlightOrdersRequests.delete(cacheKey);
+    }
+  })();
+
+  inFlightOrdersRequests.set(cacheKey, requestPromise);
+  return requestPromise;
 }
 
 export async function transitionOrder(id, status, reason) {
+  invalidateOrdersCache();
   const apiStatus = STATUS_API[String(status || '').toLowerCase()];
   if (!apiStatus) throw new Error('Unknown status');
   const body = { status: apiStatus };
@@ -1251,6 +1440,7 @@ export async function transitionOrder(id, status, reason) {
   }
   try {
     const data = await staffJson(`/orders/${id}/transition/`, { method: 'POST', body: JSON.stringify(body) });
+    invalidateOrdersCache();
     return mapOrder(data);
   } catch (err) {
     if (err.status === 409) {
@@ -1264,10 +1454,12 @@ export async function transitionOrder(id, status, reason) {
 }
 
 export async function proceedToBill(orderId) {
+  invalidateOrdersCache();
   const data = await staffJson(`/orders/${orderId}/proceed-to-bill/`, {
     method: 'POST',
     body: JSON.stringify({}),
   });
+  invalidateOrdersCache();
   window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId, status: 'Completed' } }));
   window.dispatchEvent(new CustomEvent('foodie_tables_updated', { detail: { orderId } }));
   try {
@@ -1277,10 +1469,12 @@ export async function proceedToBill(orderId) {
 }
 
 export async function recordCounterPayment(orderId, method = 'CASH') {
+  invalidateOrdersCache();
   const data = await staffJson(`/orders/${orderId}/counter-payment/`, {
     method: 'POST',
     body: JSON.stringify({ method }),
   });
+  invalidateOrdersCache();
   return data;
 }
 
@@ -1350,15 +1544,18 @@ export async function getStaffOrder(id) {
 }
 
 export async function applyOrderCoupon(orderId, couponCode) {
+  invalidateOrdersCache();
   const data = await staffJson(`/orders/${orderId}/`, {
     method: 'PATCH',
     body: JSON.stringify({ coupon_code: couponCode }),
   });
+  invalidateOrdersCache();
   window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId } }));
   return mapOrder(data);
 }
 
 export async function removeOrderCoupon(orderId, couponCode = null) {
+  invalidateOrdersCache();
   const payload = { remove_coupon: true };
   if (couponCode) {
     payload.remove_code = couponCode;
@@ -1367,6 +1564,7 @@ export async function removeOrderCoupon(orderId, couponCode = null) {
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
+  invalidateOrdersCache();
   window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId } }));
   return mapOrder(data);
 }
@@ -1377,10 +1575,12 @@ export async function getOrderEligibleCoupons(orderId) {
 }
 
 export async function rejectOrder(orderId, { scope = 'INDIVIDUAL', reason = '' } = {}) {
+  invalidateOrdersCache();
   const data = await staffJson(`/orders/${orderId}/reject/`, {
     method: 'POST',
     body: JSON.stringify({ scope, reason }),
   });
+  invalidateOrdersCache();
   window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId } }));
   return mapOrder(data);
 }
@@ -1391,10 +1591,12 @@ export async function getOrderRefunds(orderId) {
 }
 
 export async function recordOrderRefund(orderId, payload) {
+  invalidateOrdersCache();
   const data = await staffJson(`/orders/${orderId}/refund/`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });
+  invalidateOrdersCache();
   window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId } }));
   return data;
 }
@@ -1431,10 +1633,13 @@ export function explain(err) {
 }
 
 export async function createAssistedOrder(payload) {
-  return await staffJson('/orders/assisted/', {
+  invalidateOrdersCache();
+  const res = await staffJson('/orders/assisted/', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
+  invalidateOrdersCache();
+  return res;
 }
 
 export async function getPricingQuote(payload) {

@@ -3,6 +3,7 @@ import { orderService } from '../services/orderService';
 import { getProductSellingPrice, calculateBillDetails, calculateCouponDiscount, GST_RATE, DEFAULT_PACKING_CHARGE } from '../utils/pricing';
 import { couponService, isFirstTimeCustomer } from '../services/couponService';
 import { cartService, ensureGuestToken, hasGuestToken, isStaffOrdering, usesServerCart } from '../services/cartService';
+import { isStaffScreen } from '../services/staffClient';
 import { productService } from '../services/productService';
 import { dishStockLimit, isDishOutOfStock } from '../utils/filters';
 import { AuthContext } from './AuthContext';
@@ -344,7 +345,7 @@ export const CartProvider = ({ children }) => {
         return;
       }
 
-      if (usesServerCart(user) || (!user && !isStaffOrdering())) {
+      if (!isStaffScreen() && (usesServerCart(user) || (!user && !isStaffOrdering()))) {
         try {
           if (!user && !isStaffOrdering()) {
             try { await ensureGuestToken(); } catch (e) { /* local cart still works */ }
@@ -1187,6 +1188,14 @@ export const CartProvider = ({ children }) => {
         isServiceChargeRemoved
       });
       const currentSubtotal = breakdownNoCoupon.subtotal;
+
+      // Do not auto-apply or fetch coupons on staff screens or when the cart has no items
+      if (isStaffScreen() || effectiveItems.length === 0 || currentSubtotal === 0) {
+        if (currentActiveCoupon?.isAutomatic) {
+          if (isMounted) setCoupon(null);
+        }
+        return;
+      }
 
       // Update last subtotal tracking (only reset user's coupon dismissal if cart previously had items and was emptied)
       if (Math.abs(currentSubtotal - lastSubtotalRef.current) > 0.01) {

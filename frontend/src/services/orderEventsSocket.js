@@ -208,12 +208,11 @@ async function connect() {
         connect();
         return;
       } catch {
-        stopped = true;
-        notify('unauthorized');
-        return;
+        // Do not permanently stop on a single transient refresh network error;
+        // let the backoff retry unless explicit logout occurs.
       }
     }
-    if (isAuthClose) {
+    if (isAuthClose && !hasLiveSession()) {
       stopped = true;
       notify('unauthorized');
       return;

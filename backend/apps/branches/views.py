@@ -10,12 +10,19 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+# pyrefly: ignore[missing-import]
 from apps.accounts.mixins import AuditedMixin
+# pyrefly: ignore[missing-import]
 from apps.accounts.permissions import IsAdminLevel, IsOwnerLevel, IsStaffMember, IsSuperAdmin, StaffReadAdminWrite
+# pyrefly: ignore[missing-import]
 from apps.accounts.scoping import BranchScopedMixin, allowed_branch_id
+# pyrefly: ignore[missing-import]
 from apps.accounts.services import client_ip
+# pyrefly: ignore[missing-import]
 from apps.orders.models import Order
+# pyrefly: ignore[missing-import]
 from apps.realtime.mixins import CatalogBroadcastMixin
+# pyrefly: ignore[missing-import]
 from apps.realtime.publish import publish_catalog_event
 
 from .models import Branch, DiningTable, TableView, qr_ordering_enabled
@@ -142,6 +149,7 @@ class TableViewSet(CatalogBroadcastMixin, AuditedMixin, BranchScopedMixin, views
             table.status = new
             table.save(update_fields=["status", "updated_at"])
         self.audit("set_status", table, {"from": cur, "to": new})
+        # pyrefly: ignore[missing-import]
         from apps.realtime.publish import publish_catalog_event
         publish_catalog_event(table.branch_id, "table", "updated")
         return Response(self.get_serializer(table).data)
@@ -151,6 +159,7 @@ class TableViewSet(CatalogBroadcastMixin, AuditedMixin, BranchScopedMixin, views
         """Mark table as cleaned / cleared, resetting status to AVAILABLE immediately.
         REQ-16: Table Cleaned persistence and order completion guard."""
         from django.utils import timezone
+        # pyrefly: ignore[missing-import]
         from apps.orders.models import Order, OrderStatusHistory
         table = self.get_object()
         with transaction.atomic():
@@ -185,6 +194,7 @@ class TableViewSet(CatalogBroadcastMixin, AuditedMixin, BranchScopedMixin, views
                     note="Session closed and table cleaned",
                     changed_by=request.user
                 )
+                # pyrefly: ignore[missing-import]
                 from apps.realtime.publish import publish_order_event
                 try:
                     publish_order_event(ord_obj)
@@ -197,6 +207,7 @@ class TableViewSet(CatalogBroadcastMixin, AuditedMixin, BranchScopedMixin, views
             table.save(update_fields=["status", "updated_at"])
 
         self.audit("clean_table", table, {"from": cur, "to": "AVAILABLE"})
+        # pyrefly: ignore[missing-import]
         from apps.realtime.publish import publish_catalog_event
         publish_catalog_event(table.branch_id, "table", "updated")
         return Response(self.get_serializer(table).data)

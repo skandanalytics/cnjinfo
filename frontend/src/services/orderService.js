@@ -814,7 +814,7 @@ export const orderService = {
     const secondaryPromise = includeDetails ? Promise.all([
       api.get('/orders/order-items/?page_size=100').catch(() => ({ data: [] })),
       api.get('/foods/?page_size=100').catch(() => ({ data: [] })),
-      api.get('/tables/?page_size=100').catch(() => ({ data: [] })),
+      tableService.getTables().then(d => ({ data: d })).catch(() => ({ data: [] })),
       api.get('/orders/payments/?page_size=100').catch(() => ({ data: [] }))
     ]) : Promise.resolve(null);
 
@@ -946,7 +946,7 @@ export const orderService = {
     const [itemsRes, foodsRes, tablesRes, paymentsRes] = secondaryRes || (includeDetails ? await Promise.all([
       api.get('/orders/order-items/?page_size=100').catch(() => ({ data: [] })),
       api.get('/foods/?page_size=100').catch(() => ({ data: [] })),
-      api.get('/tables/?page_size=100').catch(() => ({ data: [] })),
+      tableService.getTables().then(d => ({ data: d })).catch(() => ({ data: [] })),
       api.get('/orders/payments/?page_size=100').catch(() => ({ data: [] }))
     ]) : [null, null, null, null]);
 
@@ -1125,7 +1125,7 @@ export const orderService = {
     const [itemsRes, foodsRes, tablesRes, paymentsRes] = await Promise.all([
       api.get('/orders/order-items/?page_size=100').catch(() => ({ data: [] })),
       api.get('/foods/?page_size=100').catch(() => ({ data: [] })),
-      api.get('/tables/?page_size=100').catch(() => ({ data: [] })),
+      tableService.getTables().then(d => ({ data: d })).catch(() => ({ data: [] })),
       api.get('/orders/payments/?page_size=100').catch(() => ({ data: [] }))
     ]);
 
@@ -1253,9 +1253,7 @@ export const orderService = {
         try {
           const rawTableStr = String(data.tableNumber || data.table || '').toUpperCase().trim();
           const cleanDigits = rawTableStr.replace(/[^0-9]/g, '');
-          const tablesRes = await api.get('/tables/').catch(() => ({ data: [] }));
-          const rawTables = tablesRes.data?.data || (Array.isArray(tablesRes.data) ? tablesRes.data : (tablesRes.data?.results || []));
-          const allTables = Array.isArray(rawTables) ? rawTables : [];
+          const allTables = await tableService.getTables().catch(() => []);
 
           const foundTable = allTables.find(t => {
             const tNum = String(t.table_number || t.number || '').toUpperCase().trim();

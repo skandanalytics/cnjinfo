@@ -4,6 +4,7 @@ import { orderService } from '../services/orderService';
 import { notificationService } from '../services/notificationService';
 import { startOrderEvents } from '../services/orderEventsSocket';
 import { useAuth } from '../hooks/useAuth';
+import { getActiveBranchId } from '../services/branchResolution';
 
 export const OrderContext = createContext();
 
@@ -39,13 +40,21 @@ export const OrderProvider = ({ children }) => {
   const lastFetchParamsRef = useRef('');
 
   const loadStaffOrders = useCallback(async (showLoading = false) => {
-    if (!staffHasSession()) return;
+    if (!staffHasSession()) {
+      setLoading(false);
+      return;
+    }
     if (isFetchingRef.current) {
       pendingFetchRef.current = true;
       return;
     }
 
-    const currentBranch = getActiveBranchId();
+    let currentBranch = null;
+    try {
+      currentBranch = typeof getActiveBranchId === 'function' ? getActiveBranchId() : null;
+    } catch {
+      currentBranch = null;
+    }
     const fetchKey = `${currentBranch || 'ALL'}_${user?.id || ''}`;
     const now = Date.now();
     // In-flight & rapid duplicate protection: if identical branch/user fetched in last 600ms without explicit showLoading, skip
@@ -96,7 +105,11 @@ export const OrderProvider = ({ children }) => {
       showLoading = maybeShowLoading;
     }
     if (staffHasSession()) {
-      await loadStaffOrders(showLoading);
+      try {
+        await loadStaffOrders(showLoading);
+      } finally {
+        setLoading(false);
+      }
       return;
     }
     if (showLoading) setLoading(true);
@@ -160,9 +173,14 @@ export const OrderProvider = ({ children }) => {
     if (!staffHasSession() && !sessionStorage.getItem('foodie_token_customer') && !localStorage.getItem('foodie_token_customer')) {
       return undefined;
     }
-    return startOrderEvents((type) => {
-      if (type === 'open' && staffHasSession()) loadStaffOrders(false);
-    });
+    try {
+      return startOrderEvents((type) => {
+        if (type === 'open' && staffHasSession()) loadStaffOrders(false);
+      });
+    } catch (err) {
+      console.warn('Failed to start order events socket:', err);
+      return undefined;
+    }
   }, [isAuthenticated, user?.id, loadStaffOrders]);
 
   const updateStatus = async (id, status, reason) => {

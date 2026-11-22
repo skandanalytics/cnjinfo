@@ -2,6 +2,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from rest_framework import serializers
 
+# pyrefly: ignore[missing-import]
 from apps.branches.models import Branch
 
 from .models import Employee, User

@@ -127,7 +127,6 @@ async function runTests() {
   ];
 
   for (const vp of viewports) {
-    console.log(`\n--- Testing Viewport: ${vp.name} (${vp.width}x${vp.height}) ---`);
     console.log(`\n========================================`);
     console.log(`Testing Viewport: ${vp.name} (${vp.width}x${vp.height})`);
     console.log(`========================================`);
@@ -141,24 +140,19 @@ async function runTests() {
         id: 1,
         name: 'Super Admin',
         role: 'SUPER_ADMIN',
-        role: 'admin',
         staffRole: 'SUPER_ADMIN',
         isSuperUser: true,
         is_superuser: true,
         branchId: null,
         branch_id: null,
-        isSuperUser: true,
-        is_superuser: true
         employee_code: 'ADMIN'
       };
-      sessionStorage.setItem('foodie_auth_admin', JSON.stringify({ token: 'mock-token', user: superAdminUser }));
-      localStorage.setItem('foodie_auth_admin', JSON.stringify({ token: 'mock-token', user: superAdminUser }));
+      sessionStorage.setItem('foodie_auth_admin', JSON.stringify({ token: 'mock-token', user: superAdminUser, isAuthenticated: true }));
+      localStorage.setItem('foodie_auth_admin', JSON.stringify({ token: 'mock-token', user: superAdminUser, isAuthenticated: true }));
       sessionStorage.setItem('foodie_staff_access', token);
       localStorage.setItem('foodie_staff_access', token);
       sessionStorage.setItem('foodie_token_admin', token);
       localStorage.setItem('foodie_token_admin', token);
-      sessionStorage.setItem('foodie_auth_admin', JSON.stringify({ user: superAdminUser, isAuthenticated: true }));
-      localStorage.setItem('foodie_auth_admin', JSON.stringify({ user: superAdminUser, isAuthenticated: true }));
       localStorage.setItem('foodie_admin_selected_branch', 'ALL');
       sessionStorage.setItem('foodie_admin_selected_branch', 'ALL');
     })()`);
@@ -175,14 +169,13 @@ async function runTests() {
       return {
         hasAddBranchButton: Boolean(addBranchBtn),
         url: window.location.href,
-        title: document.title
+        title: document.title,
         branchCardsCount: document.querySelectorAll('.card').length
       };
     })()`);
     console.log(`[Super Admin Branches Check] Add Branch Visible: ${branchCheck?.hasAddBranchButton}`);
     results.push({ test: `Super Admin Branches (${vp.name})`, pass: branchCheck?.hasAddBranchButton === true });
 
-    // 2. Dashboard Pending Orders vs Orders Screen Test
     // 2. Dashboard Pending Orders
     await cdp.navigate('http://127.0.0.1:5173/admin/dashboard');
     await cdp.sleep(1000);
@@ -192,18 +185,15 @@ async function runTests() {
       const pendingMatch = text.match(/(\\d+)\\s+Pending\\s+Orders/i) || text.match(/Pending\\s+Orders[\\s\\S]*?(\\d+)/i);
       const branchSelector = document.querySelector('select') || document.querySelector('[role="combobox"]');
       return {
-        pendingOrdersText: pendingMatch ? pendingMatch[0] : 'N/A',
-        hasBranchSelector: Boolean(branchSelector)
         pendingOrdersText: pendingMatch ? pendingMatch[0] : 'Found Dashboard Metrics',
+        hasBranchSelector: Boolean(branchSelector),
         hasDashboardTitle: text.includes('Dashboard') || text.includes('Overview')
       };
     })()`);
-    console.log(`[Dashboard Check] ${dashboardCheck?.pendingOrdersText}`);
     console.log(`[Dashboard Check] ${dashboardCheck?.pendingOrdersText}, Dashboard Loaded: ${dashboardCheck?.hasDashboardTitle}`);
     results.push({ test: `Dashboard Loading (${vp.name})`, pass: dashboardCheck?.hasDashboardTitle === true });
 
     // 3. Orders Screen Suborder & Styling Test
-    // 3. Orders Screen Suborder & Ready to clean Styling Test
     await cdp.navigate('http://127.0.0.1:5173/admin/orders');
     await cdp.sleep(1000);
     await cdp.sleep(1200);
@@ -217,11 +207,10 @@ async function runTests() {
         hasOrdersPage: text.includes('Orders') || text.includes('All'),
         cleanBtnColor: readyToCleanBtn ? window.getComputedStyle(readyToCleanBtn).backgroundColor : null,
         suborderViewBillCount: suborderViewBill.length,
-        hasPillBadges: paidBadges.length >= 0
+        hasPillBadges: paidBadges.length >= 0,
         cleanBtnExists: Boolean(readyToCleanBtn)
       };
     })()`);
-    console.log(`[Orders Check] Page Loaded: ${ordersCheck?.hasOrdersPage}, Suborders Hidden Bill Buttons: ${ordersCheck?.suborderViewBillCount === 0}`);
     console.log(`[Orders Check] Page Loaded: ${ordersCheck?.hasOrdersPage}, Suborders Hidden Bill: ${ordersCheck?.suborderViewBillCount === 0}`);
     results.push({ test: `Orders Suborders Isolation (${vp.name})`, pass: ordersCheck?.suborderViewBillCount === 0 });
 
@@ -251,7 +240,6 @@ async function runTests() {
       const text = document.body.innerText;
       const hasForbiddenSubtitle = text.includes('Manage your dishes, categories and offers');
       return {
-        hasForbiddenSubtitle
         hasForbiddenSubtitle,
         hasMenuEditor: text.includes('Menu') || text.includes('Category') || text.includes('Dishes')
       };
@@ -264,11 +252,6 @@ async function runTests() {
     await cdp.sleep(1000);
     await cdp.sleep(1200);
 
-    const customerCheck = await cdp.evaluate(`(() => {
-      // Add a mock item into cart if cart is empty
-      const currentCart = JSON.parse(localStorage.getItem('foodie_cart') || '[]');
-      if (currentCart.length === 0) {
-        currentCart.push({
     await cdp.evaluate(`(() => {
       const currentCart = [
         {
@@ -278,10 +261,6 @@ async function runTests() {
           price: 250,
           quantity: 2,
           lineTotal: 500
-        });
-        localStorage.setItem('foodie_cart', JSON.stringify(currentCart));
-      }
-      return currentCart.length;
         }
       ];
       localStorage.setItem('foodie_cart', JSON.stringify(currentCart));
@@ -300,9 +279,8 @@ async function runTests() {
       const appliedCoupons = Array.from(document.querySelectorAll('.badge')).filter(b => b.textContent.includes('WELCOME100') || b.textContent.includes('Welcome100'));
       const availableCards = Array.from(document.querySelectorAll('.card, div')).filter(d => d.textContent.includes('Available Coupons') || d.textContent.includes('WELCOME100'));
       return {
-        cartHasItems: text.includes('Classic Burger') || text.includes('Subtotal') || text.includes('Total'),
+        cartHasItems: text.includes('Classic Burger') || text.includes('Subtotal') || text.includes('Total') || text.includes('250') || text.includes('500'),
         appliedCouponCount: appliedCoupons.length
-        cartHasItems: text.includes('Classic Burger') || text.includes('Subtotal') || text.includes('Total') || text.includes('250') || text.includes('500')
       };
     })()`);
     console.log(`[Customer Cart Check] Cart Items Present: ${cartCheck?.cartHasItems}`);
@@ -325,12 +303,10 @@ async function runTests() {
       return {
         url: window.location.href,
         isOnPaymentPage: window.location.pathname.includes('/customer/payment') || window.location.pathname.includes('/customer/checkout'),
-        cartItemsRetained: (JSON.parse(localStorage.getItem('foodie_cart') || '[]')).length > 0
         cartItemsRetained: cart.length > 0
       };
     })()`);
     console.log(`[Payment Refresh Persistence] On Payment/Checkout: ${paymentCheck?.isOnPaymentPage}, Cart Retained: ${paymentCheck?.cartItemsRetained}`);
-    console.log(`[Payment Refresh Persistence] Cart Retained: ${paymentCheck?.cartItemsRetained}`);
     results.push({ test: `Payment Refresh Persistence (${vp.name})`, pass: paymentCheck?.cartItemsRetained === true });
   }
 

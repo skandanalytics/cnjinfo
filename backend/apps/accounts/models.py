@@ -29,6 +29,7 @@ class UserManager(BaseUserManager):
         extra["is_superuser"] = True
         user = self.create_user(phone, password, **extra)
         try:
+            # pyrefly: ignore[missing-import]
             from apps.accounts.models import Employee
             code = extra.get("employee_code", "ADMIN")
             if Employee.objects.filter(employee_code__iexact=code).exists():

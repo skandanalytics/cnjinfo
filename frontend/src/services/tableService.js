@@ -279,9 +279,9 @@ const mapTableToFrontend = (t) => {
 
 export const tableService = {
   getCanonicalTableNumber,
-  getTables: async (branchId) => {
+  getTables: async (branchId, options = {}) => {
     const { isStaffScreen, listTables } = await import('./adminApi');
-    if (isStaffScreen()) return listTables(branchId);
+    if (isStaffScreen()) return listTables(branchId, options);
     return [];
     try {
       let rawList = [];
