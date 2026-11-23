@@ -203,7 +203,8 @@ export const EBillModal = ({ isOpen, order, onClose, onProceedToBill }) => {
     activeSource.branchCity || (typeof activeSource.branch === 'object' ? activeSource.branch?.city : '')
   ].filter(Boolean);
   const orderNo = formatOrderDisplayNumber(activeSource, activeSource.id || '');
-  const invoiceNo = (isFinalized && orderNo) ? `INV-${orderNo}` : (activeSource.invoice_number || '');
+  const rawInvoice = activeSource.invoice_number || (orderNo ? `INV-${orderNo}` : '');
+  const invoiceNo = rawInvoice ? (rawInvoice.toUpperCase().startsWith('INV-') ? rawInvoice : `INV-${rawInvoice}`) : (orderNo ? `INV-${orderNo}` : '');
   const when = [activeSource.date, activeSource.time].filter(Boolean).join(' · ')
     || (activeSource.placed_at || (activeSource.created_at ? new Date(activeSource.created_at).toLocaleString('en-IN') : ''));
   const customerName = activeSource.customerName || activeSource.customer_name || '';
@@ -302,8 +303,7 @@ export const EBillModal = ({ isOpen, order, onClose, onProceedToBill }) => {
             {order.branchPhone && <div className="text-secondary">{order.branchPhone}</div>}
           </div>
           <div className="text-end">
-            <div className="fw-bold text-dark">{invoiceNo ? `Invoice No: ${invoiceNo}` : `Order: #${orderNo}`}</div>
-            {orderNo && invoiceNo ? <div className="text-secondary">Order No: #{orderNo}</div> : null}
+            <div className="fw-bold text-dark text-nowrap" style={{ whiteSpace: 'nowrap' }}>Invoice #{invoiceNo} | Order #{orderNo}</div>
             {when ? <div className="text-secondary">Date: {when}</div> : null}
           </div>
         </div>

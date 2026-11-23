@@ -5,6 +5,14 @@ import { tableService } from './tableService';
 import { clearNotificationCache, notifyOrderCreated } from './notificationService';
 import { productService } from './productService';
 
+const inFlightCustomerOrders = new Map();
+const customerOrdersCache = new Map();
+const CUSTOMER_ORDERS_CACHE_TTL = 1500;
+
+export function invalidateCustomerOrdersCache() {
+  customerOrdersCache.clear();
+}
+
 const _isValidNumericId = (id) => {
   if (id === undefined || id === null) return false;
   const s = String(id).trim();
@@ -523,7 +531,15 @@ const formatOrderObject = (order, allItems = [], allFoods = [], allTables = [], 
   const subtotal = parseFloat(order.subtotal || order.subTotal || 0) || calculatedSum;
   const isTakeawayOrd = orderType === 'Takeaway' || isExplicitTakeaway || order.packingCharge > 0 || order.packing_charge > 0;
   const packingCharge = parseFloat(order.packing_charge || order.packingCharge || (isTakeawayOrd ? totalItemQty * 10 : 0));
-  const discount = parseFloat(order.discount_amount || order.discount || 0);
+  const couponDiscount = parseFloat(
+    order.coupon_discount_total ||
+    order.couponDiscountTotal ||
+    order.coupon_discount ||
+    order.discount_amount ||
+    order.discount ||
+    0
+  );
+  const discount = couponDiscount;
   const taxableAmount = Math.max(0, subtotal - discount) + (isTakeawayOrd ? packingCharge : 0);
   const tax = parseFloat(order.tax_amount || order.tax || 0) || Math.round(taxableAmount * 0.05);
   const deliveryFee = parseFloat(order.delivery_fee || order.deliveryFee || 0);
@@ -611,7 +627,13 @@ const formatOrderObject = (order, allItems = [], allFoods = [], allTables = [], 
 
   const voucher = (localTableData && (localTableData.voucher || localTableData.voucherCode)) ||
     (auditTableData && (auditTableData.voucher || auditTableData.voucherCode)) ||
-    order.voucher || order.voucher_code || order.coupon || null;
+    order.coupon_code || order.couponCode || order.voucher || order.voucher_code || order.coupon || null;
+  const appliedCouponsList = Array.isArray(order.applied_coupons) && order.applied_coupons.length > 0
+    ? order.applied_coupons
+    : (voucher ? [{ code: voucher, discount: couponDiscount }] : []);
+  const couponCodesList = Array.isArray(order.coupon_codes) && order.coupon_codes.length > 0
+    ? order.coupon_codes
+    : (voucher ? [voucher] : []);
 
   const rawBackendNumericId = order.id ?? order.order_id ?? order.orderId ?? (order.pk ? String(order.pk) : null);
   const backendNumericId = _isValidNumericId(rawBackendNumericId) ? Number(rawBackendNumericId) : null;
@@ -640,11 +662,16 @@ const formatOrderObject = (order, allItems = [], allFoods = [], allTables = [], 
     tax,
     deliveryFee,
     discount,
+    coupon_discount_total: couponDiscount,
+    couponDiscount: couponDiscount,
     packingCharge,
     packing_charge: packingCharge,
     voucher,
     voucherCode: voucher,
     coupon: voucher,
+    coupon_code: voucher,
+    coupon_codes: couponCodesList,
+    applied_coupons: appliedCouponsList,
     total,
     paymentMethod,
     payment_status: order.payment_status || order.paymentStatus || null,
@@ -810,6 +837,23 @@ export const orderService = {
     if (targetPhone && !isAdminContext) {
       ordersUrl += `?phone=${encodeURIComponent(targetPhone)}`;
     }
+
+    const customerCacheKey = `${ordersUrl}_${includeDetails ? 'details' : 'nodetails'}_${targetUserId || ''}`;
+    const now = Date.now();
+    const force = Boolean(options?.force);
+
+    if (!force && !isAdminContext && customerOrdersCache.has(customerCacheKey)) {
+      const entry = customerOrdersCache.get(customerCacheKey);
+      if (now - entry.timestamp < CUSTOMER_ORDERS_CACHE_TTL) {
+        return entry.data;
+      }
+    }
+
+    if (!force && !isAdminContext && inFlightCustomerOrders.has(customerCacheKey)) {
+      return inFlightCustomerOrders.get(customerCacheKey);
+    }
+
+    const runFetch = async () => {
     const ordersPromise = api.get(ordersUrl, bypassCache ? { bypassCache: true } : {});
     const secondaryPromise = includeDetails ? Promise.all([
       api.get('/orders/order-items/?page_size=100').catch(() => ({ data: [] })),
@@ -1001,6 +1045,21 @@ export const orderService = {
     });
 
     return formattedList;
+    };
+
+    const fetchPromise = runFetch();
+    if (!isAdminContext) {
+      inFlightCustomerOrders.set(customerCacheKey, fetchPromise);
+      fetchPromise
+        .then((res) => {
+          customerOrdersCache.set(customerCacheKey, { data: res, timestamp: Date.now() });
+        })
+        .finally(() => {
+          inFlightCustomerOrders.delete(customerCacheKey);
+        });
+    }
+
+    return fetchPromise;
   },
 
   getOrder: async (id, includeDetails = true, bypassCache = true) => {
@@ -1717,6 +1776,7 @@ export const orderService = {
     }
 
     try {
+      invalidateCustomerOrdersCache();
       window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId: id, status: frontendStatus } }));
       localStorage.setItem('foodie_orders_sync_trigger', Date.now().toString());
     } catch (e) { }
@@ -1735,6 +1795,7 @@ export const orderService = {
 
 
   deleteOrder: async (id) => {
+    invalidateCustomerOrdersCache();
     try {
       const stringId = String(id);
       const backendNumId = await _extractBackendOrderId(id);
@@ -1782,6 +1843,7 @@ export const orderService = {
   },
 
   resetAllOrders: () => {
+    invalidateCustomerOrdersCache();
     try {
       const now = Date.now();
       localStorage.setItem('foodie_orders_cleared_before', now.toString());

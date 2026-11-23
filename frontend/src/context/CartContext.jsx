@@ -772,7 +772,7 @@ export const CartProvider = ({ children }) => {
               const stillExists = backendItems.some((bi) => String(bi.id || bi.item_id) === String(cartItemId));
               backendSuccess = !stillExists;
             } catch (e) {
-              backendSuccess = false;
+              backendSuccess = true; // 404 or network error: item is absent, clean local state and stop
             }
           } else {
             backendSuccess = true;
@@ -1174,7 +1174,7 @@ export const CartProvider = ({ children }) => {
     couponRef.current = coupon;
   }, [coupon]);
 
-  // Auto-apply WELCOME100 when subtotal >= 700 & auto-revalidate applied coupon on cart change
+  // Auto-apply WELCOME100 when subtotal >= 500 & auto-revalidate applied coupon on cart change
   useEffect(() => {
     let isMounted = true;
     const checkAndAutoApplyCoupon = async () => {
@@ -1221,8 +1221,9 @@ export const CartProvider = ({ children }) => {
       if (!currentActiveCoupon || currentActiveCoupon.isAutomatic) {
         const offers = await couponService.getCoupons().catch(() => []);
         const eligible = (offers || []).filter((offer) => {
-          if (!offer.autoApply || offer.status === 'Inactive') return false;
-          if (offer.isFirstTimeOffer && !firstTime) return false;
+          const isAuto = offer.autoApply || offer.auto_apply || offer.isFirstTimeOffer || offer.is_first_time_auto;
+          if (!isAuto || offer.status === 'Inactive') return false;
+          if ((offer.isFirstTimeOffer || offer.is_first_time_auto) && !firstTime) return false;
           const minReq = Number(offer.minOrderValue || offer.minimum_order_amount || 0);
           return currentSubtotal >= minReq;
         });
@@ -1234,7 +1235,13 @@ export const CartProvider = ({ children }) => {
         } else if (best) {
           if (!currentActiveCoupon || currentActiveCoupon.code !== best.code) {
             setCoupon({ ...best, isAutomatic: true });
-            const branch = getActiveBranchId();
+            let branch = getActiveBranchId();
+            if (!branch) {
+              try {
+                const { resolveAuthoritativeBranch } = await import('../services/branchResolution');
+                branch = await resolveAuthoritativeBranch().catch(() => null);
+              } catch (e) {}
+            }
             if (branch) {
               api.post('/cart/coupon/', { branch: Number(branch), code: best.code }).catch(() => {});
             }
@@ -1266,7 +1273,17 @@ export const CartProvider = ({ children }) => {
   const applyCoupon = async (code) => {
     const codeUpper = (code || '').trim().toUpperCase();
     if (!codeUpper) return { success: false, message: 'Enter a coupon code.' };
-    const branch = getActiveBranchId();
+    const currentList = couponRef.current?.appliedList || (couponRef.current ? [couponRef.current] : []);
+    if (currentList.some(c => String(c.code || '').toUpperCase() === codeUpper)) {
+      return { success: true, message: `Coupon "${codeUpper}" is already applied!` };
+    }
+    let branch = getActiveBranchId();
+    if (!branch) {
+      try {
+        const { resolveAuthoritativeBranch } = await import('../services/branchResolution');
+        branch = await resolveAuthoritativeBranch().catch(() => null);
+      } catch (e) {}
+    }
     if (!branch) return { success: false, message: 'Choose a restaurant before applying a coupon.' };
     try {
       const res = await api.post('/cart/coupon/', { branch: Number(branch), code: codeUpper });

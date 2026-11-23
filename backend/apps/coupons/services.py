@@ -11,6 +11,7 @@
 * Minimum order value is compared with the amount after dish discounts (>= minimum qualifies).
 """
 from dataclasses import dataclass, field
+from datetime import datetime, timezone as dt_tz
 from decimal import Decimal
 
 from django.db import models, transaction
@@ -46,6 +47,57 @@ class NewCustomer:
     pk = None
 
 
+def ensure_welcome100_coupon(branch, force=False):
+    """Ensure the authoritative WELCOME100 first-time customer coupon exists for the branch."""
+    if not branch or not getattr(branch, "pk", None):
+        return None
+    # If branch already has a first-time auto coupon and force is False, don't overwrite custom test fixtures
+    has_first_time = Coupon.objects.filter(branch=branch, is_first_time_auto=True).exists()
+    has_welcome100 = Coupon.objects.filter(branch=branch, code__iexact="WELCOME100").exists()
+    if not force and has_first_time and not has_welcome100:
+        return None
+
+    coupon, _ = Coupon.objects.get_or_create(
+        branch=branch,
+        code="WELCOME100",
+        defaults={
+            "description": "Flat Rs 100 OFF on orders above Rs 500 for first-time customers",
+            "discount_type": Coupon.Type.FLAT,
+            "discount_value": Decimal("100.00"),
+            "min_order_value": Decimal("500.00"),
+            "max_discount": Decimal("100.00"),
+            "valid_from": datetime(2024, 1, 1, tzinfo=dt_tz.utc),
+            "valid_to": datetime(2035, 12, 31, tzinfo=dt_tz.utc),
+            "is_first_time_auto": True,
+            "auto_apply": True,
+            "is_active": True,
+        }
+    )
+    # Ensure properties match authoritative business rule (min order 500, active, auto-apply)
+    updates = []
+    if not coupon.is_first_time_auto:
+        coupon.is_first_time_auto = True
+        updates.append("is_first_time_auto")
+    if not coupon.auto_apply:
+        coupon.auto_apply = True
+        updates.append("auto_apply")
+    if not coupon.is_active:
+        coupon.is_active = True
+        updates.append("is_active")
+    if coupon.min_order_value > Decimal("500.00") or coupon.min_order_value == Decimal("0.00"):
+        coupon.min_order_value = Decimal("500.00")
+        updates.append("min_order_value")
+    if coupon.discount_value != Decimal("100.00"):
+        coupon.discount_value = Decimal("100.00")
+        updates.append("discount_value")
+    if coupon.discount_type != Coupon.Type.FLAT:
+        coupon.discount_type = Coupon.Type.FLAT
+        updates.append("discount_type")
+    if updates:
+        coupon.save(update_fields=updates)
+    return coupon
+
+
 def is_first_time(customer):
     if customer is None:
         return False  # anonymous buyers are never first-time
@@ -58,27 +110,22 @@ def is_first_time(customer):
 
     from apps.orders.models import Order
     # Authoritative backend check:
-    # A customer qualifies as a first-time customer if they have never completed a successful paid order.
-    # An unpaid or rejected order does not count as a successful completed purchase.
-    # A fully refunded and cancelled order does not count as a retained completed purchase (restores eligibility).
-    # A partially refunded completed order still counts as a previous purchase.
-    # A completed purchase with a retained payment qualifies as a previous successful purchase.
-    orders = Order.objects.filter(customer_id=customer_id).exclude(
+    # A customer qualifies as a first-time customer if they have never completed a successful order before.
+    # Exclude failed payments, cancelled/rejected orders, and uncompleted orders.
+    successful_orders = Order.objects.filter(
+        customer_id=customer_id,
+        status=Order.Status.COMPLETED
+    ).exclude(
+        status=Order.Status.CANCELLED
+    ).exclude(
         payment_status=Order.PaymentStatus.FAILED
     ).filter(
         models.Q(payment_status=Order.PaymentStatus.PAID) |
-        models.Q(payments__status="SUCCESS") |
-        models.Q(status=Order.Status.COMPLETED)
+        models.Q(payment_status="COUNTER_PAID") |
+        models.Q(payments__status="SUCCESS")
     ).distinct()
 
-    for ord_obj in orders:
-        # If cancelled and fully refunded -> does not disqualify (restores eligibility)
-        if ord_obj.status == Order.Status.CANCELLED and ord_obj.refund_status == Order.RefundStatus.FULLY_REFUNDED:
-            continue
-        # Any other paid or completed order disqualifies first-time status
-        return False
-
-    return True
+    return not successful_orders.exists()
 
 
 def usage_count(coupon, exclude_order=None):
@@ -118,10 +165,9 @@ def ineligible_reason(coupon, branch, qualifying_amount, customer, first_time, n
             used = CouponRedemption.objects.filter(coupon=coupon, customer=customer)
             if exclude_order is not None:
                 used = used.exclude(order=exclude_order)
-            # Fully refunded cancelled orders do not count as retained usage
+            # DO NOT consume Welcome100 if: Payment Failed, Order Cancelled, Order Rejected, Checkout Abandoned
             retained_used = used.exclude(
-                order__status=Order.Status.CANCELLED,
-                order__refund_status=Order.RefundStatus.FULLY_REFUNDED
+                order__status=Order.Status.CANCELLED
             ).exclude(
                 order__payment_status=Order.PaymentStatus.FAILED
             )
@@ -157,9 +203,15 @@ def _best_auto(coupons, branch, qualifying_amount, customer, first, now, remaini
 
 def apply_coupons(branch, qualifying_amount, customer, codes=None, now=None, allow_auto=True, exclude_order=None):
     """Decide which coupons apply to an order whose amount (after dish discounts) is `qualifying_amount`.
-    Option B: Apply New User Coupon first, then calculate the second coupon on the remaining eligible subtotal.
+    Enforces:
+    - Welcome100 auto-applies for eligible first-time customers on qualifying carts.
+    - Duplicate coupon prevention: The same coupon can NEVER be applied twice.
+    - One Coupon -> One Redemption -> One Discount.
+    - First-time customers: At most 1 New User coupon + at most 1 regular coupon.
+    - Returning customers: At most 1 coupon per order.
     """
     now = now or timezone.now()
+    ensure_welcome100_coupon(branch)
     first = is_first_time(customer)
     out = CouponOutcome(first_time=first)
     remaining = qualifying_amount
@@ -177,24 +229,29 @@ def apply_coupons(branch, qualifying_amount, customer, codes=None, now=None, all
                     out.applied.append(best_first)
                     remaining -= best_first.amount
 
+            applied_ids = {a.coupon.pk for a in out.applied}
             best_reg = _best_auto(
                 Coupon.objects.filter(branch=branch, auto_apply=True, is_active=True),
                 branch, qualifying_amount, customer, first, now, remaining,
-                {a.coupon.pk for a in out.applied},
+                applied_ids,
                 exclude_order=exclude_order
             )
-            if best_reg:
+            if best_reg and best_reg.coupon.pk not in applied_ids:
                 out.applied.append(best_reg)
                 remaining -= best_reg.amount
         return out
 
-    # Resolve codes to coupon objects
+    # Resolve codes to coupon objects with strict deduplication
     resolved_coupons = []
+    seen_coupon_ids = set()
     for code in clean_codes:
         coupon = Coupon.objects.filter(branch=branch, code__iexact=code).first()
         if coupon is None:
             out.rejected.append((code, "Invalid coupon code."))
+        elif coupon.pk in seen_coupon_ids:
+            out.rejected.append((code, "Duplicate coupon cannot be applied twice."))
         else:
+            seen_coupon_ids.add(coupon.pk)
             resolved_coupons.append(coupon)
 
     # Separate New User coupons and regular coupons
@@ -235,6 +292,10 @@ def apply_coupons(branch, qualifying_amount, customer, codes=None, now=None, all
             eligible_to_apply.append(regular_coupons[0])
 
     for c in eligible_to_apply:
+        # Check if already applied (duplicate prevention)
+        if any(a.coupon.pk == c.pk or a.coupon.code.upper() == c.code.upper() for a in out.applied):
+            continue
+
         reason = ineligible_reason(c, branch, qualifying_amount, customer, first, now, exclude_order=exclude_order)
         if reason:
             out.rejected.append((c.code, reason))
@@ -281,7 +342,9 @@ def redeem(order, applied):
         if coupon.usage_limit is not None and usage_count(coupon, order) >= coupon.usage_limit:
             raise CouponError(f"Coupon {coupon.code} has reached its usage limit.")
         if coupon.is_first_time_auto and order.customer_id:
+            # Failed or cancelled orders DO NOT consume the coupon
             if CouponRedemption.objects.filter(coupon=coupon, customer=order.customer).exclude(
+                    order=order).exclude(
                     order__status=Order.Status.CANCELLED).exclude(
                     order__payment_status=Order.PaymentStatus.FAILED).exists():
                 raise CouponError(f"Coupon {coupon.code} was already used.")

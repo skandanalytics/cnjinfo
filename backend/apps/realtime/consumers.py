@@ -65,10 +65,12 @@ class OrderEventsConsumer(AsyncJsonWebsocketConsumer):
     def _groups_for(self, user):
         emp = get_active_employee(user)
         if emp:
-            groups = ["branch-all"]
+            if emp.role == "SUPER_ADMIN" or getattr(user, "is_superuser", False):
+                return ["branch-all"]
             if emp.branch_id is not None:
-                groups.append(f"branch-{emp.branch_id}")
-            return groups
+                # Scoped staff: join ONLY their own branch group! Never branch-all!
+                return [f"branch-{emp.branch_id}"]
+            return ["branch-all"]
         if user.is_superuser or user.is_staff or getattr(user, "user_type", None) == User.UserType.EMPLOYEE:
             return ["branch-all"]
         if getattr(user, "user_type", None) == User.UserType.CUSTOMER:

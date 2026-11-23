@@ -41,7 +41,7 @@ const RupeeIcon = ({ size = 20, className = "" }) => (
 const METHOD_INFO = {
   RAZORPAY_UPI: { 
     icon: FiSmartphone, 
-    title: 'Razorpay UPI', 
+    title: 'UPI', 
     hint: 'Google Pay, PhonePe, Paytm, BHIM & UPI QR',
     badge: 'Fast & Secure'
   },
@@ -72,7 +72,9 @@ export const Payment = () => {
   const [isOrderPaid, setIsOrderPaid] = useState(false);
   const [cartReview, setCartReview] = useState(null);
   const [preparing, setPreparing] = useState(true);
-  const [paymentMethod, setPaymentMethod] = useState('RAZORPAY_UPI');
+  const [paymentMethod, setPaymentMethod] = useState(() => {
+    return sessionStorage.getItem('foodie_selected_payment_method') || 'RAZORPAY_UPI';
+  });
   const [cardEnabled, setCardEnabled] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -393,7 +395,17 @@ export const Payment = () => {
                       return (
                         <div
                           key={code}
-                          onClick={() => { if (!loading) { setPaymentMethod(code); setError(''); } }}
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (!loading) {
+                              setPaymentMethod(code);
+                              sessionStorage.setItem('foodie_selected_payment_method', code);
+                              setError('');
+                            }
+                          }}
                           className="p-3.5 rounded-4 d-flex align-items-center justify-content-between transition-all shadow-xs cursor-pointer"
                           style={{
                             cursor: loading ? 'not-allowed' : 'pointer',
@@ -444,7 +456,7 @@ export const Payment = () => {
                   </div>
 
                   {error && (
-                    <div className="alert alert-danger small py-2 mt-3 mb-0" role="alert">
+                    <div className={`alert ${error.toLowerCase().includes('cancel') ? 'alert-warning' : 'alert-danger'} small py-2 mt-3 mb-0`} role="alert">
                       {error}
                     </div>
                   )}
@@ -477,7 +489,9 @@ export const Payment = () => {
                       ) : (
                         paymentMethod === 'COUNTER' 
                           ? `Place Order · ${formatCurrency(totalAmount)}` 
-                          : `Pay with Razorpay · ${formatCurrency(totalAmount)}`
+                          : paymentMethod === 'RAZORPAY_UPI'
+                            ? `Pay with UPI · ${formatCurrency(totalAmount)}`
+                            : `Pay with Card · ${formatCurrency(totalAmount)}`
                       )}
                     </button>
                   </div>

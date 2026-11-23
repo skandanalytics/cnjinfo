@@ -16,6 +16,7 @@ import {
   hasDineInTable, hasScannedTable, rememberDineInTableId, rememberScannedTableQr, setOrderType, setSelectedTableId,
 } from '../../utils/orderContext';
 import { formatCompactTableLabel } from '../../utils/tableUtils';
+import { sanitizeCustomizationText } from '../../utils/orderNumber';
 
 function enforceCartPricing(cart, nextType, targetTable = null) {
   if (!cart) return cart;
@@ -37,7 +38,13 @@ function enforceCartPricing(cart, nextType, targetTable = null) {
   const gstAmount = Math.round((taxable * (gstRate / 100)) * 100) / 100;
   const serviceCharge = Number(currentPricing.service_charge_amount || 0);
   const rawTotal = taxable + gstAmount + serviceCharge;
-  const finalTotal = Math.round(rawTotal);
+  let finalTotal = Math.round(rawTotal);
+  // Guarantee: Applying coupon must never increase total
+  if (couponDiscount > 0) {
+    const rawNoDiscount = (merchandise + takeawayCharge) + Math.round(((merchandise + takeawayCharge) * (gstRate / 100)) * 100) / 100 + serviceCharge;
+    const maxAllowable = Math.round(rawNoDiscount);
+    if (finalTotal > maxAllowable) finalTotal = maxAllowable;
+  }
   const roundOff = Math.round((finalTotal - rawTotal) * 100) / 100;
 
   const effectiveTable = !isTakeaway
@@ -120,7 +127,7 @@ export const Checkout = () => {
   });
 
   const [specialInstructions, setSpecialInstructions] = useState(() => {
-    return sessionStorage.getItem('foodie_order_instructions') || 'Extra chutney, less spicy.';
+    return sanitizeCustomizationText(sessionStorage.getItem('foodie_order_instructions')) || '';
   });
 
   const getSavedTableNumber = () => {
@@ -456,9 +463,9 @@ export const Checkout = () => {
                       <div key={item.item_id} className="d-flex align-items-start justify-content-between pb-3 border-bottom border-light-subtle">
                         <div>
                           <h6 className="fw-bold text-dark mb-0.5">{item.name} <span className="text-secondary small">x{item.quantity}</span></h6>
-                          {item.special_instructions && (
+                          {sanitizeCustomizationText(item.special_instructions) && (
                             <div className="small text-danger fw-semibold" style={{ fontSize: '11px' }}>
-                              Instructions: "{item.special_instructions}"
+                              Instructions: "{sanitizeCustomizationText(item.special_instructions)}"
                             </div>
                           )}
                           {item.issue && <div className="small text-warning fw-semibold">{item.issue}</div>}

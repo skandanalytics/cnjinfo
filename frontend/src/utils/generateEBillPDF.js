@@ -34,7 +34,8 @@ const printHtmlInvoice = (order, backendId, payment, customer) => {
     const isTakeaway = !isSelfService && (order.orderType === 'Takeaway' || order.table === 'Takeaway' || order.packingCharge > 0 || order.packing_charge > 0);
     const totalQty = items.reduce((s, i) => s + (parseInt(i.quantity) || 1), 0) || 1;
     const packingCharge = parseFloat(order.packingCharge || order.packing_charge || (isTakeaway ? totalQty * 10 : 0));
-    const discount = parseFloat(order.discount || 0);
+    const discount = parseFloat(order.coupon_discount_total || order.discount_amount || order.discount || 0);
+    const voucherCode = order.coupon_code || order.couponCode || order.voucher || order.voucherCode || order.coupon || null;
     const taxableAmount = Math.max(0, subtotal - discount) + (isTakeaway ? packingCharge : 0);
     const customRound = (value) => {
       const decimal = value - Math.floor(value);
@@ -80,6 +81,9 @@ const printHtmlInvoice = (order, backendId, payment, customer) => {
     } else if (cleanPhone) {
       maskedPhone = cleanPhone.slice(0, 1) + 'XXXXX' + cleanPhone.slice(-1);
     }
+
+    const rawInv = String(order.invoice_number || ('INV-' + displayOrderNum)).replace(/^Invoice\s*#?/i, '').trim();
+    const invoiceNo = rawInv.toUpperCase().startsWith('INV-') ? rawInv : `INV-${rawInv}`;
 
     const html = `
       <!DOCTYPE html>
@@ -149,7 +153,7 @@ const printHtmlInvoice = (order, backendId, payment, customer) => {
               ${maskedPhone ? `<div><strong>Mobile:</strong> ${maskedPhone}</div>` : ''}
             </div>
             <div class="meta-box">
-              <div><strong>Invoice:</strong> INV-${displayOrderNum}</div>
+              <div><strong style="white-space: nowrap;">Invoice #${invoiceNo} | Order #${displayOrderNum}</strong></div>
             </div>
           </div>
           <table>
@@ -493,6 +497,9 @@ export const generateEBillPDF = async (orderOrId) => {
       maskedPhone = cleanPhone.slice(0, 1) + 'XXXXX' + cleanPhone.slice(-1);
     }
 
+    const rawInv = String(order.invoice_number || ('INV-' + displayOrderNum)).replace(/^Invoice\s*#?/i, '').trim();
+    const invoiceNo = rawInv.toUpperCase().startsWith('INV-') ? rawInv : `INV-${rawInv}`;
+
     if (maskedPhone) {
       doc.setFont("helvetica", "normal");
       doc.setTextColor(...textGray);
@@ -623,8 +630,8 @@ export const generateEBillPDF = async (orderOrId) => {
 
     const subtotal = parseFloat(order.subtotal || 0) || items.reduce((s, i) => s + (parseFloat(i.price || 0) * (parseInt(i.quantity) || 1)), 0);
     const itemDiscounts = parseFloat(order.itemDiscounts || 0);
-    const discount = parseFloat(order.discount || 0);
-    const voucherCode = order.voucher || order.voucherCode || order.coupon || null;
+    const discount = parseFloat(order.coupon_discount_total || order.discount_amount || order.discount || 0);
+    const voucherCode = order.coupon_code || order.couponCode || order.voucher || order.voucherCode || order.coupon || null;
     const totalQty = items.reduce((s, i) => s + (parseInt(i.quantity) || 1), 0) || 1;
     const packingCharge = parseFloat(order.packingCharge || order.packing_charge || (isTakeaway ? totalQty * 10 : 0));
     

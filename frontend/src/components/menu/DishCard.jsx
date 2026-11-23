@@ -210,7 +210,7 @@ export const DishCard = ({
               }
             }}
           >
-            <div className="d-flex align-items-center gap-1.5">
+            <div className="d-flex align-items-center gap-2">
               <input
                 type="number"
                 min="1"

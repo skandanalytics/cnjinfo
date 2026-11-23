@@ -80,12 +80,20 @@ export const CustomerLayout = ({ children }) => {
 
     fetchActiveOrder();
 
-    const handleSync = () => fetchActiveOrder();
+    let syncTimer = null;
+    const handleSync = () => {
+      if (syncTimer) clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        syncTimer = null;
+        fetchActiveOrder();
+      }, 300);
+    };
     window.addEventListener('foodie_orders_updated', handleSync);
     window.addEventListener('storage', handleSync);
 
     return () => {
       isMounted = false;
+      if (syncTimer) clearTimeout(syncTimer);
       window.removeEventListener('foodie_orders_updated', handleSync);
       window.removeEventListener('storage', handleSync);
     };

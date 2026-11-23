@@ -15,6 +15,7 @@ import BranchRequiredState from '../../components/common/BranchRequiredState';
 import { tableService } from '../../services/tableService';
 import { tableCoordinator } from '../../services/tableCoordinator';
 import { useBranches } from '../../hooks/useBranches';
+import { useBranch } from '../../context/BranchContext';
 import { productService } from '../../services/productService';
 import { menuService } from '../../services/menuService';
 import { useAuth } from '../../hooks/useAuth';
@@ -40,6 +41,7 @@ export const Tables = () => {
   const isAvailableOnly = statusFilterParam === 'available';
 
   const { loading: branchesLoading, hasBranches, branches } = useBranches();
+  const { selectedBranch } = useBranch();
   const isSuperAdmin = user?.backendRole === 'SUPER_ADMIN' || user?.is_superuser || (user?.role === 'admin' && !user?.branchId);
   const [tables, setTables] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -78,17 +80,20 @@ export const Tables = () => {
     return () => window.removeEventListener('foodie_settings_updated', loadQr);
   }, []);
 
+  const lastSelectedBranchRef = React.useRef(selectedBranch);
   useEffect(() => {
     sessionStorage.removeItem('foodie_staff_ordering');
-    (async () => {
-      try {
-        const { currentBranchId } = await import('../../services/adminApi');
-        setTargetBranchId(await currentBranchId());
-      } catch {
-        setTargetBranchId(null);
-      }
-    })();
-  }, [hasBranches]);
+    const branchToUse = (selectedBranch && selectedBranch !== 'ALL') ? selectedBranch : null;
+    const branchChanged = lastSelectedBranchRef.current !== selectedBranch;
+    lastSelectedBranchRef.current = selectedBranch;
+    setTargetBranchId(branchToUse);
+    targetBranchIdRef.current = branchToUse;
+    tableCoordinator.scheduleRefresh(branchToUse, {
+      source: 'Tables.jsx:selectedBranchChange',
+      force: branchChanged,
+      immediate: true
+    });
+  }, [selectedBranch, hasBranches]);
 
   const tablesAuthMessage = (err) => {
     if (!err) return 'Tables could not be loaded.';
@@ -149,13 +154,6 @@ export const Tables = () => {
 
     // Check orderable dishes once on mount
     checkHasDishes(targetBranchIdRef.current);
-
-    // Initial table fetch
-    tableCoordinator.scheduleRefresh(targetBranchIdRef.current, {
-      source: 'Tables.jsx:mount',
-      immediate: true,
-      force: false,
-    });
 
     const handleProductsUpdated = () => {
       checkHasDishes(targetBranchIdRef.current);
@@ -440,7 +438,7 @@ export const Tables = () => {
   const [selectedLocation, setSelectedLocation] = useState('ALL');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState('ALL');
 
-  const uniqueLocations = Array.from(new Set(tables.map(t => t.location || t.area || 'Indoor').filter(Boolean)));
+  const uniqueLocations = Array.from(new Set((tables || []).map(t => t.location || t.area || 'Indoor').filter(Boolean)));
 
   const ONGOING_ORDER_STATUSES = ['pending', 'preparing', 'ready', 'serving', 'in_progress', 'accepted'];
 

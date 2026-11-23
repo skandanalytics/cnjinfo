@@ -12,7 +12,7 @@ import { fetchCustomerOrder } from '../../services/customerCheckout';
 import { mapOrder } from '../../services/adminApi';
 import { normalizeFoodType } from '../../utils/filters';
 import EBillModal from '../../components/orders/EBillModal';
-import { formatOrderDisplayNumber } from '../../utils/orderNumber';
+import { formatOrderDisplayNumber, consolidateCustomerOrders, sanitizeCustomizationText } from '../../utils/orderNumber';
 
 export const OrderTracking = () => {
   const { orderId } = useParams();
@@ -109,19 +109,11 @@ export const OrderTracking = () => {
         const allOrders = await orderService.getOrders(query, true, true);
         if (isMounted) {
           const list = Array.isArray(allOrders) ? allOrders : [];
-          const activeList = list.filter(o => {
-            const st = normalizeStatus(o.status);
-            return st === 'Pending' || st === 'Preparing' || st === 'Ready' || st === 'Serving';
-          });
-          if (activeList.length > 0) {
-            activeList.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
-            const latest = activeList[0];
+          const consolidated = consolidateCustomerOrders(list);
+          if (consolidated.length > 0) {
+            const latest = consolidated[0];
             setResolvedOrderId(latest.id);
             setOrder(latest);
-          } else if (list.length > 0) {
-            list.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
-            setResolvedOrderId(list[0].id);
-            setOrder(list[0]);
           } else {
             setOrder(null);
           }
@@ -472,9 +464,9 @@ export const OrderTracking = () => {
                             <span className="fw-bold text-dark">{i.name || 'Dish Item'}</span>
                             <span className="text-secondary small fw-medium">× {i.quantity || 1}</span>
                           </div>
-                          {(i.instructions || i.special_instructions) && (
+                          {sanitizeCustomizationText(i.instructions || i.special_instructions) && (
                             <div className="text-muted small fst-italic">
-                              Note: {i.instructions || i.special_instructions}
+                              Note: {sanitizeCustomizationText(i.instructions || i.special_instructions)}
                             </div>
                           )}
                         </div>

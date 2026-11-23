@@ -107,6 +107,16 @@ export const PaymentModal = ({
   const isTakeaway = orderType === 'TAKEAWAY' || orderType === 'Takeaway';
 
   // Real-time polling if order is already saved in backend
+  const triggerConfirmPayment = (method, data) => {
+    try {
+      sessionStorage.removeItem('foodie_parent_order_id');
+      localStorage.removeItem('foodie_parent_order_id');
+    } catch (e) {}
+    if (onConfirmPayment) {
+      onConfirmPayment(method, data);
+    }
+  };
+
   const startStatusPolling = (targetOrderId) => {
     if (!targetOrderId) return;
     if (pollTimerRef.current) clearInterval(pollTimerRef.current);
@@ -119,9 +129,7 @@ export const PaymentModal = ({
           setPaymentState('PAID');
           setPaymentMessage('Payment successfully received & verified!');
           setTimeout(() => {
-            if (onConfirmPayment) {
-              onConfirmPayment('RAZORPAY_UPI', { status: 'PAID' });
-            }
+            triggerConfirmPayment('RAZORPAY_UPI', { status: 'PAID' });
           }, 1200);
         }
       } catch (e) {
@@ -168,9 +176,7 @@ export const PaymentModal = ({
           setPaymentState('PAID');
           setPaymentMessage('✓ Payment verified via Razorpay UPI!');
           setTimeout(() => {
-            if (onConfirmPayment) {
-              onConfirmPayment('RAZORPAY_UPI', result);
-            }
+            triggerConfirmPayment('RAZORPAY_UPI', result);
           }, 1000);
         },
         onFailure: (result) => {
@@ -189,9 +195,7 @@ export const PaymentModal = ({
         setPaymentState('PAID');
         setPaymentMessage('✓ Payment verified via Razorpay UPI!');
         setTimeout(() => {
-          if (onConfirmPayment) {
-            onConfirmPayment('RAZORPAY_UPI', res);
-          }
+          triggerConfirmPayment('RAZORPAY_UPI', res);
         }, 1000);
       }
     } catch (err) {
@@ -233,9 +237,7 @@ export const PaymentModal = ({
           setPaymentState('PAID');
           setPaymentMessage('✓ Card payment verified successfully!');
           setTimeout(() => {
-            if (onConfirmPayment) {
-              onConfirmPayment('RAZORPAY_CARD', result);
-            }
+            triggerConfirmPayment('RAZORPAY_CARD', result);
           }, 1000);
         },
         onFailure: (result) => {
@@ -253,9 +255,7 @@ export const PaymentModal = ({
         setPaymentState('PAID');
         setPaymentMessage('✓ Card payment verified successfully!');
         setTimeout(() => {
-          if (onConfirmPayment) {
-            onConfirmPayment('RAZORPAY_CARD', res);
-          }
+          triggerConfirmPayment('RAZORPAY_CARD', res);
         }, 1000);
       }
     } catch (err) {
@@ -266,9 +266,7 @@ export const PaymentModal = ({
 
   // Confirm cash payment
   const handleConfirmCash = () => {
-    if (onConfirmPayment) {
-      onConfirmPayment('CASH');
-    }
+    triggerConfirmPayment('CASH');
   };
 
   return (
@@ -326,8 +324,9 @@ export const PaymentModal = ({
                   </div>
 
                   <div className="d-flex align-items-center justify-content-between small text-secondary" style={{ fontSize: '12px' }}>
-                    <span className="d-flex align-items-center gap-1">
-                      <FiMapPin size={12} className="text-danger" /> {branchName || 'Main Branch'}
+                    <span className="d-flex align-items-center gap-1.5">
+                      <FiMapPin size={13} className="text-danger flex-shrink-0" />
+                      <span>{branchName || 'Main Branch'}</span>
                     </span>
                     <span className="badge bg-secondary-subtle text-dark border px-2 py-0.5 rounded-pill">
                       {isTakeaway ? '🥡 Takeaway' : `🪑 ${tableLabel ? `Table ${tableLabel}` : 'Dine In'}`}
@@ -455,7 +454,6 @@ export const PaymentModal = ({
                       onClick={() => {
                         setSelectedMethod('UPI');
                         setLocalError('');
-                        handleLaunchRazorpayUpi();
                       }}
                       className={`btn flex-fill py-2.5 px-3 rounded-3 d-flex align-items-center justify-content-center gap-2 fw-semibold transition-all ${
                         selectedMethod === 'UPI' 
@@ -464,7 +462,8 @@ export const PaymentModal = ({
                       }`}
                       style={{ fontSize: '13px' }}
                     >
-                      <FiSmartphone size={16} className="me-1.5" /> Razorpay UPI
+                      <FiSmartphone size={16} className="flex-shrink-0" />
+                      <span>UPI</span>
                     </button>
 
                     <button
@@ -477,7 +476,8 @@ export const PaymentModal = ({
                       }`}
                       style={{ fontSize: '13px' }}
                     >
-                      <FiDollarSign size={16} className="me-1.5" /> Cash
+                      <FiDollarSign size={16} className="flex-shrink-0" />
+                      <span>Cash</span>
                     </button>
 
                     {cardEnabled && (
@@ -486,7 +486,6 @@ export const PaymentModal = ({
                         onClick={() => {
                           setSelectedMethod('CARD');
                           setLocalError('');
-                          handleLaunchRazorpayCard();
                         }}
                         className={`btn flex-fill py-2.5 px-3 rounded-3 d-flex align-items-center justify-content-center gap-2 fw-semibold transition-all ${
                           selectedMethod === 'CARD' 
@@ -495,7 +494,8 @@ export const PaymentModal = ({
                         }`}
                         style={{ fontSize: '13px' }}
                       >
-                        <FiCreditCard size={16} className="me-1.5" /> Card
+                        <FiCreditCard size={16} className="flex-shrink-0" />
+                        <span>Card</span>
                       </button>
                     )}
                   </div>
@@ -508,7 +508,7 @@ export const PaymentModal = ({
                       <div className="text-center p-4 rounded-3 border bg-white h-100 d-flex flex-column justify-content-center align-items-center shadow-xs">
                         <div className="mb-2">
                           <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 fw-bold" style={{ fontSize: '11px' }}>
-                            ⚡ Razorpay Dynamic UPI QR
+                            ⚡ Dynamic UPI QR
                           </span>
                         </div>
 
@@ -542,7 +542,7 @@ export const PaymentModal = ({
                               style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D', height: '46px' }}
                             >
                               <FiSmartphone size={17} />
-                              <span>Show Razorpay UPI QR / Pay</span>
+                              <span>Show UPI QR / Pay</span>
                             </button>
                           </div>
                         )}

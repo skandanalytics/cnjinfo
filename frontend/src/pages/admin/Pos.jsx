@@ -17,6 +17,7 @@ import { currentBranchId, createAssistedOrder, getPricingQuote, staffJson } from
 import { orderService } from '../../services/orderService';
 import { notifyOrderCreated } from '../../services/notificationService';
 import { normalizeFoodType } from '../../utils/filters';
+import { calculateCouponDiscount } from '../../utils/pricing';
 import { getCategoryIcon } from '../../utils/categoryIcons';
 import EBillModal from '../../components/orders/EBillModal';
 import PaymentModal from '../../components/common/PaymentModal';
@@ -1170,19 +1171,10 @@ export const Pos = () => {
 
     const merchandise = itemsSubtotal + addOnsTotal - dishDiscountsTotal;
 
-    // Coupon discount calculation (Active only for Takeaway in POS; Dine-in coupons applied at Complete Session)
+    // Coupon discount calculation using central pricing service (Active only for Takeaway in POS; Dine-in coupons applied at Complete Session)
     let couponDiscount = 0;
-    if (orderType === 'TAKEAWAY' && appliedCoupon && merchandise >= (appliedCoupon.minOrderValue || appliedCoupon.minimum_order_amount || 0)) {
-      if (appliedCoupon.type === 'percentage' || appliedCoupon.discount_type === 'PERCENTAGE') {
-        const pct = appliedCoupon.discount || appliedCoupon.discount_value || 0;
-        let disc = (merchandise * pct) / 100;
-        if (appliedCoupon.maxDiscount || appliedCoupon.maximum_discount) {
-          disc = Math.min(disc, Number(appliedCoupon.maxDiscount || appliedCoupon.maximum_discount));
-        }
-        couponDiscount = disc;
-      } else {
-        couponDiscount = Number(appliedCoupon.discount || appliedCoupon.discount_value || 0);
-      }
+    if (orderType === 'TAKEAWAY' && appliedCoupon) {
+      couponDiscount = calculateCouponDiscount(appliedCoupon, merchandise);
     }
 
     const foodAfterCoupon = Math.max(0, merchandise - couponDiscount);
@@ -1195,7 +1187,15 @@ export const Pos = () => {
     const gstAmount = Math.round((taxableAmount * gstRate) / 100 * 100) / 100;
 
     const rawTotal = taxableAmount + gstAmount;
-    const grandTotal = Math.round(rawTotal);
+    let grandTotal = Math.round(rawTotal);
+
+    // Guarantee: Applying any coupon must never increase total
+    if (couponDiscount > 0) {
+      const maxAllowable = Math.round((merchandise + packingCharge) * 1.05);
+      if (grandTotal > maxAllowable) {
+        grandTotal = maxAllowable;
+      }
+    }
     const roundOff = Math.round((grandTotal - rawTotal) * 100) / 100;
 
     return {

@@ -107,11 +107,12 @@ export const Users = () => {
     setBranches(loadedBranches || []);
   }, [loadedBranches]);
 
-  const fetchEmployees = async (isInitial = true) => {
+  const fetchEmployees = async (isInitial = true, branchOverride = undefined) => {
     if (isInitial) setLoading(true);
     try {
       const { listEmployees } = await import('../../services/adminApi');
-      setEmployees(await listEmployees());
+      const bToUse = branchOverride !== undefined ? branchOverride : selectedBranch;
+      setEmployees(await listEmployees(bToUse));
     } catch (err) {
       console.error("Failed to fetch employees:", err);
       setEmployees([]);
@@ -121,27 +122,33 @@ export const Users = () => {
   };
 
   useEffect(() => {
-    fetchEmployees(true);
+    fetchEmployees(true, selectedBranch);
 
-    const handleSync = () => {
-      fetchEmployees(false);
+    const handleSync = (e) => {
+      const nextBranch = e?.detail?.branchId !== undefined ? e.detail.branchId : undefined;
+      fetchEmployees(false, nextBranch);
     };
 
-    window.addEventListener('focus', handleSync);
-    window.addEventListener('foodie_users_updated', handleSync);
+    window.addEventListener('focus', () => fetchEmployees(false));
+    window.addEventListener('foodie_users_updated', () => fetchEmployees(false));
+    window.addEventListener('foodie_branch_selected', handleSync);
     window.addEventListener('storage', handleSync);
 
     return () => {
-      window.removeEventListener('focus', handleSync);
-      window.removeEventListener('foodie_users_updated', handleSync);
+      window.removeEventListener('focus', () => fetchEmployees(false));
+      window.removeEventListener('foodie_users_updated', () => fetchEmployees(false));
+      window.removeEventListener('foodie_branch_selected', handleSync);
       window.removeEventListener('storage', handleSync);
     };
-  }, []);
+  }, [selectedBranch]);
 
-  // Branch-scoped employee list (Super Admin owner is always visible)
+  // Branch-scoped employee list: when a specific branch is selected, strictly show only employees of that branch
   const branchEmployees = useMemo(() => {
     if (!selectedBranch || selectedBranch === 'ALL') return employees;
-    return employees.filter(u => String(u.branch) === String(selectedBranch) || u.role === 'super_admin' || u.backendRole === 'SUPER_ADMIN');
+    return employees.filter(u => {
+      const bId = u.branch?.id !== undefined ? u.branch.id : (u.branchId !== undefined ? u.branchId : u.branch);
+      return String(bId) === String(selectedBranch);
+    });
   }, [employees, selectedBranch]);
 
   // Stats calculation reflecting selected branch

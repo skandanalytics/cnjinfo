@@ -215,7 +215,11 @@ def serialize_order(order):
     applied_coupon_code = ", ".join(applied_coupon_codes) if applied_coupon_codes else ""
     applied_coupons_data = [{
         "code": r.coupon_code,
+        "type": r.coupon.discount_type if r.coupon else "FLAT",
+        "value": str(r.coupon.discount_value) if r.coupon else str(r.discount_amount),
         "discount": str(r.discount_amount),
+        "amount": str(r.discount_amount),
+        "applied_at": r.created_at.isoformat() if r.created_at else None,
         "is_first_time": r.coupon.is_first_time_auto if r.coupon else False
     } for r in redemptions]
 
@@ -277,32 +281,77 @@ def _owns_order(order, user):
 
 
 def is_continuation_eligible(order):
-    """Returns True only if an order session is currently active and eligible for continuation suborders.
+    """Authoritative Central Continuation Validator (SRS 3.1 & Session Integrity).
 
-    A session is closed if:
-    1. Order type is not DINE_IN
-    2. Root or order status is CANCELLED or COMPLETED
-    3. Root or order payment_status is PAID
-    4. An invoice has been generated for the session (session billing / complete session)
+    Continuation allowed ONLY IF ALL conditions are true:
+    1. Session Exists (order and root exist)
+    2. Order type is DINE_IN (Takeaway and Self Service cannot have continuations)
+    3. Session Active:
+       - Root status NOT in [CANCELLED, COMPLETED]
+       - Order status NOT in [CANCELLED, COMPLETED]
+    4. Payment Status != PAID and != REFUNDED:
+       - Root payment_status not in [PAID, REFUNDED, COUNTER_PAID]
+       - Order payment_status not in [PAID, REFUNDED, COUNTER_PAID]
+       - No successful recorded payment for root or session
+    5. Session Closed = FALSE:
+       - root.completed_at is None
+       - order.completed_at is None
+    6. Final Bill Generated = FALSE:
+       - Order has not proceeded to bill / settlement
+    7. Invoice Locked = FALSE:
+       - No Invoice exists for root or session
+
+    If ANY check fails: returns False immediately.
     """
     if not order:
         return False
-    root = order.parent_order if order.parent_order_id else order
-    if root.order_type != Order.Type.DINE_IN:
+    try:
+        root = order.parent_order if order.parent_order_id else order
+        if not root or not root.pk:
+            return False
+
+        # 1. Order type must be DINE_IN
+        if root.order_type != Order.Type.DINE_IN or order.order_type != Order.Type.DINE_IN:
+            return False
+
+        # 2. Session Active (not CANCELLED, not COMPLETED)
+        if root.status in (Order.Status.CANCELLED, Order.Status.COMPLETED):
+            return False
+        if order.status in (Order.Status.CANCELLED, Order.Status.COMPLETED):
+            return False
+
+        # 3. Session Closed (completed_at timestamp must be None)
+        if root.completed_at is not None or order.completed_at is not None:
+            return False
+
+        # 4. Payment Status != PAID and != REFUNDED
+        root_pay = str(root.payment_status or "").upper()
+        if root_pay in ("PAID", "COUNTER_PAID", "REFUNDED"):
+            return False
+
+        ord_pay = str(order.payment_status or "").upper()
+        if ord_pay in ("PAID", "COUNTER_PAID", "REFUNDED"):
+            return False
+
+        # Refund status check
+        if str(getattr(root, "refund_status", "") or "").upper() in ("FULLY_REFUNDED", "REFUNDED"):
+            return False
+        if str(getattr(order, "refund_status", "") or "").upper() in ("FULLY_REFUNDED", "REFUNDED"):
+            return False
+
+        # Recorded successful payments check
+        from apps.payments.models import Payment
+        if Payment.objects.filter(order=root, status=Payment.Status.SUCCESS).exists():
+            return False
+
+        # 5. Final Bill Generated = FALSE & Invoice Locked = FALSE
+        from apps.billing.models import Invoice
+        if Invoice.objects.filter(order=root).exists():
+            return False
+
+        return True
+    except Exception:
         return False
-    if root.status in (Order.Status.CANCELLED, Order.Status.COMPLETED):
-        return False
-    if root.payment_status == Order.PaymentStatus.PAID:
-        return False
-    if order.status in (Order.Status.CANCELLED, Order.Status.COMPLETED):
-        return False
-    if order.payment_status == Order.PaymentStatus.PAID:
-        return False
-    # pyrefly: ignore[missing-import]
-    from apps.billing.models import Invoice
-    if Invoice.objects.filter(order=root).exists():
-        return False
-    return True
 
 
 @transaction.atomic
@@ -346,12 +395,11 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
             if root.id != parent_order.id:
                 root = Order.objects.select_for_update().get(pk=root.id)
             if not is_continuation_eligible(root) or not is_continuation_eligible(parent_order):
-                if not assisted:
-                    parent_order = None
-                else:
-                    raise OrderError("This order has proceeded to bill and cannot be continued.", "continuation_closed", 400)
+                parent_order = None
+                continuation_idx = 0
             elif parent_order.branch_id != branch.id or parent_order.order_type != Order.Type.DINE_IN:
                 parent_order = None
+                continuation_idx = 0
             else:
                 parent_order = root
                 last_idx = Order.objects.filter(parent_order=parent_order).aggregate(models.Max('continuation_index'))['continuation_index__max'] or 0
@@ -563,14 +611,17 @@ def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=
             if root.id != parent_order.id:
                 root = Order.objects.select_for_update().get(pk=root.id)
             if not is_continuation_eligible(root) or not is_continuation_eligible(parent_order):
-                raise OrderError("This order has proceeded to bill or is paid and cannot be continued.", "continuation_closed", 400)
-            if table_id and parent_order.table_id and parent_order.table_id != table_id:
-                raise OrderError("Cannot continue order on a different table.", "invalid_table", 400)
-            parent_order = root
-            last_idx = Order.objects.filter(parent_order=parent_order).aggregate(models.Max('continuation_index'))['continuation_index__max'] or 0
-            continuation_idx = last_idx + 1
-            if not table_id and parent_order.table_id:
-                table_id = parent_order.table_id
+                parent_order = None
+                continuation_idx = 0
+            elif table_id and parent_order.table_id and parent_order.table_id != table_id:
+                parent_order = None
+                continuation_idx = 0
+            else:
+                parent_order = root
+                last_idx = Order.objects.filter(parent_order=parent_order).aggregate(models.Max('continuation_index'))['continuation_index__max'] or 0
+                continuation_idx = last_idx + 1
+                if not table_id and parent_order.table_id:
+                    table_id = parent_order.table_id
 
     table = None
     if order_type == Order.Type.DINE_IN:

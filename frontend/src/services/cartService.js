@@ -128,12 +128,40 @@ export async function ensureGuestToken() {
   return fallback;
 }
 
-async function fetchCartView() {
+let inFlightCartPromise = null;
+let lastCartFetchTime = 0;
+let cachedCartData = null;
+let cachedCartBranch = null;
+
+export function invalidateCartCache() {
+  cachedCartData = null;
+  cachedCartBranch = null;
+  lastCartFetchTime = 0;
+}
+
+async function fetchCartView(force = false) {
   const branch = customerBranchId();
   if (!branch) return null;
+  const now = Date.now();
+  if (!force && cachedCartData && cachedCartBranch === branch && (now - lastCartFetchTime < 1500)) {
+    return cachedCartData;
+  }
+  if (!force && inFlightCartPromise) {
+    return inFlightCartPromise;
+  }
   await ensureGuestToken();
-  const res = await api.get(`/cart/?branch=${branch}`);
-  return res.data;
+  inFlightCartPromise = (async () => {
+    try {
+      const res = await api.get(`/cart/?branch=${branch}`);
+      cachedCartData = res.data;
+      cachedCartBranch = branch;
+      lastCartFetchTime = Date.now();
+      return res.data;
+    } finally {
+      inFlightCartPromise = null;
+    }
+  })();
+  return inFlightCartPromise;
 }
 
 export const cartService = {
@@ -290,6 +318,7 @@ export const cartService = {
     if (!branch) throw new Error('Choose a restaurant before adding items.');
     if (!_isValidNumericId(foodId)) throw new Error('This dish is not available.');
     try {
+      invalidateCartCache();
       const res = await api.post('/cart/items/', {
         branch: Number(branch), food: Number(foodId), quantity: parseInt(quantity, 10) || 1,
         options: extraOptions.optionIds || [], special_instructions: extraOptions.instructions || '',
@@ -346,6 +375,7 @@ export const cartService = {
   updateItemQuantity: async (cartItemId, quantity, unitPrice) => {
     if (!_isValidNumericId(cartItemId)) return null;
     try {
+      invalidateCartCache();
       const qty = parseInt(quantity, 10) || 1;
       const patchData = { quantity: qty };
       if (unitPrice !== undefined && unitPrice !== null && !isNaN(Number(unitPrice))) {
@@ -359,16 +389,22 @@ export const cartService = {
   },
 
   removeItemFromCart: async (cartItemId) => {
-    if (!_isValidNumericId(cartItemId)) return false;
+    if (!_isValidNumericId(cartItemId)) return true;
     try {
+      invalidateCartCache();
       await api.delete(`/cart/items/${cartItemId}/`);
       return true;
     } catch (e) {
+      if (e?.response?.status === 404) {
+        // 404 means item is already removed from backend, treat as success and do not retry
+        return true;
+      }
       return false;
     }
   },
 
   clearCart: async () => {
+    invalidateCartCache();
     const branch = customerBranchId();
     if (!branch) return false;
     await api.delete(`/cart/?branch=${branch}`);

@@ -50,6 +50,7 @@ export const Cart = () => {
   const [promoCode, setPromoCode] = useState('');
   const [promoMessage, setPromoMessage] = useState('');
   const [promoSuccess, setPromoSuccess] = useState(null);
+  const [applyingCode, setApplyingCode] = useState(null);
   const [showAllCoupons, setShowAllCoupons] = useState(false);
   const [availableCoupons, setAvailableCoupons] = useState([]);
   const [isFirstTime, setIsFirstTime] = useState(true);
@@ -116,48 +117,77 @@ export const Cart = () => {
   }, [isCustomer, cartItems, coupon]);
 
   const handleQuickApply = async (code) => {
-    const res = await applyCoupon(code);
-    setPromoMessage(res.message);
-    setPromoSuccess(res.success);
-    setPromoCode(code);
-    if (res.success && res.data) {
-      setServerCart(res.data);
-      sessionStorage.setItem('foodie_cached_server_cart', JSON.stringify(res.data));
+    if (applyingCode) return; // double-click protection
+    const upper = String(code || '').trim().toUpperCase();
+    if (appliedCodes.has(upper)) {
+      setPromoMessage(`Coupon "${upper}" is already applied.`);
+      setPromoSuccess(true);
+      return;
+    }
+    setApplyingCode(upper);
+    try {
+      const res = await applyCoupon(code);
+      setPromoMessage(res.message);
+      setPromoSuccess(res.success);
+      setPromoCode(code);
+      if (res.success && res.data) {
+        setServerCart(res.data);
+        sessionStorage.setItem('foodie_cached_server_cart', JSON.stringify(res.data));
+      }
+    } finally {
+      setApplyingCode(null);
     }
   };
 
   const handleApplyPromo = async (e) => {
     e.preventDefault();
-    if (!promoCode.trim()) return;
-
-    const res = await applyCoupon(promoCode);
-    setPromoMessage(res.message);
-    setPromoSuccess(res.success);
-    if (res.success && res.data) {
-      setServerCart(res.data);
-      sessionStorage.setItem('foodie_cached_server_cart', JSON.stringify(res.data));
+    if (applyingCode) return; // double-click protection
+    const upper = promoCode.trim().toUpperCase();
+    if (!upper) return;
+    if (appliedCodes.has(upper)) {
+      setPromoMessage(`Coupon "${upper}" is already applied.`);
+      setPromoSuccess(true);
+      return;
+    }
+    setApplyingCode(upper);
+    try {
+      const res = await applyCoupon(promoCode);
+      setPromoMessage(res.message);
+      setPromoSuccess(res.success);
+      if (res.success && res.data) {
+        setServerCart(res.data);
+        sessionStorage.setItem('foodie_cached_server_cart', JSON.stringify(res.data));
+      }
+    } finally {
+      setApplyingCode(null);
     }
   };
 
   const handleRemovePromo = async (code = null) => {
-    const updatedServerCart = await removeCoupon(code);
-    setPromoMessage(code ? `Coupon ${code} removed` : 'Coupon removed');
-    setPromoSuccess(true);
-    setPromoCode('');
-    if (updatedServerCart) {
-      setServerCart(updatedServerCart);
-      sessionStorage.setItem('foodie_cached_server_cart', JSON.stringify(updatedServerCart));
-    } else {
-      const branch = customerBranchId();
-      if (branch) {
-        try {
-          const res = await api.get(`/cart/?branch=${branch}`, { bypassCache: true });
-          if (res.data) {
-            setServerCart(res.data);
-            sessionStorage.setItem('foodie_cached_server_cart', JSON.stringify(res.data));
-          }
-        } catch {}
+    if (applyingCode) return;
+    setApplyingCode('__REMOVE__');
+    try {
+      const updatedServerCart = await removeCoupon(code);
+      setPromoMessage(code ? `Coupon ${code} removed` : 'Coupon removed');
+      setPromoSuccess(true);
+      setPromoCode('');
+      if (updatedServerCart) {
+        setServerCart(updatedServerCart);
+        sessionStorage.setItem('foodie_cached_server_cart', JSON.stringify(updatedServerCart));
+      } else {
+        const branch = customerBranchId();
+        if (branch) {
+          try {
+            const res = await api.get(`/cart/?branch=${branch}`, { bypassCache: true });
+            if (res.data) {
+              setServerCart(res.data);
+              sessionStorage.setItem('foodie_cached_server_cart', JSON.stringify(res.data));
+            }
+          } catch (e) {}
+        }
       }
+    } finally {
+      setApplyingCode(null);
     }
   };
 
@@ -526,10 +556,11 @@ export const Cart = () => {
                         ) : (
                           <button
                             type="submit"
+                            disabled={Boolean(applyingCode) || !promoCode.trim()}
                             className="btn btn-danger rounded-pill px-4 fw-bold shadow-sm flex-shrink-0"
                             style={{ height: '40px', backgroundColor: 'var(--primary-color, #F20D2D)', borderColor: 'var(--primary-color, #F20D2D)' }}
                           >
-                            Apply
+                            {applyingCode === promoCode.trim().toUpperCase() ? 'Applying...' : 'Apply'}
                           </button>
                         )}
                       </form>
@@ -642,14 +673,24 @@ export const Cart = () => {
                                 </div>
                               </div>
                               <div className="d-flex align-items-center gap-1.5 ms-auto">
-                                {isEligible ? (
+                                {appliedCodes.has(String(c.code).trim().toUpperCase()) ? (
+                                  <button
+                                    type="button"
+                                    disabled
+                                    className="btn btn-sm btn-success rounded-pill px-3 py-1 fw-bold text-decoration-none"
+                                    style={{ fontSize: '11px' }}
+                                  >
+                                    Applied
+                                  </button>
+                                ) : isEligible ? (
                                   <button 
                                     type="button"
+                                    disabled={Boolean(applyingCode)}
                                     onClick={() => handleQuickApply(c.code)}
                                     className="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fw-bold text-decoration-none"
                                     style={{ fontSize: '11px', borderColor: '#F20D2D', color: '#F20D2D' }}
                                   >
-                                    Apply
+                                    {applyingCode === String(c.code).trim().toUpperCase() ? 'Applying...' : 'Apply'}
                                   </button>
                                 ) : (
                                   <button 

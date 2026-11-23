@@ -76,7 +76,11 @@ export const OrderProvider = ({ children }) => {
         } catch {}
       }
       const isEmployee = currentUser?.role === 'employee' || ['STAFF', 'CHEF', 'CASHIER'].includes(currentUser?.backendRole || currentUser?.role);
-      const data = await listOrdersForUi(isEmployee ? { mine: true } : {});
+      const data = await listOrdersForUi({
+        ...(isEmployee ? { mine: true } : {}),
+        branchId: currentBranch || undefined,
+        force: showLoading
+      });
       let list = Array.isArray(data) ? data : [];
       if (isEmployee && currentUser?.id) {
         list = list.filter(o => {
@@ -127,14 +131,23 @@ export const OrderProvider = ({ children }) => {
     await loadStaffOrders(false);
   };
 
+  const loadStaffOrdersRef = useRef(loadStaffOrders);
+  loadStaffOrdersRef.current = loadStaffOrders;
+
   useEffect(() => {
     if (!staffHasSession()) {
       setLoading(false);
       return undefined;
     }
     loadStaffOrders(true);
+    let debounceTimer = null;
     const handleOrdersUpdated = () => {
-      if (staffHasSession()) loadStaffOrders(false);
+      if (!staffHasSession()) return;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        loadStaffOrdersRef.current(false);
+      }, 300);
     };
     const handleStorage = (e) => {
       if (e.key === 'foodie_orders_sync_trigger' || e.key === 'foodie_data_sync' || e.key === 'foodie_last_placed_order') {
@@ -142,15 +155,14 @@ export const OrderProvider = ({ children }) => {
       }
     };
     window.addEventListener('foodie_orders_updated', handleOrdersUpdated);
-    window.addEventListener('foodie_tables_updated', handleOrdersUpdated);
     window.addEventListener('foodie_branch_selected', handleOrdersUpdated);
     window.addEventListener('foodie_data_sync_refetch', handleOrdersUpdated);
     window.addEventListener('storage', handleStorage);
     const handleLogout = () => setOrders([]);
     window.addEventListener('foodie_logout', handleLogout);
     return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
       window.removeEventListener('foodie_orders_updated', handleOrdersUpdated);
-      window.removeEventListener('foodie_tables_updated', handleOrdersUpdated);
       window.removeEventListener('foodie_branch_selected', handleOrdersUpdated);
       window.removeEventListener('foodie_data_sync_refetch', handleOrdersUpdated);
       window.removeEventListener('storage', handleStorage);
@@ -162,7 +174,7 @@ export const OrderProvider = ({ children }) => {
   useEffect(() => {
     const path = location.pathname || '';
     if (!staffHasSession()) return undefined;
-    const isStaffPath = path.includes('/kitchen') || path.includes('/orders') || path.includes('/tables') || path.includes('/dashboard') || path.includes('/pos');
+    const isStaffPath = path.includes('/kitchen') || path.includes('/orders') || path.includes('/pos');
     if (isStaffPath && path !== lastStaffPathRef.current) {
       lastStaffPathRef.current = path;
       loadStaffOrders(false);
@@ -175,13 +187,13 @@ export const OrderProvider = ({ children }) => {
     }
     try {
       return startOrderEvents((type) => {
-        if (type === 'open' && staffHasSession()) loadStaffOrders(false);
+        if (type === 'open' && staffHasSession()) loadStaffOrdersRef.current(false);
       });
     } catch (err) {
       console.warn('Failed to start order events socket:', err);
       return undefined;
     }
-  }, [isAuthenticated, user?.id, loadStaffOrders]);
+  }, [isAuthenticated, user?.id]);
 
   const updateStatus = async (id, status, reason) => {
     const key = String(id);

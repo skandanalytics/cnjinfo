@@ -128,6 +128,9 @@ class PublicMenuView(PublicThrottled):
                     "dish_count": count
                 })
 
+        from apps.coupons.services import ensure_welcome100_coupon
+        ensure_welcome100_coupon(branch)
+
         coupon_branch_q = Q(branch=branch, is_active=True, valid_from__lte=now, valid_to__gte=now)
         raw_coupons = list(Coupon.objects.filter(coupon_branch_q).order_by("min_order_value", "code"))
         seen_coupon_codes = set()

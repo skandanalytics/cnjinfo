@@ -11,7 +11,7 @@ import Modal from '../../components/common/Modal';
 import BackButton from '../../components/common/BackButton';
 import { normalizeFoodType } from '../../utils/filters';
 import { EBillModal } from '../../components/orders/EBillModal';
-import { formatOrderDisplayNumber } from '../../utils/orderNumber';
+import { formatOrderDisplayNumber, consolidateCustomerOrders, sanitizeCustomizationText } from '../../utils/orderNumber';
 
 export const OrderHistory = () => {
   const navigate = useNavigate();
@@ -30,7 +30,8 @@ export const OrderHistory = () => {
     if (!isSilent) setLoading(true);
     try {
       const activeQuery = queryPhone || user?.phone || getCustomerPhone() || user?.id;
-      const data = await orderService.getOrders(activeQuery, true, true);
+      const rawData = await orderService.getOrders(activeQuery, true, true);
+      const data = consolidateCustomerOrders(Array.isArray(rawData) ? rawData : []);
       setOrders(data);
       if (selectedOrder) {
         const updated = data.find(o => String(o.id || o.order_id) === String(selectedOrder.id || selectedOrder.order_id));

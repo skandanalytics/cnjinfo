@@ -115,9 +115,6 @@ export const calculateBillDetails = ({
     if (coupon.appliedList && Array.isArray(coupon.appliedList) && coupon.appliedList.length > 0) {
       isCouponEligible = true;
       discountAmount = coupon.appliedList.reduce((sum, c) => sum + Number(c.discount || 0), 0);
-    } else if (coupon.discount !== undefined && Number(coupon.discount) > 0) {
-      isCouponEligible = true;
-      discountAmount = Number(coupon.discount);
     } else {
       const minOrder = Number(coupon.minOrderValue || coupon.minimum_order_amount || coupon.min_order_amount || 0);
       if (subtotalBeforeGst >= minOrder) {
@@ -144,7 +141,24 @@ export const calculateBillDetails = ({
 
   // Grand Total = Taxable amount + GST + Service Charge + Delivery Fee, rounded to nearest rupee matching backend
   const rawTotal = taxableAmount + taxAmount + calculatedServiceCharge + Number(deliveryFee || 0);
-  const grandTotal = Math.round(rawTotal);
+  let grandTotal = Math.round(rawTotal);
+
+  // Guarantee: Applying any coupon must never increase total
+  if (discountAmount > 0) {
+    const rawTotalWithoutDiscount = (subtotalBeforeGst + appliedPackingCharge) + 
+      Math.round((subtotalBeforeGst + appliedPackingCharge) * gstRate * 100) / 100 + 
+      ((isServiceChargeRemoved || isTakeaway) ? 0 : Math.round(subtotalBeforeGst * serviceChargeRate * 100) / 100) + 
+      Number(deliveryFee || 0);
+    const maxAllowableTotal = Math.round(rawTotalWithoutDiscount);
+    if (grandTotal > maxAllowableTotal) {
+      grandTotal = maxAllowableTotal;
+    }
+    // When only a discount is applied (no packing charge, 0% tax, 0% service charge), Final Amount <= subtotal - discount
+    if (appliedPackingCharge === 0 && gstRate === 0 && (isServiceChargeRemoved || serviceChargeRate === 0) && Number(deliveryFee || 0) === 0) {
+      grandTotal = Math.max(0, Math.round(subtotalBeforeGst - discountAmount));
+    }
+  }
+
   const roundOff = Math.round((grandTotal - rawTotal) * 100) / 100;
 
   return {

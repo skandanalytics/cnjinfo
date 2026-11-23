@@ -199,15 +199,15 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
             {/* Master Working Branch Display / Selector */}
             <div className="d-flex align-items-center gap-2 flex-shrink-0">
               <div 
-                className="d-flex align-items-center px-2.5 px-sm-3 rounded-pill border shadow-xs bg-white flex-shrink-0"
+                className="d-flex align-items-center gap-2 px-2.5 px-sm-3 rounded-pill border shadow-xs bg-white flex-shrink-0"
                 style={{ 
                   height: '38px', 
                   borderColor: 'var(--border-color, #E2E8F0)',
                   backgroundColor: 'var(--surface-color, #FFFFFF)'
                 }}
               >
-                <FiMapPin className="text-danger flex-shrink-0 me-1.5" size={16} />
-                <span className="text-secondary fw-semibold small d-none d-sm-inline me-2" style={{ fontSize: '12.5px', whiteSpace: 'nowrap' }}>
+                <FiMapPin className="text-danger flex-shrink-0" size={16} />
+                <span className="text-secondary fw-semibold small d-none d-sm-inline" style={{ fontSize: '12.5px', whiteSpace: 'nowrap' }}>
                   Working Branch:
                 </span>
                 {isSuperAdmin && activeBranches.length > 1 ? (

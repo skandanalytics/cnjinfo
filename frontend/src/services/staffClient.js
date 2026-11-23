@@ -88,6 +88,15 @@ export async function staffFetch(path, options = {}) {
   const access = getStaffAccess();
   if (access) headers.Authorization = `Bearer ${access}`;
 
+  try {
+    const activeBranch = typeof window !== 'undefined'
+      ? (localStorage.getItem('foodie_admin_selected_branch') || sessionStorage.getItem('foodie_admin_selected_branch') || localStorage.getItem('foodie_public_branch') || sessionStorage.getItem('foodie_public_branch'))
+      : null;
+    if (activeBranch && activeBranch !== 'ALL' && /^\d+$/.test(String(activeBranch).trim())) {
+      headers['X-Branch-Id'] = String(activeBranch).trim();
+    }
+  } catch {}
+
   let res = await fetch(getApiUrl(path), { method: options.method || 'GET', headers, body });
   const isForbiddenStaffRoute = res.status === 403 && (
     path.startsWith('/branches') ||

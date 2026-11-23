@@ -123,12 +123,25 @@ class OrderListCreateView(APIView):
                 if emp is None and not getattr(user, "is_superuser", False):
                     return Response({"detail": "No active staff profile."}, status=403)
                 qs = Order.objects.all()
+                req_branch = (
+                    request.query_params.get("branch") or
+                    request.headers.get("X-Branch-Id") or
+                    request.META.get("HTTP_X_BRANCH_ID")
+                )
                 if emp and emp.branch_id is not None:
+                    # Stored assigned branch
+                    if req_branch and str(req_branch).upper() != "ALL":
+                        try:
+                            if int(req_branch) != emp.branch_id:
+                                return Response({"detail": "You do not have permission to access this branch."}, status=403)
+                        except (ValueError, TypeError):
+                            return Response({"detail": "Invalid branch specified."}, status=400)
                     qs = qs.filter(branch_id=emp.branch_id)
-                elif request.query_params.get("branch"):
-                    branch_param = request.query_params.get("branch")
-                    if branch_param and branch_param.upper() != "ALL":
-                        qs = qs.filter(branch_id=branch_param)
+                elif req_branch and str(req_branch).upper() != "ALL":
+                    try:
+                        qs = qs.filter(branch_id=int(req_branch))
+                    except (ValueError, TypeError):
+                        pass
                 if not _sees_every_order(user) or request.query_params.get("mine") == "1":
                     qs = qs.filter(placed_by=user)
 
@@ -408,11 +421,11 @@ class OrderDetailView(APIView):
                 else:
                     enabled = root.service_charge_rate > Decimal("0")
 
-                is_session = len(all_session_orders) > 1
-                merchandise = session_subtotal + session_customization - session_dish_discount if is_session else (root.items_subtotal + root.customization_total - root.dish_discount_total)
-                food_after_coupon = max(Decimal("0.00"), merchandise - root.coupon_discount_total)
-                takeaway_charge = session_takeaway if is_session else root.takeaway_charge
-                root.taxable_amount = food_after_coupon + takeaway_charge
+                # Recalculate root order financial totals based on root items and its portion of coupon discount
+                root_merchandise = root.items_subtotal + root.customization_total - root.dish_discount_total
+                root_discount = min(root_merchandise, root.coupon_discount_total)
+                food_after_coupon = max(Decimal("0.00"), root_merchandise - root_discount)
+                root.taxable_amount = food_after_coupon + root.takeaway_charge
                 root.gst_amount = money(root.taxable_amount * root.gst_rate / Decimal("100"))
 
                 if enabled and root.order_type != Order.Type.TAKEAWAY:
@@ -422,15 +435,29 @@ class OrderDetailView(APIView):
                         service = money(food_after_coupon * rate / Decimal("100"))
                     else:
                         rate, service = service_charge_for(food_after_coupon, configured_rate)
-                        if rate == Decimal("0.00") and food_after_coupon > Decimal("0"):
-                            rate = Decimal("2.00")
-                            service = money(food_after_coupon * rate / Decimal("100"))
                 else:
                     rate = Decimal("0.00")
                     service = Decimal("0.00")
 
                 raw_total = root.taxable_amount + root.gst_amount + service
                 payable = raw_total.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+
+                # Financial safeguard: coupon can never increase total
+                if root.coupon_discount_total > Decimal("0.00"):
+                    no_c_taxable = root_merchandise + root.takeaway_charge
+                    no_c_gst = money(no_c_taxable * root.gst_rate / Decimal("100"))
+                    if enabled and root.order_type != Order.Type.TAKEAWAY:
+                        c_rate = branch.service_charge_rate if branch else Decimal("0")
+                        if c_rate > Decimal("0"):
+                            no_c_svc = money(root_merchandise * c_rate / Decimal("100"))
+                        else:
+                            _, no_c_svc = service_charge_for(root_merchandise, c_rate)
+                    else:
+                        no_c_svc = Decimal("0.00")
+                    no_c_payable = (no_c_taxable + no_c_gst + no_c_svc).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+                    if payable > no_c_payable:
+                        payable = no_c_payable
+
                 round_off = payable - raw_total
 
                 root.service_charge_rate = rate
@@ -441,6 +468,29 @@ class OrderDetailView(APIView):
                     "coupon_discount_total", "taxable_amount", "gst_amount",
                     "service_charge_rate", "service_charge_amount", "round_off", "total_amount", "updated_at"
                 ])
+
+                # If there are continuations, distribute remaining coupon discount and sync service charge rate
+                remaining_coupon = max(Decimal("0.00"), root.coupon_discount_total - root_discount)
+                if root.continuations.exists():
+                    for cont in root.continuations.exclude(status=Order.Status.CANCELLED):
+                        c_merch = cont.items_subtotal + cont.customization_total - cont.dish_discount_total
+                        c_disc = min(c_merch, remaining_coupon)
+                        remaining_coupon = max(Decimal("0.00"), remaining_coupon - c_disc)
+                        cont.coupon_discount_total = c_disc
+                        c_food = max(Decimal("0.00"), c_merch - c_disc)
+                        cont.taxable_amount = c_food + cont.takeaway_charge
+                        cont.gst_amount = money(cont.taxable_amount * cont.gst_rate / Decimal("100"))
+                        c_service = money(c_food * rate / Decimal("100")) if (enabled and cont.order_type != Order.Type.TAKEAWAY) else Decimal("0.00")
+                        c_raw = cont.taxable_amount + cont.gst_amount + c_service
+                        c_payable = c_raw.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+                        cont.service_charge_rate = rate if (enabled and cont.order_type != Order.Type.TAKEAWAY) else Decimal("0.00")
+                        cont.service_charge_amount = c_service
+                        cont.round_off = c_payable - c_raw
+                        cont.total_amount = c_payable
+                        cont.save(update_fields=[
+                            "coupon_discount_total", "taxable_amount", "gst_amount",
+                            "service_charge_rate", "service_charge_amount", "round_off", "total_amount", "updated_at"
+                        ])
 
                 if root.payment_status == Order.PaymentStatus.PAID:
                     root.payments.filter(status="SUCCESS").update(amount=payable)
@@ -523,18 +573,35 @@ class KitchenQueueView(APIView):
 
     def get(self, request):
         emp = get_active_employee(request.user)
+        if emp is None and not getattr(request.user, "is_superuser", False):
+            return Response({"detail": "No active staff profile."}, status=403)
+
         qs = Order.objects.filter(status__in=[Order.Status.PENDING, Order.Status.PLACED, Order.Status.PREPARING, Order.Status.READY,
                                               Order.Status.SERVED, Order.Status.COMPLETED])
+        req_branch = (
+            request.query_params.get("branch") or
+            request.headers.get("X-Branch-Id") or
+            request.META.get("HTTP_X_BRANCH_ID")
+        )
         if emp and emp.branch_id is not None:
+            if req_branch and str(req_branch).upper() != "ALL":
+                try:
+                    if int(req_branch) != emp.branch_id:
+                        return Response({"detail": "You do not have permission to access this branch."}, status=403)
+                except (ValueError, TypeError):
+                    return Response({"detail": "Invalid branch specified."}, status=400)
             qs = qs.filter(branch_id=emp.branch_id)
+        elif req_branch and str(req_branch).upper() != "ALL":
+            try:
+                qs = qs.filter(branch_id=int(req_branch))
+            except (ValueError, TypeError):
+                pass
+
         if not _sees_every_order(request.user) or request.query_params.get("mine") == "1":
             qs = qs.filter(placed_by=request.user)
         wanted = request.query_params.get("status")
         if wanted:
             qs = qs.filter(status=wanted)
-        branch = request.query_params.get("branch")
-        if branch and emp and emp.branch_id is None:
-            qs = qs.filter(branch_id=branch)
         return Response([serialize_order(o) for o in qs.order_by("created_at").prefetch_related("items", "status_history")])
 
 

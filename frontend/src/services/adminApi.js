@@ -98,18 +98,19 @@ export function getSelectedAdminBranch(options = {}) {
     if (!isSuperAdmin) {
       return u?.branchId ? cleanBranchParam(u.branchId) : null;
     }
-    const stored = localStorage.getItem('foodie_admin_selected_branch') || 'ALL';
+    const stored = localStorage.getItem('foodie_admin_selected_branch') || sessionStorage.getItem('foodie_admin_selected_branch') || 'ALL';
     if (stored === 'ALL') {
-      return null;
+      return options?.allowAll ? 'ALL' : null;
     }
     const cleanedStored = cleanBranchParam(stored);
     if (!cleanedStored) {
       localStorage.removeItem('foodie_admin_selected_branch');
-      return null;
+      sessionStorage.removeItem('foodie_admin_selected_branch');
+      return options?.allowAll ? 'ALL' : null;
     }
     return cleanedStored;
   } catch {
-    return null;
+    return options?.allowAll ? 'ALL' : null;
   }
 }
 
@@ -438,15 +439,30 @@ export function invalidateTablesCache(branchId = null) {
   }
 }
 
+export function purgeAllAdminCaches() {
+  tablesCache.clear();
+  inFlightTablesRequests.clear();
+  ordersCache.clear();
+  inFlightOrdersRequests.clear();
+  couponsCache.clear();
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('foodie_branch_selected', () => {
+    purgeAllAdminCaches();
+  });
+}
+
 export async function listTableViews() {
   return listOf(await staffJson('/table-views/'));
 }
 
 export async function listTables(branchId = null, options = {}) {
-  const allowAll = branchId === 'ALL' || options?.allowAll;
-  let targetBranch = allowAll ? 'ALL' : cleanBranchParam(branchId);
-  if (!allowAll && !targetBranch) {
-    targetBranch = getSelectedAdminBranch() || 'ALL';
+  let targetBranch = null;
+  if (branchId !== null && branchId !== undefined) {
+    targetBranch = branchId === 'ALL' ? 'ALL' : cleanBranchParam(branchId);
+  } else {
+    targetBranch = getSelectedAdminBranch({ allowAll: options?.allowAll }) || 'ALL';
   }
   const branchKey = String(targetBranch || 'ALL');
   const now = Date.now();
@@ -1165,7 +1181,13 @@ function mapEmployee(e) {
 }
 
 export async function listEmployees(branchId) {
-  const query = branchId && branchId !== 'ALL' ? `?branch=${branchId}` : '';
+  let targetBranch = null;
+  if (branchId !== undefined && branchId !== null) {
+    targetBranch = branchId === 'ALL' ? null : cleanBranchParam(branchId);
+  } else {
+    targetBranch = getSelectedAdminBranch();
+  }
+  const query = targetBranch ? `?branch=${encodeURIComponent(targetBranch)}` : '';
   return listOf(await staffJson(`/employees/${query}`)).map(mapEmployee);
 }
 

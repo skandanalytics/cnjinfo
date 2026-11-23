@@ -97,6 +97,23 @@ function clearSocket() {
 
 function dispatchLivePayload(data) {
   if (!data || typeof window === 'undefined') return;
+
+  // Realtime Branch Isolation Check:
+  // If the event carries a branch_id and the client is focused on a specific branch,
+  // ignore events from other branches!
+  try {
+    const rawBranch = data.branch_id || data.branchId;
+    if (rawBranch !== undefined && rawBranch !== null) {
+      const activeBranch = localStorage.getItem('foodie_admin_selected_branch') || sessionStorage.getItem('foodie_admin_selected_branch');
+      if (activeBranch && activeBranch !== 'ALL') {
+        if (String(rawBranch) !== String(activeBranch)) {
+          // Event belongs to a different branch - drop it to maintain complete isolation!
+          return;
+        }
+      }
+    }
+  } catch {}
+
   if (data.order_id || data.resource === 'order') {
     window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: data }));
     window.dispatchEvent(new CustomEvent('foodie_tables_updated', { detail: data }));
@@ -134,47 +151,64 @@ function dispatchLivePayload(data) {
   } catch { /* other tabs */ }
 }
 
+let isConnecting = false;
+
 async function connect() {
   if (stopped || !hasLiveSession()) return;
+  if (isConnecting) return;
   if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
 
-  const token = await liveAccessToken();
+  isConnecting = true;
+  let token = null;
+  try {
+    token = await liveAccessToken();
+  } catch (err) {
+    isConnecting = false;
+    return;
+  }
+
   if (!token) {
+    isConnecting = false;
     stopped = true;
     notify('unauthorized');
     return;
   }
 
-  const wsUrl = getWsUrl('/orders/', { token });
-  const ws = new WebSocket(wsUrl);
-  socket = ws;
-  opened = false;
+  if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+    isConnecting = false;
+    return;
+  }
 
-  ws.onopen = () => {
-    opened = true;
-    delayMs = 2000;
-    networkRetries = 0;
-    refreshAttempted = false;
-    lastPong = Date.now();
+  try {
+    const wsUrl = getWsUrl('/orders/', { token });
+    const ws = new WebSocket(wsUrl);
+    socket = ws;
+    opened = false;
 
-    // Start 25s ping heartbeat
-    if (heartbeatTimer) clearInterval(heartbeatTimer);
-    heartbeatTimer = setInterval(() => {
-      if (socket && socket.readyState === WebSocket.OPEN) {
-        if (Date.now() - lastPong > HEARTBEAT_TIMEOUT_MS) {
-          clearSocket();
-          connect();
-          return;
+    ws.onopen = () => {
+      opened = true;
+      delayMs = 2000;
+      networkRetries = 0;
+      refreshAttempted = false;
+      lastPong = Date.now();
+
+      // Start 25s ping heartbeat
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
+      heartbeatTimer = setInterval(() => {
+        if (socket && socket.readyState === WebSocket.OPEN) {
+          if (Date.now() - lastPong > HEARTBEAT_TIMEOUT_MS) {
+            clearSocket();
+            connect();
+            return;
+          }
+          try {
+            socket.send(JSON.stringify({ type: 'ping' }));
+          } catch {}
         }
-        try {
-          socket.send(JSON.stringify({ type: 'ping' }));
-        } catch {}
-      }
-    }, HEARTBEAT_INTERVAL_MS);
+      }, HEARTBEAT_INTERVAL_MS);
 
-    notify('open');
-    dispatchDebouncedSyncRefetch();
-  };
+      notify('open');
+    };
 
   ws.onmessage = (event) => {
     let data = null;
@@ -236,6 +270,11 @@ async function connect() {
   ws.onerror = () => {
     /* onclose handles the reconnect */
   };
+  } catch (err) {
+    console.error('Failed to instantiate WebSocket:', err);
+  } finally {
+    isConnecting = false;
+  }
 }
 
 export function startLiveSocket() {
@@ -263,17 +302,33 @@ export function startLiveSocket() {
   connect();
 }
 
+let teardownTimer = null;
+
 export function stopLiveSocket() {
+  if (teardownTimer) {
+    clearTimeout(teardownTimer);
+    teardownTimer = null;
+  }
   stopped = true;
   clearSocket();
 }
 
 export function subscribeLiveEvents(listener) {
+  if (teardownTimer) {
+    clearTimeout(teardownTimer);
+    teardownTimer = null;
+  }
   subscribers.add(listener);
   startLiveSocket();
   return () => {
     subscribers.delete(listener);
-    if (!subscribers.size) stopLiveSocket();
+    if (!subscribers.size) {
+      if (teardownTimer) clearTimeout(teardownTimer);
+      teardownTimer = setTimeout(() => {
+        teardownTimer = null;
+        if (!subscribers.size) stopLiveSocket();
+      }, 1500);
+    }
   };
 }
 

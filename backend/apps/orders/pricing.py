@@ -146,6 +146,25 @@ def price_order(branch, lines, order_type, customer=None, coupon_codes=None, now
         service_rate, service = Decimal("0.00"), Decimal("0.00")
     raw_total = taxable + gst + service
     payable = raw_total.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+
+    # Financial integrity safeguard: Applying a coupon can NEVER increase the total bill
+    if coupon_total > ZERO:
+        no_coupon_taxable = merchandise + takeaway
+        no_coupon_gst = money(no_coupon_taxable * branch.gst_rate / 100)
+        if service_tax_enabled and order_type not in ("TAKEAWAY", "SELF_SERVICE"):
+            _, no_coupon_service = service_charge_for(merchandise, branch.service_charge_rate)
+        else:
+            no_coupon_service = Decimal("0.00")
+        no_coupon_raw = no_coupon_taxable + no_coupon_gst + no_coupon_service
+        no_coupon_payable = no_coupon_raw.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+        if payable > no_coupon_payable:
+            payable = no_coupon_payable
+        # If no tax and no service charge, payable must not exceed merchandise + takeaway - coupon_total
+        if branch.gst_rate == Decimal("0") and service_rate == Decimal("0"):
+            direct_cap = (merchandise + takeaway - coupon_total).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+            if payable > direct_cap:
+                payable = direct_cap
+
     round_off = payable - raw_total
 
     return {

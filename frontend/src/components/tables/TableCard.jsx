@@ -100,7 +100,7 @@ export const TableCard = ({
       </div>
 
       {/* Bottom Action Buttons */}
-      <div className="d-flex align-items-center justify-content-center gap-1.5 w-100 pt-1" onClick={(e) => e.stopPropagation()}>
+      <div className="d-flex align-items-center justify-content-center gap-2 w-100 pt-1" onClick={(e) => e.stopPropagation()}>
         {onEdit && (
           <button
             type="button"
@@ -109,11 +109,11 @@ export const TableCard = ({
               onEdit(table);
             }}
             className="btn btn-sm bg-white rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-2xs border text-secondary"
-            style={{ width: '26px', height: '26px', borderColor: '#CBD5E1' }}
+            style={{ width: '28px', height: '28px', borderColor: '#CBD5E1' }}
             title="Edit Table"
             aria-label="Edit Table"
           >
-            <FiEdit2 size={11} className="text-muted" />
+            <FiEdit2 size={13} className="text-muted" />
           </button>
         )}
 
@@ -130,11 +130,11 @@ export const TableCard = ({
             }
           }}
           className="btn btn-sm bg-white rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-2xs border text-secondary"
-          style={{ width: '26px', height: '26px', borderColor: '#CBD5E1' }}
+          style={{ width: '28px', height: '28px', borderColor: '#CBD5E1' }}
           title={isOccupied ? "View Order Details" : "Take Order"}
           aria-label={isOccupied ? "View Order Details" : "Take Order"}
         >
-          <FiEye size={12} className="text-muted" />
+          <FiEye size={13} className="text-muted" />
         </button>
 
         {isOccupied && onOrderAgain && (
@@ -145,11 +145,11 @@ export const TableCard = ({
               onOrderAgain(table);
             }}
             className="btn btn-sm bg-white rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-2xs border text-secondary"
-            style={{ width: '26px', height: '26px', borderColor: '#CBD5E1' }}
+            style={{ width: '28px', height: '28px', borderColor: '#CBD5E1' }}
             title="Order Again"
             aria-label="Order Again"
           >
-            <FiRotateCw size={11} className="text-danger" />
+            <FiRotateCw size={12} className="text-danger" />
           </button>
         )}
       </div>

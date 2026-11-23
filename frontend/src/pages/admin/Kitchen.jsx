@@ -13,6 +13,7 @@ import OrderRejectionModal from '../../components/orders/OrderRejectionModal';
 import Toast from '../../components/common/Toast';
 import { tableService } from '../../services/tableService';
 import { formatOrderDisplayNumber } from '../../utils/orderNumber';
+import { useBranch } from '../../context/BranchContext';
 
 export const Kitchen = () => {
   const { orders, loading, updateStatus, fetchOrders } = useContext(OrderContext);
@@ -183,14 +184,12 @@ export const Kitchen = () => {
   const userAssignedBranch = user?.branchId || user?.restaurant || user?.restaurant_id || null;
   const isBranchRestricted = Boolean(user?.role === 'employee' && userAssignedBranch);
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin' || user?.role === 'owner';
-  const [selectedBranch, setSelectedBranch] = useState(() => {
-    if (userAssignedBranch) return String(userAssignedBranch);
-    try {
-      return localStorage.getItem('foodie_admin_selected_branch') || 'ALL';
-    } catch {
-      return 'ALL';
-    }
-  });
+  const { selectedBranch: globalBranch, setSelectedBranch: setGlobalBranch } = useBranch();
+  const [selectedBranch, setSelectedBranch] = useState(globalBranch || 'ALL');
+
+  useEffect(() => {
+    if (globalBranch) setSelectedBranch(globalBranch);
+  }, [globalBranch]);
 
   const isBranchUnderConstruction = (b) => {
     if (!b) return false;

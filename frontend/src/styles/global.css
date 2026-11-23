@@ -169,7 +169,8 @@ input::-ms-clear {
 }
 
 .non-veg-badge {
-  border-color: #dc2626;
+  border-color: #dc2626 !important;
+  border-radius: 50% !important;
 }
 
 .vegan-badge {

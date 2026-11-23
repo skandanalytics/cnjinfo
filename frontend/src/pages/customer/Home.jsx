@@ -27,6 +27,7 @@ import SearchBar from '../../components/common/SearchBar';
 import formatCurrency from '../../utils/formatCurrency';
 import { formatCompactTableLabel } from '../../utils/tableUtils';
 import EBillModal from '../../components/orders/EBillModal';
+import { consolidateCustomerOrders } from '../../utils/orderNumber';
 
 const ITEMS_PER_PAGE = 12;
 
@@ -327,97 +328,7 @@ export const Home = () => {
   };
 
   const consolidateActiveOrders = (rawList) => {
-    if (!Array.isArray(rawList) || rawList.length === 0) return [];
-
-    const groups = new Map();
-
-    for (const ord of rawList) {
-      const rootId = String(ord.parent_order_id || (typeof ord.parent_order === 'object' ? ord.parent_order?.id : ord.parent_order) || ord.id);
-      if (!groups.has(rootId)) {
-        groups.set(rootId, []);
-      }
-      groups.get(rootId).push(ord);
-    }
-
-    const result = [];
-    for (const [rootId, group] of groups.entries()) {
-      group.sort((a, b) => {
-        const idxA = Number(a.continuation_index || 0);
-        const idxB = Number(b.continuation_index || 0);
-        if (idxA !== idxB) return idxA - idxB;
-        return Number(a.id || 0) - Number(b.id || 0);
-      });
-
-      const rootOrd = group.find(o => !o.parent_order_id && !o.parent_order) || group[0];
-      const latestOrd = group[group.length - 1];
-
-      const combinedItems = [];
-      let grandTotal = 0;
-      let anyCompleted = false;
-      let allPaid = true;
-
-      for (const o of group) {
-        const items = Array.isArray(o.items) ? o.items : [];
-        combinedItems.push(...items);
-        const totalNum = Number(o.total || o.total_amount || 0);
-        grandTotal += totalNum;
-        const st = String(o.backendStatus || o.status || '').toUpperCase();
-        if (['COMPLETED', 'DELIVERED', 'DONE', 'SETTLED'].includes(st)) {
-          anyCompleted = true;
-        }
-        const paySt = String(o.payment_status || o.paymentStatus || '').toUpperCase();
-        if (paySt !== 'PAID') {
-          allPaid = false;
-        }
-      }
-
-      const effectiveItems = (rootOrd.combined_items && rootOrd.combined_items.length > 0)
-        ? rootOrd.combined_items
-        : combinedItems;
-
-      const effectiveTotal = (rootOrd.combined_total && Number(rootOrd.combined_total) > 0)
-        ? Number(rootOrd.combined_total)
-        : (grandTotal > 0 ? grandTotal : rootOrd.total);
-
-      const effectiveStatus = anyCompleted ? 'Completed' : (latestOrd.status || rootOrd.status);
-      const effectiveBackendStatus = anyCompleted ? 'COMPLETED' : (latestOrd.backendStatus || rootOrd.backendStatus || latestOrd.status);
-      const effectiveDisplayNo = latestOrd.display_order_number || latestOrd.display_number || rootOrd.display_order_number || String(rootId);
-
-      result.push({
-        ...rootOrd,
-        id: Number(rootId) || rootId,
-        backendNumericId: Number(rootId) || rootId,
-        parent_order_id: null,
-        display_order_number: effectiveDisplayNo,
-        display_number: effectiveDisplayNo,
-        displayOrderNumber: effectiveDisplayNo,
-        status: effectiveStatus,
-        backendStatus: effectiveBackendStatus,
-        items: effectiveItems,
-        total: effectiveTotal,
-        total_amount: String(effectiveTotal),
-        payment_status: allPaid ? 'PAID' : 'UNPAID',
-        paymentStatus: allPaid ? 'PAID' : 'UNPAID',
-        is_paid: allPaid,
-        has_continuations: group.length > 1,
-        continuations_count: group.length - 1,
-        all_session_order_ids: group.map(o => o.id),
-        created_at: rootOrd.created_at || latestOrd.created_at,
-        placedAt: rootOrd.placedAt || latestOrd.placedAt,
-        rawCreatedAt: rootOrd.rawCreatedAt || latestOrd.rawCreatedAt,
-      });
-    }
-
-    result.sort((a, b) => {
-      const timeA = Number(a.placedAt || a.rawCreatedAt) || (a.created_at ? new Date(a.created_at).getTime() : 0) || 0;
-      const timeB = Number(b.placedAt || b.rawCreatedAt) || (b.created_at ? new Date(b.created_at).getTime() : 0) || 0;
-      if (timeA && timeB && timeA !== timeB) return timeB - timeA;
-      const idA = parseInt(String(a.backendNumericId || a.id).replace(/\D/g, ''), 10) || 0;
-      const idB = parseInt(String(b.backendNumericId || b.id).replace(/\D/g, ''), 10) || 0;
-      return idB - idA;
-    });
-
-    return result;
+    return consolidateCustomerOrders(rawList);
   };
 
   useEffect(() => {
@@ -432,10 +343,7 @@ export const Home = () => {
         const isOrderLive = (ord) => {
           if (!ord || (!ord.id && !ord.order_id)) return false;
           const st = String(ord.status || ord.backendStatus || '').toLowerCase().trim();
-          const paySt = String(ord.payment_status || ord.paymentStatus || '').toLowerCase().trim();
           if (['cancelled', 'canceled', 'cancel', 'rejected', 'void', 'voided'].includes(st)) return false;
-          if (paySt === 'paid') return false;
-          if (['completed', 'done', 'settled', 'delivered'].includes(st) && paySt === 'paid') return false;
           return true;
         };
 
@@ -493,12 +401,20 @@ export const Home = () => {
 
     fetchActiveOrdersRef.current = fetchActiveOrders;
     fetchActiveOrders();
-    const handleSync = () => fetchActiveOrders();
+    let syncTimer = null;
+    const handleSync = () => {
+      if (syncTimer) clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        syncTimer = null;
+        fetchActiveOrders();
+      }, 300);
+    };
     window.addEventListener('foodie_orders_updated', handleSync);
     window.addEventListener('storage', handleSync);
 
     return () => {
       isMounted = false;
+      if (syncTimer) clearTimeout(syncTimer);
       window.removeEventListener('foodie_orders_updated', handleSync);
       window.removeEventListener('storage', handleSync);
     };

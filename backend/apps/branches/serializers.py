@@ -169,30 +169,25 @@ class TableSerializer(BranchBoundSerializerMixin, serializers.ModelSerializer):
 
     def _find_active_or_session_order(self, obj):
         from apps.orders.models import Order
+        from apps.orders.lifecycle import is_continuation_eligible
         # 1. Any root order currently in ACTIVE_STATUSES (PENDING, PREPARING, READY, SERVED)
         active_root = Order.objects.filter(
             table=obj,
             status__in=Order.ACTIVE_STATUSES,
             parent_order__isnull=True
-        ).order_by("-id").first()
-        if active_root:
+        ).exclude(payment_status=Order.PaymentStatus.PAID).order_by("-id").first()
+        if active_root and is_continuation_eligible(active_root):
             return active_root
 
         # 2. Any continuation order currently in ACTIVE_STATUSES -> return its root
         any_active = Order.objects.filter(
             table=obj,
             status__in=Order.ACTIVE_STATUSES
-        ).order_by("-id").first()
+        ).exclude(payment_status=Order.PaymentStatus.PAID).order_by("-id").first()
         if any_active:
-            return any_active.parent_order or any_active
-
-        # 3. If table is OCCUPIED, find the latest session root that is not CANCELLED
-        if obj.status == DiningTable.Status.OCCUPIED:
-            latest = Order.objects.filter(
-                table=obj
-            ).exclude(status=Order.Status.CANCELLED).order_by("-id").first()
-            if latest:
-                return latest.parent_order or latest
+            root = any_active.parent_order or any_active
+            if is_continuation_eligible(root):
+                return root
 
         return None
 

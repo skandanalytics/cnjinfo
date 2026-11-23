@@ -302,8 +302,8 @@ export const Inventory = () => {
                 <div className="d-flex align-items-center gap-2">
                   <label className="text-secondary small fw-bold mb-0">Category:</label>
                   <select 
-                    className="form-select form-select-sm rounded-pill px-3 py-1.5"
-                    style={{ width: '160px', height: '36px' }}
+                    className="form-select form-select-sm rounded-pill px-3 py-1.5 shadow-xs"
+                    style={{ width: '160px', height: '38px', fontSize: '13px' }}
                     value={categoryFilter}
                     onChange={(e) => setCategoryFilter(e.target.value)}
                   >

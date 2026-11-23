@@ -80,6 +80,16 @@ api.interceptors.request.use(
       if (guestToken) config.headers['X-Guest-Token'] = guestToken;
     }
 
+    // Attach active authoritative branch header to all requests
+    try {
+      const activeBranch = typeof window !== 'undefined'
+        ? (localStorage.getItem('foodie_admin_selected_branch') || sessionStorage.getItem('foodie_admin_selected_branch') || localStorage.getItem('foodie_public_branch') || sessionStorage.getItem('foodie_public_branch'))
+        : null;
+      if (activeBranch && activeBranch !== 'ALL' && /^\d+$/.test(String(activeBranch).trim())) {
+        config.headers['X-Branch-Id'] = String(activeBranch).trim();
+      }
+    } catch {}
+
     if (config.data instanceof FormData) {
       delete config.headers['Content-Type'];
     }

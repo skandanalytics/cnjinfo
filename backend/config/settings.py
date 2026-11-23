@@ -71,6 +71,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "config.request_logging.BranchAuditLoggingMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -343,4 +344,110 @@ if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     X_FRAME_OPTIONS = "DENY"
+
+# Structured Production Logging Configuration (Phase 14)
+LOGS_DIR = BASE_DIR / "logs"
+LOGS_DIR.mkdir(parents=True, exist_ok=True)
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "verbose": {
+            "format": "[{asctime}] {levelname} [{name}:{lineno}] {message}",
+            "style": "{",
+        },
+        "simple": {
+            "format": "{levelname} {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {
+            "level": "INFO",
+            "class": "logging.StreamHandler",
+            "formatter": "verbose" if not DEBUG else "simple",
+        },
+        "error_file": {
+            "level": "ERROR",
+            "class": "logging.FileHandler",
+            "filename": LOGS_DIR / "foodie_error.log",
+            "formatter": "verbose",
+            "encoding": "utf-8",
+        },
+        "payments_file": {
+            "level": "INFO",
+            "class": "logging.FileHandler",
+            "filename": LOGS_DIR / "foodie_payments.log",
+            "formatter": "verbose",
+            "encoding": "utf-8",
+        },
+    },
+    "loggers": {
+        "django": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": True,
+        },
+        "django.request": {
+            "handlers": ["console", "error_file"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+        "apps.payments": {
+            "handlers": ["console", "payments_file", "error_file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "apps.orders": {
+            "handlers": ["console", "error_file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}
+
+
+def validate_production_configuration():
+    """
+    Startup configuration validator (Phase 3).
+    Ensures that when running in production (DEBUG=False or FOODIE_STRICT_CONFIG=True),
+    the application fails fast with clear actionable error messages instead of
+    encountering runtime crashes or security vulnerabilities.
+    """
+    errors = []
+
+    # 1. SECRET_KEY validation
+    sec_key = os.getenv("SECRET_KEY", "")
+    if not sec_key or sec_key == "dev-only-insecure-key-do-not-use-in-production":
+        if not DEBUG:
+            errors.append("SECRET_KEY is empty or using insecure default. A cryptographically secure SECRET_KEY is required in production.")
+
+    # 2. ALLOWED_HOSTS validation
+    if not DEBUG and ("*" in ALLOWED_HOSTS or not ALLOWED_HOSTS):
+        errors.append("ALLOWED_HOSTS cannot be empty or contain wildcard '*' when DEBUG=False.")
+
+    # 3. Database configuration validation
+    default_db = DATABASES.get("default", {})
+    if not default_db.get("ENGINE"):
+        errors.append("Database configuration missing: ENGINE must be configured.")
+    if not default_db.get("NAME"):
+        errors.append("Database configuration missing: NAME must be configured.")
+
+    # 4. Mode-specific database checks
+    if IS_CENTRALIZED_MODE and not os.getenv("DB_HOST"):
+        errors.append("IS_CENTRALIZED_MODE=True requires explicit DB_HOST in environment.")
+
+    # 5. Fail-fast trigger
+    if errors and (not DEBUG or env_bool("FOODIE_STRICT_CONFIG", False)):
+        raise RuntimeError(
+            "\n[FATAL CONFIGURATION ERROR - STARTUP ABORTED]\n"
+            + "\n".join(f"  - {err}" for err in errors)
+            + "\nFix the above configuration variables in your .env or production environment before restarting."
+        )
+
+
+# Run startup validation
+validate_production_configuration()
+
 

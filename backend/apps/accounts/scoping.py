@@ -14,14 +14,34 @@ def allowed_branch_id(user):
     return emp.branch_id
 
 
-def scope_queryset(qs, user, branch_field="branch"):
+def scope_queryset(qs, user, branch_field="branch", request_branch=None):
     try:
         branch_id = allowed_branch_id(user)
     except LookupError:
         return qs.none()
-    if branch_id is None:
-        return qs
-    return qs.filter(**{f"{branch_field}_id": branch_id})
+    
+    # If user is restricted to a branch (e.g. non-superadmin), enforce their branch
+    if branch_id is not None:
+        if request_branch is not None and str(request_branch).upper() != "ALL":
+            try:
+                rb_int = int(request_branch)
+                if rb_int != branch_id:
+                    # User requested a branch they are NOT authorized for -> deny/empty
+                    return qs.none()
+            except (ValueError, TypeError):
+                return qs.none()
+        return qs.filter(**{f"{branch_field}_id": branch_id})
+
+    # If user has global access (SUPER_ADMIN / owner):
+    # If they passed an explicit branch query/header, filter to it!
+    if request_branch is not None and str(request_branch).upper() != "ALL":
+        try:
+            rb_int = int(request_branch)
+            return qs.filter(**{f"{branch_field}_id": rb_int})
+        except (ValueError, TypeError):
+            pass
+
+    return qs
 
 
 def can_access_branch(user, branch_id):
@@ -29,13 +49,23 @@ def can_access_branch(user, branch_id):
         allowed = allowed_branch_id(user)
     except LookupError:
         return False
-    return allowed is None or allowed == branch_id
+    if allowed is None:
+        return True
+    try:
+        return int(allowed) == int(branch_id)
+    except (ValueError, TypeError):
+        return str(allowed) == str(branch_id)
 
 
 class BranchScopedMixin:
-    """For DRF views: restricts get_queryset() to the staff member's branch."""
+    """For DRF views: restricts get_queryset() to the staff member's branch or explicit branch param."""
 
     branch_field = "branch"
 
     def get_queryset(self):
-        return scope_queryset(super().get_queryset(), self.request.user, self.branch_field)
+        req_branch = (
+            self.request.query_params.get("branch") or
+            self.request.headers.get("X-Branch-Id") or
+            self.request.META.get("HTTP_X_BRANCH_ID")
+        )
+        return scope_queryset(super().get_queryset(), self.request.user, self.branch_field, request_branch=req_branch)

@@ -85,6 +85,24 @@ def breakdown(order):
     total_customization = sum((o.customization_total for o in all_orders), Decimal("0.00"))
     total_dish_discount = sum((o.dish_discount_total for o in all_orders), Decimal("0.00"))
     total_coupon_discount = sum((o.coupon_discount_total for o in all_orders), Decimal("0.00"))
+
+    # Extract permanent coupon snapshot data across all session orders
+    from apps.coupons.models import CouponRedemption
+    applied_coupons = []
+    coupon_codes = []
+    for r in CouponRedemption.objects.filter(order__in=all_orders).select_related("coupon"):
+        if r.coupon_code and r.coupon_code not in coupon_codes:
+            coupon_codes.append(r.coupon_code)
+        applied_coupons.append({
+            "code": r.coupon_code,
+            "type": r.coupon.discount_type if r.coupon else "FLAT",
+            "value": str(r.coupon.discount_value) if r.coupon else str(r.discount_amount),
+            "discount": str(r.discount_amount),
+            "amount": str(r.discount_amount),
+            "applied_at": r.created_at.isoformat() if r.created_at else None,
+            "is_first_time": r.coupon.is_first_time_auto if r.coupon else False,
+        })
+    applied_coupon_code = ", ".join(coupon_codes) if coupon_codes else ""
     total_takeaway_charge = sum((o.takeaway_charge for o in all_orders), Decimal("0.00"))
     total_taxable_amount = sum((o.taxable_amount for o in all_orders), Decimal("0.00"))
     total_gst_amount = sum((o.gst_amount for o in all_orders), Decimal("0.00"))
@@ -135,6 +153,11 @@ def breakdown(order):
         "items_subtotal": str(total_subtotal),
         "customization_total": str(total_customization),
         "dish_discount_total": str(total_dish_discount),
+        "coupon_code": applied_coupon_code,
+        "coupon_codes": coupon_codes,
+        "applied_coupons": applied_coupons,
+        "coupon": applied_coupon_code,
+        "voucher": applied_coupon_code,
         "coupon_discount_total": str(total_coupon_discount),
         "takeaway_charge": str(total_takeaway_charge),
         "taxable_amount": str(total_taxable_amount),

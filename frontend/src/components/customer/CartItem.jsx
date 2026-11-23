@@ -5,6 +5,7 @@ import { FiTrash2 } from 'react-icons/fi';
 import { getProductSellingPrice } from '../../utils/pricing';
 import { getImageUrl, FOOD_IMAGE_PLACEHOLDER } from '../../utils/imageUtils';
 import { normalizeFoodType } from '../../utils/filters';
+import { sanitizeCustomizationText } from '../../utils/orderNumber';
 
 export const CartItem = ({
   item,
@@ -251,11 +252,11 @@ export const CartItem = ({
 
         {/* Special Instructions Section */}
         <div className="mt-2 pt-2 border-top border-light-subtle">
-          {(item.instructions || (item.extraIngredients && item.extraIngredients.length > 0)) ? (
+          {(sanitizeCustomizationText(item.instructions) || (item.extraIngredients && item.extraIngredients.length > 0)) ? (
             <div className="d-flex flex-column text-start gap-1">
-              {item.instructions && (
+              {sanitizeCustomizationText(item.instructions) && (
                 <span className="text-secondary" style={{ fontSize: '11px' }}>
-                  <strong className="text-dark">Instructions:</strong> {item.instructions}
+                  <strong className="text-dark">Instructions:</strong> {sanitizeCustomizationText(item.instructions)}
                 </span>
               )}
               {item.extraIngredients && item.extraIngredients.length > 0 && (

@@ -3,7 +3,7 @@ import Modal from '../common/Modal';
 import Button from '../common/Button';
 import formatCurrency from '../../utils/formatCurrency';
 import { useAuth } from '../../hooks/useAuth';
-import { FiChevronRight, FiCreditCard, FiDollarSign, FiEye, FiInfo, FiPercent, FiPlus, FiRotateCcw, FiTag, FiX } from 'react-icons/fi';
+import { FiChevronRight, FiClock, FiCreditCard, FiDollarSign, FiEye, FiInfo, FiPercent, FiPlus, FiRotateCcw, FiTag, FiX } from 'react-icons/fi';
 import AvailableCouponsModal from './AvailableCouponsModal';
 import PaymentModal from '../common/PaymentModal';
 import OrderRejectionModal from './OrderRejectionModal';
@@ -134,6 +134,7 @@ export const OrderDetailsModal = ({
             .map(s => s.trim())
             .filter(Boolean)
       ).map(c => typeof c === 'object' ? c : { code: c, discount: null });
+  const appliedCodes = appliedCouponsList.map(c => String(c?.code || c || '').toUpperCase().trim()).filter(Boolean);
   const appliedCouponDiscount = Number(ord.coupon_discount_total || 0);
   const hasAppliedCoupon = appliedCouponDiscount > 0 || appliedCouponsList.length > 0;
 
@@ -415,8 +416,8 @@ export const OrderDetailsModal = ({
               if (onViewEBill) onViewEBill(currentOrder);
               else if (onProceedToBill) onProceedToBill(currentOrder);
             }}
-            className="btn btn-outline-danger fw-bold d-flex align-items-center rounded-pill px-3.5 py-2"
-            style={{ fontSize: '13px', gap: '8px' }}
+            className="btn btn-outline-danger fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-3.5 shadow-2xs"
+            style={{ height: '38px', fontSize: '13px', gap: '8px' }}
           >
             <FiEye size={15} />
             <span>{isCompleted ? 'View E-Bill' : 'View Bill'}</span>
@@ -426,8 +427,8 @@ export const OrderDetailsModal = ({
             <button
               type="button"
               onClick={() => onContinueOrder(currentOrder)}
-              className="btn btn-danger fw-bold d-flex align-items-center rounded-pill px-3.5 py-2 shadow-xs"
-              style={{ fontSize: '13px', gap: '8px' }}
+              className="btn btn-danger fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-3.5 shadow-xs"
+              style={{ height: '38px', fontSize: '13px', gap: '8px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
             >
               <FiPlus size={15} />
               <span>Continue Order</span>
@@ -442,7 +443,8 @@ export const OrderDetailsModal = ({
                 variant="outline-danger"
                 onClick={() => handleStatusUpdate('Cancelled')}
                 disabled={loading || togglingServiceCharge || paymentProcessing}
-                className="rounded-pill px-3"
+                className="rounded-pill px-3.5 fw-bold d-inline-flex align-items-center justify-content-center"
+                style={{ height: '38px', fontSize: '13px' }}
               >
                 Reject
               </Button>
@@ -453,7 +455,8 @@ export const OrderDetailsModal = ({
                 onClick={() => handleStatusUpdate('Ready')}
                 loading={loading}
                 disabled={togglingServiceCharge || paymentProcessing}
-                className="rounded-pill px-3 bg-success border-success text-white"
+                className="rounded-pill px-3.5 bg-success border-success text-white fw-bold d-inline-flex align-items-center justify-content-center"
+                style={{ height: '38px', fontSize: '13px' }}
               >
                 Mark Ready
               </Button>
@@ -464,7 +467,8 @@ export const OrderDetailsModal = ({
                 onClick={() => handleStatusUpdate('Serving')}
                 loading={loading}
                 disabled={togglingServiceCharge || paymentProcessing}
-                className="rounded-pill px-3"
+                className="rounded-pill px-3.5 fw-bold d-inline-flex align-items-center justify-content-center"
+                style={{ height: '38px', fontSize: '13px' }}
               >
                 Serve to Table
               </Button>
@@ -475,7 +479,8 @@ export const OrderDetailsModal = ({
                 onClick={() => handleStatusUpdate('Completed')}
                 loading={loading}
                 disabled={togglingServiceCharge || paymentProcessing}
-                className="rounded-pill px-3"
+                className="rounded-pill px-3.5 fw-bold d-inline-flex align-items-center justify-content-center"
+                style={{ height: '38px', fontSize: '13px' }}
               >
                 Complete Session (Settle Bill)
               </Button>
@@ -485,21 +490,22 @@ export const OrderDetailsModal = ({
                 variant="primary"
                 onClick={() => setIsPaymentModalOpen(true)}
                 disabled={loading || togglingServiceCharge || paymentProcessing}
-                className="rounded-pill px-3.5 d-flex align-items-center gap-1.5 fw-bold"
-                style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
+                className="rounded-pill px-3.5 d-inline-flex align-items-center justify-content-center gap-1.5 fw-bold shadow-xs"
+                style={{ height: '38px', fontSize: '13px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
               >
                 <FiCreditCard size={15} />
                 <span>Payment</span>
               </Button>
             )}
             {isPaid ? (
-              <span className="badge bg-success rounded-pill px-3 py-2 fw-bold">Paid</span>
+              <span className="badge bg-success rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center" style={{ height: '38px', fontSize: '13px' }}>Paid</span>
             ) : String(currentOrder.status || '').toLowerCase() !== 'cancelled' && (
               <Button 
                 variant="outline-danger" 
                 onClick={handleCounterPay} 
                 disabled={loading || togglingServiceCharge || paymentProcessing} 
-                className="rounded-pill px-3 fw-bold"
+                className="rounded-pill px-3.5 fw-bold d-inline-flex align-items-center justify-content-center"
+                style={{ height: '38px', fontSize: '13px' }}
               >
                 {(String(currentOrder.payment_status || '').toUpperCase() === 'PENDING' || String(currentOrder.payment_method || '').toUpperCase() === 'UPI')
                   ? 'Confirm Payment (UPI Received)'
@@ -683,11 +689,11 @@ export const OrderDetailsModal = ({
             </div>
           </div>
 
-          {/* REQ-5 & REQ-33 & REQ-50: Applied coupons and promo coupon input */}
-          {!isPaid && !isCompleted && String(currentOrder.status || '').toLowerCase() !== 'cancelled' && (
+          {/* REQ-5 & REQ-33 & REQ-50: Applied coupons and promo coupon input - always show applied coupons if any */}
+          {(appliedCouponsList.length > 0 || (!isPaid && !isCompleted && String(currentOrder.status || '').toLowerCase() !== 'cancelled')) && (
             <div className="p-3 my-3 bg-light rounded-3 border">
               {appliedCouponsList.length > 0 && (
-                <div className={`d-flex flex-column gap-2 ${appliedCouponsList.length < 2 ? 'mb-2.5 pb-2 border-bottom' : ''}`}>
+                <div className={`d-flex flex-column gap-2 ${!isPaid && !isCompleted && appliedCouponsList.length < 2 ? 'mb-2.5 pb-2 border-bottom' : ''}`}>
                   {appliedCouponsList.map((ac) => {
                     const code = ac.code;
                     const disc = ac.discount ? Number(ac.discount) : (appliedCouponsList.length === 1 ? appliedCouponDiscount : null);
@@ -711,23 +717,25 @@ export const OrderDetailsModal = ({
                             </span>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveCoupon(code)}
-                          disabled={couponLoading || loading}
-                          className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-0.5 fw-semibold d-inline-flex align-items-center gap-1"
-                          style={{ fontSize: '11px' }}
-                          title={`Remove coupon ${code}`}
-                        >
-                          {couponLoading ? '...' : <><FiX size={12} /> Remove</>}
-                        </button>
+                        {!isPaid && !isCompleted && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveCoupon(code)}
+                            disabled={couponLoading || loading}
+                            className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-0.5 fw-semibold d-inline-flex align-items-center gap-1"
+                            style={{ fontSize: '11px' }}
+                            title={`Remove coupon ${code}`}
+                          >
+                            {couponLoading ? '...' : <><FiX size={12} /> Remove</>}
+                          </button>
+                        )}
                       </div>
                     );
                   })}
                 </div>
               )}
 
-              {appliedCouponsList.length < 2 && (
+              {!isPaid && !isCompleted && String(currentOrder.status || '').toLowerCase() !== 'cancelled' && appliedCouponsList.length < 2 && (
                 <div>
                   <div className="d-flex align-items-center gap-2">
                     <FiTag className="text-danger flex-shrink-0" size={15} />
@@ -747,15 +755,26 @@ export const OrderDetailsModal = ({
                       disabled={couponLoading || loading}
                       style={{ height: '34px', fontSize: '12px' }}
                     />
-                    <button
-                      type="button"
-                      onClick={() => handleApplyCoupon()}
-                      disabled={couponLoading || loading || !(couponInput.trim() || selectedCoupon?.code)}
-                      className="btn btn-sm btn-danger rounded-pill px-3.5 fw-bold text-nowrap"
-                      style={{ height: '34px', fontSize: '12px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
-                    >
-                      {couponLoading ? 'Applying...' : 'Apply'}
-                    </button>
+                    {appliedCodes.includes(couponInput.trim().toUpperCase()) ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="btn btn-sm btn-success rounded-pill px-3.5 fw-bold text-nowrap"
+                        style={{ height: '34px', fontSize: '12px' }}
+                      >
+                        Applied
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleApplyCoupon()}
+                        disabled={couponLoading || loading || !(couponInput.trim() || selectedCoupon?.code)}
+                        className="btn btn-sm btn-danger rounded-pill px-3.5 fw-bold text-nowrap"
+                        style={{ height: '34px', fontSize: '12px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
+                      >
+                        {couponLoading ? 'Applying...' : 'Apply'}
+                      </button>
+                    )}
                   </div>
                   {couponError && (
                     <div className="text-danger small mt-1.5 ms-1" style={{ fontSize: '11px' }}>
@@ -864,23 +883,38 @@ export const OrderDetailsModal = ({
         <div className="col-12 col-md-5 border-start border-light-subtle">
           <h6 className="fw-bold text-dark mb-3">Order Details</h6>
           <div className="p-3 border rounded-3 bg-light mb-4 small">
-            <div className="mb-2">Order Type: <strong className="text-danger">{isSelfService ? 'Self Service' : (isTakeaway ? 'Takeaway' : 'Table Dine-In')}</strong></div>
+            <div className="mb-2 d-flex align-items-center justify-content-between">
+              <span className="text-secondary">Order Type:</span>
+              <strong className="text-danger">{isSelfService ? 'Self Service' : (isTakeaway ? 'Takeaway' : 'Table Dine-In')}</strong>
+            </div>
             {isDineIn && (
               <>
-                <div className="mb-2">Table No: <strong>{currentOrder.table}</strong></div>
+                <div className="mb-2 d-flex align-items-center justify-content-between">
+                  <span className="text-secondary">Table:</span>
+                  <strong>{currentOrder.table}</strong>
+                </div>
                 {(currentOrder.diners || currentOrder.number_of_diners) && (
-                  <div className="mb-2">Diners: <strong>{currentOrder.diners || currentOrder.number_of_diners} {Number(currentOrder.diners || currentOrder.number_of_diners) === 1 ? 'Diner' : 'Diners'}</strong></div>
+                  <div className="mb-2 d-flex align-items-center justify-content-between">
+                    <span className="text-secondary">Diners:</span>
+                    <strong>{currentOrder.diners || currentOrder.number_of_diners} {Number(currentOrder.diners || currentOrder.number_of_diners) === 1 ? 'Diner' : 'Diners'}</strong>
+                  </div>
                 )}
               </>
             )}
             {(currentOrder.customer_phone || currentOrder.customerPhone || currentOrder.customer?.phone) && (
-              <div className="mb-2">Customer Phone: <strong className="text-dark">{currentOrder.customer_phone || currentOrder.customerPhone || currentOrder.customer?.phone}</strong></div>
+              <div className="mb-2 d-flex align-items-center justify-content-between">
+                <span className="text-secondary">Customer Phone:</span>
+                <strong className="text-dark">{currentOrder.customer_phone || currentOrder.customerPhone || currentOrder.customer?.phone}</strong>
+              </div>
             )}
             {(currentOrder.customer_name || currentOrder.customerName || currentOrder.customer?.name) && (
-              <div className="mb-2">Customer Name: <strong className="text-dark">{currentOrder.customer_name || currentOrder.customerName || currentOrder.customer?.name}</strong></div>
+              <div className="mb-2 d-flex align-items-center justify-content-between">
+                <span className="text-secondary">Customer Name:</span>
+                <strong className="text-dark">{currentOrder.customer_name || currentOrder.customerName || currentOrder.customer?.name}</strong>
+              </div>
             )}
-            <div className="mb-2 d-flex align-items-center gap-1.5 flex-wrap">
-              <span>Payment Status: </span>
+            <div className="mb-2 d-flex align-items-center justify-content-between flex-wrap gap-1">
+              <span className="text-secondary">Payment Status:</span>
               {isPaid ? (
                 <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px' }}>
                   <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16A34A', display: 'inline-block' }} />
@@ -898,8 +932,17 @@ export const OrderDetailsModal = ({
                 </span>
               )}
             </div>
-            <div className="mb-2">Payment Method: <strong>{formatPaymentMethod(currentOrder)}</strong></div>
-            <div>Date/Time: <strong>{[currentOrder.date, currentOrder.time].filter(Boolean).join(' ')}</strong></div>
+            <div className="mb-2 d-flex align-items-center justify-content-between">
+              <span className="text-secondary">Payment Method:</span>
+              <strong>{formatPaymentMethod(currentOrder)}</strong>
+            </div>
+            <div className="d-flex align-items-center justify-content-between">
+              <span className="text-secondary d-inline-flex align-items-center gap-1.5">
+                <FiClock size={13} className="text-muted flex-shrink-0" />
+                <span>Date & Time:</span>
+              </span>
+              <strong className="text-dark">{[currentOrder.date, currentOrder.time].filter(Boolean).join(' ') || '—'}</strong>
+            </div>
           </div>
         </div>
       </div>

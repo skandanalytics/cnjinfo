@@ -44,8 +44,9 @@ export const OrderCard = ({
             </button>
           )}
           <span className="fw-bold text-dark fs-5">Order #{formatOrderDisplayNumber(order, order.id)}</span>
-          <div className="text-muted small d-flex align-items-center gap-1 ms-sm-2">
-            <FiClock /> {order.date} at {order.time}
+          <div className="text-muted small d-flex align-items-center gap-1.5 ms-sm-2">
+            <FiClock size={13} className="flex-shrink-0" />
+            <span>{order.date} at {order.time}</span>
           </div>
         </div>
         <Badge status={order.status} />
@@ -171,8 +172,9 @@ export const OrderCard = ({
                       #{subDisplayNo}
                     </span>
                     {subTime && (
-                      <span className="text-muted small d-flex align-items-center gap-1">
-                        <FiClock size={11} /> {subTime}
+                      <span className="text-muted small d-flex align-items-center gap-1.5">
+                        <FiClock size={12} className="flex-shrink-0" />
+                        <span>{subTime}</span>
                       </span>
                     )}
                     {subItemsCount !== null && (

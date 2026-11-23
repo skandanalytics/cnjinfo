@@ -102,11 +102,15 @@ export const mockCoupons = [
     discount_value: 100,
     type: "fixed",
     discount_type: "FIXED",
-    minOrderValue: 700,
-    minimum_order_amount: 700,
-    expiryDate: "2028-12-31",
+    minOrderValue: 500,
+    minimum_order_amount: 500,
+    expiryDate: "2035-12-31",
     status: "Active",
-    description: "Flat ₹100 OFF on orders above ₹700"
+    autoApply: true,
+    auto_apply: true,
+    isFirstTimeOffer: true,
+    is_first_time_auto: true,
+    description: "Flat ₹100 OFF on orders above ₹500 for first-time customers"
   },
   {
     id: 3,
@@ -203,8 +207,10 @@ export const couponService = {
             status: c.is_active === false ? 'Inactive' : 'Active',
             is_active: c.is_active !== false,
             description: c.description || (isPct ? `${discVal}% off` : `Flat ₹${discVal} off`),
-            autoApply: Boolean(c.auto_apply),
-            isFirstTimeOffer: Boolean(c.is_first_time_offer),
+            autoApply: Boolean(c.auto_apply || c.is_first_time_auto),
+            auto_apply: Boolean(c.auto_apply || c.is_first_time_auto),
+            isFirstTimeOffer: Boolean(c.is_first_time_auto || c.is_first_time_offer),
+            is_first_time_auto: Boolean(c.is_first_time_auto || c.is_first_time_offer),
             valid_from: c.valid_from,
             valid_until: c.valid_to,
           };

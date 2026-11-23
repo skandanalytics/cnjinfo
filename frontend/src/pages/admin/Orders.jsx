@@ -736,7 +736,7 @@ export const Orders = () => {
                 aria-label="Filter by Employee"
               >
                 <option value="ALL">All Employees</option>
-                {employees.map(emp => (
+                {(employees || []).map(emp => (
                   <option key={emp.id} value={String(emp.id)}>
                     {emp.name || emp.username || `Employee #${emp.id}`}
                   </option>
