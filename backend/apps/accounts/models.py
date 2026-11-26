@@ -7,9 +7,10 @@ from django.utils import timezone
 class UserManager(BaseUserManager):
     use_in_migrations = True
 
-    def create_user(self, phone, password=None, **extra):
+    def create_user(self, phone=None, password=None, **extra):
         if not phone:
-            raise ValueError("Phone number is required")
+            from uuid import uuid4
+            phone = f"NOPHONE_{uuid4().hex[:11]}"
         if extra.get("email"):
             extra["email"] = self.normalize_email(extra["email"])
         else:
@@ -22,7 +23,7 @@ class UserManager(BaseUserManager):
         user.save(using=self._db)
         return user
 
-    def create_superuser(self, phone, password=None, **extra):
+    def create_superuser(self, phone=None, password=None, **extra):
         extra.setdefault("name", "Super Admin")
         extra.setdefault("user_type", User.UserType.EMPLOYEE)
         extra["is_staff"] = True

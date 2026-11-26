@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import formatCurrency from '../../utils/formatCurrency';
+import { sanitizeCustomizationText } from '../../utils/orderNumber';
+import { cleanDisplayPhone } from '../../utils/phoneUtils';
 import { useAuth } from '../../hooks/useAuth';
 import { FiChevronRight, FiClock, FiCreditCard, FiDollarSign, FiEye, FiInfo, FiPercent, FiPlus, FiRotateCcw, FiTag, FiX } from 'react-icons/fi';
 import AvailableCouponsModal from './AvailableCouponsModal';
@@ -104,12 +106,15 @@ export const OrderDetailsModal = ({
     }
   }, [isOpen, targetOrderId, activeOrder?.payment_status, activeOrder?.status]);
 
-  if (!activeOrder && !isOpen) {
+  if (!isOpen || !activeOrder) {
     return null;
   }
 
   const ord = activeOrder || {};
 
+  const rawTableStr = typeof ord.table === 'object' && ord.table !== null
+    ? (ord.table?.label || ord.table?.number || (ord.table?.id ? `Table ${ord.table.id}` : ''))
+    : String(ord.table || ord.table_label || ord.table_number || '');
   const isSub = Boolean(
     ord.parent_order_id ||
     ord.parentOrderId ||
@@ -118,25 +123,27 @@ export const OrderDetailsModal = ({
     (ord.continuation_index && Number(ord.continuation_index) > 0) ||
     (String(ord.display_order_number || ord.orderNumber || '').includes('.') && /^\d+\.\d+/.test(String(ord.display_order_number || ord.orderNumber || '')))
   );
-  const isSelfService = ord.orderType === 'Self Service' || ord.order_type === 'SELF_SERVICE' || String(ord.table || '').toLowerCase() === 'self service';
-  const isTakeaway = !isSelfService && (ord.orderType === 'Takeaway' || ord.order_type === 'TAKEAWAY' || String(ord.table || '').toLowerCase() === 'takeaway');
+  const isSelfService = ord.orderType === 'Self Service' || ord.order_type === 'SELF_SERVICE' || rawTableStr.toLowerCase() === 'self service';
+  const isTakeaway = !isSelfService && (ord.orderType === 'Takeaway' || ord.order_type === 'TAKEAWAY' || rawTableStr.toLowerCase() === 'takeaway');
   const isDineIn = !isSelfService && !isTakeaway;
   const isCompleted = ['Completed', 'COMPLETED', 'Delivered', 'DELIVERED', 'Done', 'DONE', 'Settled', 'SETTLED'].includes(ord.status);
   const isActive = !['Cancelled', 'CANCELLED', 'Completed', 'COMPLETED'].includes(ord.status);
+  const isCancelled = String(ord.status || '').toLowerCase() === 'cancelled';
   const isPaid = String(ord.payment_status || '').toUpperCase() === 'PAID' || String(ord.payment_status || '').toUpperCase() === 'COUNTER_PAID';
   const isServiceChargeActive = Number(ord.service_charge_amount ?? ord.serviceCharge ?? 0) > 0 || Number(ord.service_charge_rate ?? 0) > 0;
   const appliedCouponsList = Array.isArray(ord.applied_coupons) && ord.applied_coupons.length > 0
     ? ord.applied_coupons
     : (Array.isArray(ord.coupon_codes) && ord.coupon_codes.length > 0
-        ? ord.coupon_codes
-        : String(ord.coupon_code || ord.voucher || ord.voucherCode || ord.coupon || '')
-            .split(',')
-            .map(s => s.trim())
-            .filter(Boolean)
-      ).map(c => typeof c === 'object' ? c : { code: c, discount: null });
+      ? ord.coupon_codes
+      : String(ord.coupon_code || ord.voucher || ord.voucherCode || ord.coupon || '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+    ).map(c => typeof c === 'object' ? c : { code: c, discount: null });
   const appliedCodes = appliedCouponsList.map(c => String(c?.code || c || '').toUpperCase().trim()).filter(Boolean);
-  const appliedCouponDiscount = Number(ord.coupon_discount_total || 0);
-  const hasAppliedCoupon = appliedCouponDiscount > 0 || appliedCouponsList.length > 0;
+  const appliedCouponDiscount = Number(ord.coupon_discount_total || ord.couponDiscount || ord.discount_amount || ord.discount || 0);
+  const couponCodeDisplay = ord.coupon_code || ord.voucher || ord.voucherCode || ord.coupon || (appliedCouponsList[0]?.code) || '';
+  const hasAppliedCoupon = appliedCouponDiscount > 0 || appliedCouponsList.length > 0 || Boolean(couponCodeDisplay);
 
   const formatPaymentMethod = (order) => {
     const rawMethod = String(
@@ -166,7 +173,7 @@ export const OrderDetailsModal = ({
     }
     setLoading(true);
     try {
-      await onStatusChange(currentOrder.id, nextStatus, '');
+      await onStatusChange(ord.id, nextStatus, '');
     } catch (e) {
       setNotice({ kind: 'error', text: e.message || 'The status could not be updated.' });
     }
@@ -179,13 +186,13 @@ export const OrderDetailsModal = ({
     setRejectionError('');
     try {
       const { rejectOrder } = await import('../../services/adminApi');
-      const updated = await rejectOrder(currentOrder.id, { scope, reason });
+      const updated = await rejectOrder(ord.id, { scope, reason });
       setCurrentOrder(updated);
       setIsRejectionModalOpen(false);
       setNotice({ kind: 'success', text: `Order #${updated.display_order_number || updated.display_number || updated.id} rejected successfully.` });
       if (onOrderUpdated) onOrderUpdated(updated);
       if (onStatusChange) onStatusChange(updated.id, 'Cancelled', reason);
-      window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId: currentOrder.id } }));
+      window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId: ord.id } }));
     } catch (e) {
       const msg = e?.response?.data?.detail || e?.message || 'Failed to reject order.';
       setRejectionError(msg);
@@ -199,13 +206,13 @@ export const OrderDetailsModal = ({
     setRefundError('');
     try {
       const { recordOrderRefund, getStaffOrder } = await import('../../services/adminApi');
-      await recordOrderRefund(currentOrder.id, payload);
-      const fresh = await getStaffOrder(currentOrder.id);
+      await recordOrderRefund(ord.id, payload);
+      const fresh = await getStaffOrder(ord.id);
       setCurrentOrder(fresh);
       setIsRefundModalOpen(false);
       setNotice({ kind: 'success', text: payload.status === 'FAILED' ? 'Failed refund recorded.' : 'Manual refund confirmed successfully.' });
       if (onOrderUpdated) onOrderUpdated(fresh);
-      window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId: currentOrder.id } }));
+      window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId: ord.id } }));
     } catch (e) {
       const msg = e?.response?.data?.detail || e?.message || 'Failed to record refund.';
       setRefundError(msg);
@@ -220,7 +227,7 @@ export const OrderDetailsModal = ({
     setNotice(null);
     try {
       const { updateOrderServiceCharge } = await import('../../services/adminApi');
-      const updated = await updateOrderServiceCharge(currentOrder.id, nextChecked);
+      const updated = await updateOrderServiceCharge(ord.id, nextChecked);
       setCurrentOrder(updated);
       if (onOrderUpdated) {
         onOrderUpdated(updated);
@@ -260,7 +267,7 @@ export const OrderDetailsModal = ({
     setCouponLoading(true);
     try {
       const { applyOrderCoupon } = await import('../../services/adminApi');
-      const targetId = currentOrder.parent_order_id || currentOrder.parent_order || currentOrder.id;
+      const targetId = ord.parent_order_id || ord.parent_order || ord.id;
       const updated = await applyOrderCoupon(targetId, codeToApply);
       setCurrentOrder(updated);
       setCouponInput('');
@@ -284,7 +291,7 @@ export const OrderDetailsModal = ({
     setCouponLoading(true);
     try {
       const { removeOrderCoupon } = await import('../../services/adminApi');
-      const targetId = currentOrder.parent_order_id || currentOrder.parent_order || currentOrder.id;
+      const targetId = ord.parent_order_id || ord.parent_order || ord.id;
       const updated = await removeOrderCoupon(targetId, specificCode);
       setCurrentOrder(updated);
       setSelectedCoupon(null);
@@ -306,7 +313,7 @@ export const OrderDetailsModal = ({
     setLoading(true);
     try {
       const { recordCounterPayment, getStaffOrder } = await import('../../services/adminApi');
-      const targetId = currentOrder.parent_order_id || currentOrder.parent_order || currentOrder.id;
+      const targetId = ord.parent_order_id || ord.parent_order || ord.id;
       await recordCounterPayment(targetId, 'COUNTER');
       setNotice({ kind: 'success', text: 'Payment marked as paid successfully.' });
       const updated = await getStaffOrder(targetId);
@@ -314,6 +321,7 @@ export const OrderDetailsModal = ({
       if (onPaymentRecorded) await onPaymentRecorded(updated);
       if (onOrderUpdated) onOrderUpdated(updated);
       window.dispatchEvent(new CustomEvent('foodie_orders_updated'));
+      if (onClose) onClose();
     } catch (e) {
       setNotice({ kind: 'error', text: e.message || 'Counter payment was not recorded.' });
     } finally {
@@ -325,7 +333,7 @@ export const OrderDetailsModal = ({
     setPaymentProcessing(true);
     setPaymentError('');
     try {
-      const targetId = currentOrder.parent_order_id || currentOrder.parent_order || currentOrder.id;
+      const targetId = ord.parent_order_id || ord.parent_order || ord.id;
       if (method === 'CASH') {
         const { recordCounterPayment } = await import('../../services/adminApi');
         await recordCounterPayment(targetId, 'CASH');
@@ -348,25 +356,25 @@ export const OrderDetailsModal = ({
     }
   };
 
-  const displayItems = (currentOrder.combined_items && currentOrder.combined_items.length > 0)
-    ? currentOrder.combined_items
-    : (currentOrder.items || []);
+  const displayItems = (ord.combined_items && ord.combined_items.length > 0)
+    ? ord.combined_items
+    : (ord.items || []);
 
   const paymentItems = displayItems.map((item, idx) => {
     const itemUnitPrice = Number(
       item.price != null ? item.price :
-      item.unit_price != null ? item.unit_price :
-      item.unitPrice != null ? item.unitPrice :
-      item.sellingPrice != null ? item.sellingPrice :
-      item.dish_price != null ? item.dish_price : 0
+        item.unit_price != null ? item.unit_price :
+          item.unitPrice != null ? item.unitPrice :
+            item.sellingPrice != null ? item.sellingPrice :
+              item.dish_price != null ? item.dish_price : 0
     );
     const itemQty = parseInt(item.quantity || item.qty || 1, 10) || 1;
     const itemLineTotal = Number(
       item.lineTotal != null ? item.lineTotal :
-      item.line_total != null ? item.line_total :
-      item.totalPrice != null ? item.totalPrice :
-      item.total != null ? item.total :
-      (itemUnitPrice * itemQty)
+        item.line_total != null ? item.line_total :
+          item.totalPrice != null ? item.totalPrice :
+            item.total != null ? item.total :
+              (itemUnitPrice * itemQty)
     );
     return {
       name: item.name || item.food_name || item.dish?.name || `Item ${idx + 1}`,
@@ -379,32 +387,32 @@ export const OrderDetailsModal = ({
   });
 
   const paymentOrderDetails = {
-    orderId: currentOrder.parent_order_id || currentOrder.parent_order || currentOrder.id,
-    orderNumber: currentOrder.display_order_number || currentOrder.display_number || currentOrder.order_number || currentOrder.id,
-    customerName: currentOrder.customer_name || currentOrder.customer?.name || 'Walk-in Customer',
-    customerPhone: currentOrder.customer_phone || currentOrder.customer?.phone || '',
-    branchName: currentOrder.branch_name || currentOrder.branch?.name || 'Main Branch',
-    tableLabel: currentOrder.table || currentOrder.table_label || currentOrder.table_number || '',
-    orderType: currentOrder.orderType || currentOrder.order_type || (isDineIn ? 'DINE_IN' : 'TAKEAWAY'),
+    orderId: ord.parent_order_id || ord.parent_order || ord.id,
+    orderNumber: ord.display_order_number || ord.display_number || ord.order_number || ord.id,
+    customerName: ord.customer_name || ord.customer?.name || '-',
+    customerPhone: cleanDisplayPhone(ord.customer_phone || ord.customer?.phone || ''),
+    branchName: ord.branch_name || ord.branch?.name || 'Main Branch',
+    tableLabel: rawTableStr || '',
+    orderType: ord.orderType || ord.order_type || (isDineIn ? 'DINE_IN' : 'TAKEAWAY'),
     items: paymentItems,
     pricing: {
-      items_subtotal: currentOrder.combined_items_subtotal ?? currentOrder.subtotal ?? 0,
-      customization_total: currentOrder.customization_total ?? 0,
-      dish_discount_total: currentOrder.combined_dish_discount_total ?? currentOrder.dish_discount_total ?? currentOrder.dish_discount ?? currentOrder.menu_discount ?? 0,
+      items_subtotal: ord.combined_items_subtotal ?? ord.subtotal ?? 0,
+      customization_total: ord.customization_total ?? 0,
+      dish_discount_total: ord.combined_dish_discount_total ?? ord.dish_discount_total ?? ord.dish_discount ?? ord.menu_discount ?? 0,
       coupon_discount_total: appliedCouponDiscount,
-      takeaway_charge: currentOrder.takeaway_charge ?? currentOrder.packingCharge ?? 0,
-      gst_rate: currentOrder.gst_rate != null ? Number(currentOrder.gst_rate) : 5,
-      gst_amount: currentOrder.combined_gst_amount ?? currentOrder.gst_amount ?? currentOrder.tax ?? 0,
-      service_charge_amount: currentOrder.combined_service_charge_amount ?? currentOrder.service_charge_amount ?? currentOrder.serviceCharge ?? 0,
-      total_amount: currentOrder.combined_total ?? currentOrder.total ?? 0,
+      takeaway_charge: ord.takeaway_charge ?? ord.packingCharge ?? 0,
+      gst_rate: ord.gst_rate != null ? Number(ord.gst_rate) : 5,
+      gst_amount: ord.combined_gst_amount ?? ord.gst_amount ?? ord.tax ?? 0,
+      service_charge_amount: ord.combined_service_charge_amount ?? ord.service_charge_amount ?? ord.serviceCharge ?? 0,
+      total_amount: ord.combined_total ?? ord.total ?? 0,
     },
-    couponCode: currentOrder.coupon_code || currentOrder.voucher || currentOrder.voucherCode || currentOrder.coupon || '',
+    couponCode: ord.coupon_code || ord.voucher || ord.voucherCode || ord.coupon || '',
     couponDiscount: appliedCouponDiscount,
   };
 
   const getActionButtons = () => {
     // Hide ALL action buttons in sub-order view
-    const isSubOrder = Boolean(currentOrder.isSubOrder || currentOrder.parent_order_id || (currentOrder.continuation_index && Number(currentOrder.continuation_index) > 0));
+    const isSubOrder = Boolean(ord.isSubOrder || ord.parent_order_id || (ord.continuation_index && Number(ord.continuation_index) > 0));
     if (isSubOrder) return null;
 
     return (
@@ -438,18 +446,7 @@ export const OrderDetailsModal = ({
 
         {isAdmin && (
           <div className="d-flex align-items-center gap-2 flex-wrap">
-            {currentOrder.status === 'Pending' && (
-              <Button
-                variant="outline-danger"
-                onClick={() => handleStatusUpdate('Cancelled')}
-                disabled={loading || togglingServiceCharge || paymentProcessing}
-                className="rounded-pill px-3.5 fw-bold d-inline-flex align-items-center justify-content-center"
-                style={{ height: '38px', fontSize: '13px' }}
-              >
-                Reject
-              </Button>
-            )}
-            {currentOrder.status === 'Preparing' && (
+            {ord.status === 'Preparing' && (
               <Button
                 variant="success"
                 onClick={() => handleStatusUpdate('Ready')}
@@ -461,7 +458,7 @@ export const OrderDetailsModal = ({
                 Mark Ready
               </Button>
             )}
-            {currentOrder.status === 'Ready' && (
+            {ord.status === 'Ready' && (
               <Button
                 variant="primary"
                 onClick={() => handleStatusUpdate('Serving')}
@@ -473,7 +470,7 @@ export const OrderDetailsModal = ({
                 Serve to Table
               </Button>
             )}
-            {(currentOrder.status === 'Serving' || currentOrder.status === 'Served') && (
+            {(ord.status === 'Serving' || ord.status === 'Served') && (
               <Button
                 variant="primary"
                 onClick={() => handleStatusUpdate('Completed')}
@@ -482,10 +479,10 @@ export const OrderDetailsModal = ({
                 className="rounded-pill px-3.5 fw-bold d-inline-flex align-items-center justify-content-center"
                 style={{ height: '38px', fontSize: '13px' }}
               >
-                Complete Session (Settle Bill)
+                Complete Session
               </Button>
             )}
-            {!isPaid && String(currentOrder.status || '').toLowerCase() !== 'cancelled' && (
+            {!isPaid && String(ord.status || '').toLowerCase() !== 'cancelled' && (
               <Button
                 variant="primary"
                 onClick={() => setIsPaymentModalOpen(true)}
@@ -499,15 +496,15 @@ export const OrderDetailsModal = ({
             )}
             {isPaid ? (
               <span className="badge bg-success rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center" style={{ height: '38px', fontSize: '13px' }}>Paid</span>
-            ) : String(currentOrder.status || '').toLowerCase() !== 'cancelled' && (
-              <Button 
-                variant="outline-danger" 
-                onClick={handleCounterPay} 
-                disabled={loading || togglingServiceCharge || paymentProcessing} 
+            ) : String(ord.status || '').toLowerCase() !== 'cancelled' && (
+              <Button
+                variant="outline-danger"
+                onClick={handleCounterPay}
+                disabled={loading || togglingServiceCharge || paymentProcessing}
                 className="rounded-pill px-3.5 fw-bold d-inline-flex align-items-center justify-content-center"
                 style={{ height: '38px', fontSize: '13px' }}
               >
-                {(String(currentOrder.payment_status || '').toUpperCase() === 'PENDING' || String(currentOrder.payment_method || '').toUpperCase() === 'UPI')
+                {(String(ord.payment_status || '').toUpperCase() === 'PENDING' || String(ord.payment_method || '').toUpperCase() === 'UPI')
                   ? 'Confirm Payment (UPI Received)'
                   : 'Mark as Paid'}
               </Button>
@@ -521,74 +518,83 @@ export const OrderDetailsModal = ({
   if (!isOpen || !currentOrder) return null;
 
   return (
-    <Modal isOpen={isOpen} title={`Order details #${currentOrder.display_order_number || currentOrder.display_number || currentOrder.id}`} onClose={onClose} footerActions={getActionButtons()} size="lg">
+    <Modal isOpen={isOpen} title={`Order details #${ord.display_order_number || ord.display_number || ord.id}`} onClose={onClose} footerActions={getActionButtons()} size="lg">
       {notice && (
         <div className={`alert ${notice.kind === 'error' ? 'alert-danger' : 'alert-success'} py-2 px-3 small fw-semibold d-flex align-items-center justify-content-between mb-3`} role="status">
           <span>{notice.text}</span>
           <button type="button" className="btn-close btn-close-sm" onClick={() => setNotice(null)} style={{ fontSize: '10px' }} aria-label="Close" />
         </div>
       )}
+      {/* Branch & Order Info Header Banner */}
+      <div className="d-flex align-items-center justify-content-between p-2.5 bg-light-subtle rounded-3 mb-3 border">
+        <div className="small">
+          <span className="text-secondary fw-semibold">Order: </span>
+          <strong className="text-dark">#{ord.display_order_number || ord.display_number || ord.id}</strong>
+          <span className="mx-2 text-muted">•</span>
+          <span className="text-secondary fw-semibold">Branch: </span>
+          <strong className="text-dark">{ord.branchName || ord.branch_name || (ord.branchId || ord.branch ? `Branch #${ord.branchId || ord.branch}` : 'KB Headquarters')}</strong>
+        </div>
+      </div>
       <div className="row g-4">
         {/* Left Column: Items and summary */}
         <div className="col-12 col-md-7">
-          {currentOrder.parent_order_id && (
+          {ord.parent_order_id && (
             <div className="alert alert-secondary py-2 px-3 small rounded-3 mb-3 d-flex align-items-center justify-content-between">
               <div>
-                <strong>Continuation Order #{currentOrder.display_order_number || currentOrder.display_number || currentOrder.id}</strong>
+                <strong>Continuation Order #{ord.display_order_number || ord.display_number || ord.id}</strong>
                 <span className="text-secondary ms-1">
-                  (Parent Session: #{currentOrder.parent_order_display_number || currentOrder.parent_order_id})
+                  (Parent Session: #{ord.parent_order_display_number || ord.parent_order_id})
                 </span>
               </div>
               <span className="badge bg-secondary text-white">Suborder</span>
             </div>
           )}
 
-          {currentOrder.has_continuations && (
+          {ord.has_continuations && (
             <div className="alert alert-info py-2 px-3 small rounded-3 mb-3 d-flex align-items-center justify-content-between">
               <div>
-                <strong>Combined Dine-In Order</strong> (Includes continuation orders: #{currentOrder.display_order_number || currentOrder.id}
-                {currentOrder.continuations?.map(c => `, #${c.display_order_number || c.id}`)})
+                <strong>Combined Dine-In Order</strong> (Includes continuation orders: #{ord.display_order_number || ord.id}
+                {ord.continuations?.map(c => `, #${c.display_order_number || c.id}`)})
               </div>
               <span className="badge bg-info text-dark">Combined</span>
             </div>
           )}
 
           {/* Refund Status Banner for Cancelled/Rejected Orders */}
-          {String(currentOrder.status || '').toLowerCase() === 'cancelled' && (
-            <div className={`p-3 rounded-3 mb-3 border ${
-              currentOrder.refund_status === 'FULLY_REFUNDED' ? 'bg-success-subtle border-success-subtle text-success' :
-              currentOrder.refund_status === 'PARTIALLY_REFUNDED' ? 'bg-warning-subtle border-warning-subtle text-warning-emphasis' :
-              currentOrder.refund_status === 'FAILED' ? 'bg-danger-subtle border-danger-subtle text-danger' :
-              currentOrder.refund_status === 'PENDING' ? 'bg-warning-subtle border-warning-subtle text-dark' :
-              'bg-light border-light text-secondary'
-            }`} style={{ fontSize: '12.5px' }}>
+          {String(ord.status || '').toLowerCase() === 'cancelled' && (
+            <div className={`p-3 rounded-3 mb-3 border ${ord.refund_status === 'FULLY_REFUNDED' ? 'bg-success-subtle border-success-subtle text-success' :
+              ord.refund_status === 'PARTIALLY_REFUNDED' ? 'bg-warning-subtle border-warning-subtle text-warning-emphasis' :
+                ord.refund_status === 'FAILED' ? 'bg-danger-subtle border-danger-subtle text-danger' :
+                  ord.refund_status === 'PENDING' ? 'bg-warning-subtle border-warning-subtle text-dark' :
+                    'bg-light border-light text-secondary'
+              }`} style={{ fontSize: '12.5px' }}>
               <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div className="d-flex align-items-center gap-2">
                   <FiRotateCcw size={16} />
                   <div>
                     <span className="fw-bold">
                       Refund Status:{' '}
-                      {currentOrder.refund_status === 'FULLY_REFUNDED' ? 'Fully Refunded' :
-                       currentOrder.refund_status === 'PARTIALLY_REFUNDED' ? 'Partially Refunded' :
-                       currentOrder.refund_status === 'PENDING' ? 'Refund Pending' :
-                       currentOrder.refund_status === 'FAILED' ? 'Refund Failed' :
-                       'Not Applicable'}
+                      {ord.refund_status === 'FULLY_REFUNDED' ? 'Fully Refunded' :
+                        ord.refund_status === 'PARTIALLY_REFUNDED' ? 'Partially Refunded' :
+                          ord.refund_status === 'PENDING' ? 'Refund Pending' :
+                            ord.refund_status === 'FAILED' ? 'Refund Failed' :
+                              'Not Applicable'}
                     </span>
-                    {Number(currentOrder.refunded_amount || 0) > 0 && (
+                    {Number(ord.refunded_amount || 0) > 0 && (
                       <span className="ms-1.5 fw-semibold">
-                        ({formatCurrency(currentOrder.refunded_amount)} of {formatCurrency(currentOrder.total_amount || currentOrder.total)} refunded)
+                        ({formatCurrency(ord.refunded_amount)} of {formatCurrency(ord.total_amount || ord.total)} refunded)
                       </span>
                     )}
-                    {currentOrder.cancel_reason && (
+                    {ord.cancel_reason && (
                       <div className="text-muted small mt-0.5" style={{ fontSize: '11px' }}>
-                        Reason: {currentOrder.cancel_reason}
+                        Reason: {ord.cancel_reason}
                       </div>
                     )}
                   </div>
                 </div>
 
                 {/* Manual Refund Action Button */}
-                {isAdmin && (currentOrder.refund_status === 'PENDING' || currentOrder.refund_status === 'PARTIALLY_REFUNDED' || currentOrder.refund_status === 'FAILED') && (
+                {isAdmin && (ord.refund_status === 'PENDING' || ord.refund_status === 'PARTIALLY_REFUNDED' || ord.refund_status === 'FAILED') && (
                   <div>
                     {canConfirmRefund ? (
                       <button
@@ -616,23 +622,23 @@ export const OrderDetailsModal = ({
             {displayItems && displayItems.length > 0 ? displayItems.map((item, idx) => {
               const itemUnitPrice = Number(
                 item.price != null ? item.price :
-                item.unit_price != null ? item.unit_price :
-                item.unitPrice != null ? item.unitPrice :
-                item.sellingPrice != null ? item.sellingPrice :
-                item.dish_price != null ? item.dish_price : 0
+                  item.unit_price != null ? item.unit_price :
+                    item.unitPrice != null ? item.unitPrice :
+                      item.sellingPrice != null ? item.sellingPrice :
+                        item.dish_price != null ? item.dish_price : 0
               );
               const itemQty = parseInt(item.quantity || item.qty || 1, 10) || 1;
               const itemLineTotal = Number(
                 item.lineTotal != null ? item.lineTotal :
-                item.line_total != null ? item.line_total :
-                item.totalPrice != null ? item.totalPrice :
-                item.total != null ? item.total :
-                (itemUnitPrice * itemQty)
+                  item.line_total != null ? item.line_total :
+                    item.totalPrice != null ? item.totalPrice :
+                      item.total != null ? item.total :
+                        (itemUnitPrice * itemQty)
               );
 
               return (
                 <div key={idx} className="d-flex align-items-start justify-content-between mb-2 small border-bottom border-light pb-2 last-border-0">
-                  <div className="text-dark fw-semibold text-break me-2">
+                  <div className="text-dark fw-semibold text-break me-2" style={{ wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0, flex: 1 }}>
                     {item.order_display_number && (
                       <span className="badge bg-light text-dark border me-1 px-1.5 py-0.5" style={{ fontSize: '10px' }}>
                         #{item.order_display_number}
@@ -644,12 +650,13 @@ export const OrderDetailsModal = ({
                         -{formatCurrency(item.dish_discount || item.discount || item.discount_amount)} off
                       </div>
                     )}
-                    {item.instructions && <div className="text-muted fw-normal mt-1" style={{ fontSize: '11px' }}>Instructions: {item.instructions}</div>}
+                    {sanitizeCustomizationText(item.instructions) && <div className="text-muted fw-normal mt-1" style={{ fontSize: '11px' }}>Instructions: {sanitizeCustomizationText(item.instructions)}</div>}
                     {item.extraIngredients && item.extraIngredients.length > 0 && (
                       <div className="text-muted fw-normal mt-1" style={{ fontSize: '11px' }}>
                         Extra ingredients: {item.extraIngredients.map(ex => {
-                          if (typeof ex === 'string') return ex;
-                          const name = ex?.name || ex?.title || '';
+                          const rawName = typeof ex === 'string' ? ex : (ex?.name || ex?.title || '');
+                          const name = sanitizeCustomizationText(rawName);
+                          if (!name) return null;
                           const price = Number(ex?.extra_price ?? ex?.price ?? 0);
                           return price > 0 ? `${name} (+₹${price.toFixed(2)})` : name;
                         }).filter(Boolean).join(', ')}
@@ -672,7 +679,7 @@ export const OrderDetailsModal = ({
                   {appliedCouponsList.length > 1 ? `${appliedCouponsList.length} Coupons Applied` : 'Coupon Applied'}
                 </span>
               )}
-              {!isPaid && !isCompleted && String(currentOrder.status || '').toLowerCase() !== 'cancelled' && (
+              {!isPaid && !isCompleted && String(ord.status || '').toLowerCase() !== 'cancelled' && (
                 <button
                   type="button"
                   onClick={() => {
@@ -690,7 +697,7 @@ export const OrderDetailsModal = ({
           </div>
 
           {/* REQ-5 & REQ-33 & REQ-50: Applied coupons and promo coupon input - always show applied coupons if any */}
-          {(appliedCouponsList.length > 0 || (!isPaid && !isCompleted && String(currentOrder.status || '').toLowerCase() !== 'cancelled')) && (
+          {(appliedCouponsList.length > 0 || (!isPaid && !isCompleted && String(ord.status || '').toLowerCase() !== 'cancelled')) && (
             <div className="p-3 my-3 bg-light rounded-3 border">
               {appliedCouponsList.length > 0 && (
                 <div className={`d-flex flex-column gap-2 ${!isPaid && !isCompleted && appliedCouponsList.length < 2 ? 'mb-2.5 pb-2 border-bottom' : ''}`}>
@@ -735,7 +742,7 @@ export const OrderDetailsModal = ({
                 </div>
               )}
 
-              {!isPaid && !isCompleted && String(currentOrder.status || '').toLowerCase() !== 'cancelled' && appliedCouponsList.length < 2 && (
+              {!isPaid && !isCompleted && String(ord.status || '').toLowerCase() !== 'cancelled' && appliedCouponsList.length < 2 && (
                 <div>
                   <div className="d-flex align-items-center gap-2">
                     <FiTag className="text-danger flex-shrink-0" size={15} />
@@ -755,7 +762,7 @@ export const OrderDetailsModal = ({
                       disabled={couponLoading || loading}
                       style={{ height: '34px', fontSize: '12px' }}
                     />
-                    {appliedCodes.includes(couponInput.trim().toUpperCase()) ? (
+                    {appliedCodes.includes(couponInput.trim().toUpperCase()) || (!couponInput.trim() && appliedCodes.length > 0) ? (
                       <button
                         type="button"
                         disabled
@@ -789,21 +796,21 @@ export const OrderDetailsModal = ({
           <div className="small p-3 border rounded-3 bg-white shadow-xs">
             <div className="d-flex align-items-center justify-content-between mb-1.5">
               <span className="text-secondary">Subtotal</span>
-              <span className="text-dark fw-bold">{formatCurrency(currentOrder.combined_items_subtotal ?? currentOrder.subtotal)}</span>
+              <span className="text-dark fw-bold">{formatCurrency(ord.combined_items_subtotal ?? ord.subtotal)}</span>
             </div>
-            {Number(currentOrder.combined_dish_discount_total ?? currentOrder.dish_discount_total ?? currentOrder.dish_discount ?? currentOrder.menu_discount ?? 0) > 0 && (
+            {Number(ord.combined_dish_discount_total ?? ord.dish_discount_total ?? ord.dish_discount ?? ord.menu_discount ?? 0) > 0 && (
               <div className="d-flex align-items-center justify-content-between mb-1.5 text-success">
                 <span>Menu Discounts</span>
-                <span className="fw-bold">-{formatCurrency(currentOrder.combined_dish_discount_total ?? currentOrder.dish_discount_total ?? currentOrder.dish_discount ?? currentOrder.menu_discount)}</span>
+                <span className="fw-bold">-{formatCurrency(ord.combined_dish_discount_total ?? ord.dish_discount_total ?? ord.dish_discount ?? ord.menu_discount)}</span>
               </div>
             )}
             {hasAppliedCoupon && (
               <div className="d-flex align-items-center justify-content-between mb-1.5 text-success">
-                <span>Coupon / Voucher Discount</span>
-                <span className="fw-bold">-{formatCurrency(appliedCouponDiscount)}</span>
+                <span>Coupon ({couponCodeDisplay || 'Discount'})</span>
+                <span className="fw-bold font-monospace">-{formatCurrency(appliedCouponDiscount)}</span>
               </div>
             )}
-            {appliedCouponsList.length > 1 ? (
+            {appliedCouponsList.length > 1 && (
               appliedCouponsList.map((ac) => {
                 const disc = ac.discount ? Number(ac.discount) : null;
                 return (
@@ -813,30 +820,23 @@ export const OrderDetailsModal = ({
                   </div>
                 );
               })
-            ) : (
-              hasAppliedCoupon && Boolean(currentOrder.coupon_code || currentOrder.voucher || currentOrder.voucherCode || currentOrder.coupon) && (
-                <div className="d-flex align-items-center justify-content-between mb-1.5 text-success">
-                  <span>Voucher Code</span>
-                  <span className="fw-bold font-monospace">{currentOrder.coupon_code || currentOrder.voucher || currentOrder.voucherCode || currentOrder.coupon}</span>
-                </div>
-              )
             )}
-            {Number(currentOrder.takeaway_charge || currentOrder.packingCharge || 0) > 0 && (
+            {Number(ord.takeaway_charge || ord.packingCharge || 0) > 0 && (
               <div className="d-flex align-items-center justify-content-between mb-1.5 text-dark">
                 <span className="text-secondary">Takeaway charge</span>
-                <span className="text-dark fw-bold">+{formatCurrency(currentOrder.takeaway_charge ?? currentOrder.packingCharge)}</span>
+                <span className="text-dark fw-bold">+{formatCurrency(ord.takeaway_charge ?? ord.packingCharge)}</span>
               </div>
             )}
             <div className="d-flex align-items-center justify-content-between mb-1.5">
-              <span className="text-secondary">GST{currentOrder.gst_rate != null && currentOrder.gst_rate !== '' ? ` (${currentOrder.gst_rate}%)` : ''}</span>
-              <span className="text-dark fw-bold">{formatCurrency(currentOrder.gst_amount ?? currentOrder.tax ?? 0)}</span>
+              <span className="text-secondary">GST{ord.gst_rate != null && ord.gst_rate !== '' ? ` (${ord.gst_rate}%)` : ''}</span>
+              <span className="text-dark fw-bold">{formatCurrency(ord.gst_amount ?? ord.tax ?? 0)}</span>
             </div>
             <div className="d-flex align-items-center justify-content-between mb-1.5 py-0.5">
               <div className="d-flex align-items-center gap-2">
                 <span className="text-secondary">
-                  Service charge{currentOrder.service_charge_rate != null && currentOrder.service_charge_rate !== '' ? ` (${currentOrder.service_charge_rate}%)` : ''}
+                  Service charge{ord.service_charge_rate != null && ord.service_charge_rate !== '' ? ` (${ord.service_charge_rate}%)` : ''}
                 </span>
-                {isAdmin && !isPaid && (
+                {isAdmin && !isPaid && !isCancelled && (
                   <div className="form-check form-switch m-0 d-inline-flex align-items-center" style={{ minHeight: 'auto' }}>
                     <input
                       id="order-service-charge-toggle"
@@ -856,25 +856,25 @@ export const OrderDetailsModal = ({
                 {togglingServiceCharge ? (
                   <span className="spinner-border spinner-border-sm text-secondary" style={{ width: '12px', height: '12px' }} />
                 ) : (
-                  formatCurrency(currentOrder.service_charge_amount ?? currentOrder.serviceCharge ?? 0)
+                  formatCurrency(ord.service_charge_amount ?? ord.serviceCharge ?? 0)
                 )}
               </span>
             </div>
-            {Number(currentOrder.paid_amount || 0) > 0 && (
+            {Number(ord.paid_amount || 0) > 0 && (
               <div className="d-flex align-items-center justify-content-between mb-1.5 text-success">
                 <span>Paid Amount</span>
-                <span className="fw-bold">{formatCurrency(currentOrder.paid_amount)}</span>
+                <span className="fw-bold">{formatCurrency(ord.paid_amount)}</span>
               </div>
             )}
-            {currentOrder.balance_due != null && Number(currentOrder.balance_due) > 0 && (
+            {ord.balance_due != null && Number(ord.balance_due) > 0 && (
               <div className="d-flex align-items-center justify-content-between mb-1.5 text-danger">
                 <span>Balance Due</span>
-                <span className="fw-bold">{formatCurrency(currentOrder.balance_due)}</span>
+                <span className="fw-bold">{formatCurrency(ord.balance_due)}</span>
               </div>
             )}
             <div className="d-flex align-items-center justify-content-between border-top pt-2.5 mt-2.5 fw-bold text-danger fs-5">
               <span>Grand Total</span>
-              <span>{formatCurrency(currentOrder.combined_total ?? currentOrder.total)}</span>
+              <span>{formatCurrency(ord.combined_total ?? ord.total)}</span>
             </div>
           </div>
         </div>
@@ -891,26 +891,26 @@ export const OrderDetailsModal = ({
               <>
                 <div className="mb-2 d-flex align-items-center justify-content-between">
                   <span className="text-secondary">Table:</span>
-                  <strong>{currentOrder.table}</strong>
+                  <strong>{rawTableStr || '—'}</strong>
                 </div>
-                {(currentOrder.diners || currentOrder.number_of_diners) && (
+                {(ord.diners || ord.number_of_diners) && (
                   <div className="mb-2 d-flex align-items-center justify-content-between">
                     <span className="text-secondary">Diners:</span>
-                    <strong>{currentOrder.diners || currentOrder.number_of_diners} {Number(currentOrder.diners || currentOrder.number_of_diners) === 1 ? 'Diner' : 'Diners'}</strong>
+                    <strong>{ord.diners || ord.number_of_diners} {Number(ord.diners || ord.number_of_diners) === 1 ? 'Diner' : 'Diners'}</strong>
                   </div>
                 )}
               </>
             )}
-            {(currentOrder.customer_phone || currentOrder.customerPhone || currentOrder.customer?.phone) && (
+            {cleanDisplayPhone(ord.customer_phone || ord.customerPhone || ord.customer?.phone) && (
               <div className="mb-2 d-flex align-items-center justify-content-between">
                 <span className="text-secondary">Customer Phone:</span>
-                <strong className="text-dark">{currentOrder.customer_phone || currentOrder.customerPhone || currentOrder.customer?.phone}</strong>
+                <strong className="text-dark">{cleanDisplayPhone(ord.customer_phone || ord.customerPhone || ord.customer?.phone)}</strong>
               </div>
             )}
-            {(currentOrder.customer_name || currentOrder.customerName || currentOrder.customer?.name) && (
+            {(ord.customer_name || ord.customerName || ord.customer?.name) && (
               <div className="mb-2 d-flex align-items-center justify-content-between">
                 <span className="text-secondary">Customer Name:</span>
-                <strong className="text-dark">{currentOrder.customer_name || currentOrder.customerName || currentOrder.customer?.name}</strong>
+                <strong className="text-dark">{ord.customer_name || ord.customerName || ord.customer?.name}</strong>
               </div>
             )}
             <div className="mb-2 d-flex align-items-center justify-content-between flex-wrap gap-1">
@@ -918,9 +918,9 @@ export const OrderDetailsModal = ({
               {isPaid ? (
                 <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px' }}>
                   <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16A34A', display: 'inline-block' }} />
-                  {String(currentOrder.payment_status || '').toUpperCase() === 'COUNTER_PAID' ? 'Counter Paid' : 'Paid'}
+                  {String(ord.payment_status || '').toUpperCase() === 'COUNTER_PAID' ? 'Counter Paid' : 'Paid'}
                 </span>
-              ) : (String(currentOrder.payment_status || '').toUpperCase() === 'PENDING' || String(currentOrder.payment_method || '').toUpperCase() === 'UPI') ? (
+              ) : (String(ord.payment_status || '').toUpperCase() === 'PENDING' || String(ord.payment_method || '').toUpperCase() === 'UPI') ? (
                 <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px' }}>
                   <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#D97706', display: 'inline-block' }} />
                   Pending Verification (UPI)
@@ -941,7 +941,7 @@ export const OrderDetailsModal = ({
                 <FiClock size={13} className="text-muted flex-shrink-0" />
                 <span>Date & Time:</span>
               </span>
-              <strong className="text-dark">{[currentOrder.date, currentOrder.time].filter(Boolean).join(' ') || '—'}</strong>
+              <strong className="text-dark">{[ord.date, ord.time].filter(Boolean).join(' ') || '—'}</strong>
             </div>
           </div>
         </div>

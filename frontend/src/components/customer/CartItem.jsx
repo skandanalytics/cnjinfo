@@ -209,9 +209,9 @@ export const CartItem = ({
       <div className="flex-grow-1 min-width-0 d-flex flex-column gap-2">
         {/* Name and Trash Icon Row */}
         <div className="d-flex align-items-start justify-content-between gap-2">
-          <h6 className="fw-bold text-dark text-truncate mb-0 d-flex align-items-center gap-2" style={{ fontSize: '14px' }}>
-            <span className={foodType === 'veg' ? 'veg-badge' : foodType === 'vegan' ? 'vegan-badge' : 'non-veg-badge'}></span>
-            {item.name}
+          <h6 className="fw-bold text-dark mb-0 d-flex align-items-start gap-2" style={{ fontSize: '14px', wordBreak: 'break-word', overflowWrap: 'anywhere', whiteSpace: 'normal', lineHeight: '1.3' }}>
+            <span className={foodType === 'veg' ? 'veg-badge' : foodType === 'vegan' ? 'vegan-badge' : 'non-veg-badge'} style={{ flexShrink: 0, marginTop: '3px' }}></span>
+            <span style={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}>{item.name}</span>
           </h6>
           <button
             onClick={handleRemove}

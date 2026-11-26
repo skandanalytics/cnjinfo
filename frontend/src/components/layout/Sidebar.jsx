@@ -1,7 +1,8 @@
-import React, { useContext } from 'react';
+import React, { useContext, useMemo } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { AppContext } from '../../context/AppContext';
 import { useAuth } from '../../hooks/useAuth';
+import { useBranch } from '../../context/BranchContext';
 import { 
   FiGrid, FiShoppingBag, FiLayers, FiSliders, FiUsers, FiCpu, FiTag, FiBookOpen, FiMapPin, FiMonitor, FiX, FiLogOut
 } from 'react-icons/fi';
@@ -9,8 +10,21 @@ import {
 export const Sidebar = () => {
   const { sidebarCollapsed, mobileDrawerOpen, closeMobileDrawer } = useContext(AppContext);
   const { user, logout } = useAuth();
+  const { selectedBranch, branches, isSuperAdmin, primaryBranch } = useBranch();
   const navigate = useNavigate();
   const isEmployee = user?.role === 'employee';
+
+  const activeBranchName = useMemo(() => {
+    if (!isSuperAdmin && user?.branchId) {
+      const match = (branches || []).find(b => String(b.id) === String(user.branchId));
+      return user.branchName || match?.name || 'Assigned Branch';
+    }
+    if (!selectedBranch || selectedBranch === 'ALL') {
+      return 'All Branches';
+    }
+    const match = (branches || []).find(b => String(b.id) === String(selectedBranch));
+    return match?.name || primaryBranch?.name || `Branch #${selectedBranch}`;
+  }, [selectedBranch, branches, isSuperAdmin, user?.branchId, user?.branchName, primaryBranch]);
 
   const [isMobile, setIsMobile] = React.useState(() => typeof window !== 'undefined' ? window.innerWidth < 992 : false);
   React.useEffect(() => {
@@ -52,7 +66,7 @@ export const Sidebar = () => {
       )}
 
       <aside 
-        className={`sidebar-container ${sidebarCollapsed ? 'collapsed' : ''} ${mobileDrawerOpen ? 'mobile-open' : ''}`}
+        className={`admin-sidebar sidebar-container ${sidebarCollapsed ? 'collapsed' : ''} ${mobileDrawerOpen ? 'mobile-open' : ''}`}
         style={{ 
           position: 'fixed',
           top: 0,
@@ -96,9 +110,23 @@ export const Sidebar = () => {
               F
             </span>
             {(!sidebarCollapsed || mobileDrawerOpen) && (
-              <span className="fw-bold text-white fs-5 tracking-tight" style={{ letterSpacing: '-0.3px' }}>
-                {isEmployee ? 'Foodie Staff' : 'Foodie Admin'}
-              </span>
+              <div className="d-flex flex-column min-w-0" style={{ lineHeight: '1.2' }}>
+                <span className="fw-bold text-white fs-5 tracking-tight" style={{ letterSpacing: '-0.3px' }}>
+                  {isEmployee ? 'Foodie Staff' : 'Foodie Admin'}
+                </span>
+                <span 
+                  className="text-truncate fw-semibold" 
+                  style={{ 
+                    fontSize: '11.5px', 
+                    color: '#94A3B8',
+                    marginTop: '2px',
+                    maxWidth: '160px'
+                  }}
+                  title={activeBranchName}
+                >
+                  {activeBranchName}
+                </span>
+              </div>
             )}
           </NavLink>
 
@@ -125,7 +153,7 @@ export const Sidebar = () => {
           <li>
             <NavLink to={isEmployee ? "/employee/pos" : "/admin/pos"} className="sidebar-link" onClick={handleLinkClick}>
               <FiMonitor size={18} className="flex-shrink-0" />
-              {(!sidebarCollapsed || mobileDrawerOpen) && <span>POS / Take Order</span>}
+              {(!sidebarCollapsed || mobileDrawerOpen) && <span>Take Order</span>}
             </NavLink>
           </li>
           <li>

@@ -204,7 +204,8 @@ class TableSerializer(BranchBoundSerializerMixin, serializers.ModelSerializer):
         if not active:
             return None
         c_name = active.customer.name if active.customer and getattr(active.customer, "name", None) else ""
-        c_phone = active.customer_phone or (active.customer.phone if active.customer and getattr(active.customer, "phone", None) else "")
+        from apps.accounts.phone import clean_display_phone
+        c_phone = clean_display_phone(active.customer_phone or (active.customer.phone if active.customer and getattr(active.customer, "phone", None) else ""))
         if not c_phone and active.parent_order_id:
             from django.db.models import Q
             sibling = Order.objects.filter(
@@ -232,7 +233,7 @@ class TableSerializer(BranchBoundSerializerMixin, serializers.ModelSerializer):
             "status": active.status,
             "payment_status": active.payment_status,
             "customer_name": c_name,
-            "customer_phone": c_phone,
+            "customer_phone": clean_display_phone(c_phone),
             "total_amount": str(active.total_amount),
             "created_at": active.created_at,
         }

@@ -127,7 +127,7 @@ export const ManualRefundModal = ({
                   Record Manual Refund
                 </h5>
                 <span className="text-secondary small" style={{ fontSize: '11.5px' }}>
-                  Order #{displayOrderNo} • Customer: {order.customerName || order.customer_name || 'Walk-in'}
+                  Order #{displayOrderNo} • Customer: {order.customerName || order.customer_name || '-'}
                 </span>
               </div>
             </div>

@@ -39,7 +39,7 @@ def _visible(request, pk):
             elif clean_phone and any(str(c.customer_phone or "").replace("+91", "").strip() == clean_phone for c in root.continuations.all()):
                 is_owner = True
         return order if is_owner else None
-    if not can_access_branch(user, order.branch_id):
+    if order.branch_id is not None and not can_access_branch(user, order.branch_id):
         return None
     return order
 

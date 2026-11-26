@@ -4,6 +4,7 @@ export const Badge = ({
   status,
   className = '',
   withDot = true,
+  style: customStyle = {},
   ...props
 }) => {
   const norm = String(status || '').trim();
@@ -81,9 +82,10 @@ export const Badge = ({
         color: style.text,
         border: `1px solid ${style.border}`,
         fontSize: '11.5px',
-        gap: '8px',
+        gap: '6px',
         lineHeight: 1,
         letterSpacing: '0.1px',
+        ...customStyle,
       }}
       {...props}
     >

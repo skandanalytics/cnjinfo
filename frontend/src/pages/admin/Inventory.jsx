@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import AdminLayout from '../../components/layout/AdminLayout';
 import PageHeader from '../../components/layout/PageHeader';
@@ -6,7 +6,6 @@ import Badge from '../../components/common/Badge';
 import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
 import BranchRequiredState from '../../components/common/BranchRequiredState';
-import { useBranches } from '../../hooks/useBranches';
 import { useBranch } from '../../context/BranchContext';
 import SearchBar from '../../components/common/SearchBar';
 import Modal from '../../components/common/Modal';
@@ -23,8 +22,7 @@ import { FiAlertCircle, FiAlertTriangle, FiCheckCircle, FiPackage } from 'react-
 
 export const Inventory = () => {
   const { user } = useAuth();
-  const { hasBranches, loading: branchesLoading } = useBranches();
-  const { workingBranchId } = useBranch();
+  const { hasBranches, branchesLoading, workingBranchId, branches } = useBranch();
   const canManageStock = user?.role === 'admin' || user?.role === 'employee' || !user?.role;
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -475,13 +473,18 @@ export const Inventory = () => {
                     {filteredItems.map((item) => (
                       <tr key={item.id} className="small">
                         <td className="fw-bold text-dark">
-                          <div className="d-flex align-items-center gap-2 flex-wrap">
-                            <span>{item.name}</span>
-                            {(item.hasDiscount || item.discountPercent > 0 || (item.discountPrice > 0 && item.discountPrice < item.price)) && (
-                              <span className="badge bg-danger-subtle text-danger border border-danger-subtle fw-bold rounded-pill px-2 py-0.5" style={{ fontSize: '10px' }}>
-                                🔥 {item.discountPercent > 0 ? `${item.discountPercent}% OFF` : 'OFFER'}
-                              </span>
-                            )}
+                          <div className="d-flex flex-column">
+                            <div className="d-flex align-items-center gap-2 flex-wrap">
+                              <span>{item.name}</span>
+                              {(item.hasDiscount || item.discountPercent > 0 || (item.discountPrice > 0 && item.discountPrice < item.price)) && (
+                                <span className="badge bg-danger-subtle text-danger border border-danger-subtle fw-bold rounded-pill px-2 py-0.5" style={{ fontSize: '10px' }}>
+                                  🔥 {item.discountPercent > 0 ? `${item.discountPercent}% OFF` : 'OFFER'}
+                                </span>
+                              )}
+                            </div>
+                            <span className="small text-muted fw-normal" style={{ fontSize: '11px' }}>
+                              Branch: {item.branch_name || branches?.find(b => String(b.id) === String(item.branch))?.name || (item.branch ? `Branch #${item.branch}` : 'KB Headquarters')}
+                            </span>
                           </div>
                         </td>
                         <td>{item.category}</td>

@@ -16,6 +16,24 @@ function App() {
       orderService.resetAllOrders();
       localStorage.setItem('foodie_fresh_start_v2', 'true');
     }
+
+    // Global Modal Background Scroll Lock:
+    // Locks document.body scroll whenever any modal popup is open in DOM
+    const observer = new MutationObserver(() => {
+      const hasOpenModal = Boolean(document.querySelector('.modal.show, .modal.fade.show, .modal-backdrop'));
+      if (hasOpenModal) {
+        if (document.body.style.overflow !== 'hidden') {
+          document.body.style.overflow = 'hidden';
+        }
+      } else {
+        if (document.body.style.overflow === 'hidden') {
+          document.body.style.overflow = '';
+        }
+      }
+    });
+
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+    return () => observer.disconnect();
   }, []);
 
   return (

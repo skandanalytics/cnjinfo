@@ -15,6 +15,7 @@ from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 
 from apps.accounts.models import Employee, User
+from apps.accounts.phone import clean_display_phone
 from apps.accounts.permissions import get_active_employee
 from apps.carts.models import Cart
 from apps.carts.services import purge_carts
@@ -524,7 +525,7 @@ def administrator_rows():
             "id": emp.id,
             "employee_code": emp.employee_code,
             "name": emp.user.name,
-            "phone": emp.user.phone,
+            "phone": clean_display_phone(emp.user.phone),
             "email": emp.user.email or "",
             "role": emp.role,
             "status": emp.status,

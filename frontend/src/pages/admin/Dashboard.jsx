@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AdminLayout from '../../components/layout/AdminLayout';
 import PageHeader from '../../components/layout/PageHeader';
@@ -29,7 +29,6 @@ export const Dashboard = () => {
   const [openingDateIso, setOpeningDateIso] = useState(null);
 
   const [branches, setBranches] = useState([]);
-  const [selectedBranchId, setSelectedBranchId] = useState(selectedBranch || 'ALL');
 
   useEffect(() => {
     let isMounted = true;
@@ -85,10 +84,10 @@ export const Dashboard = () => {
     activeDatesRef.current = { fromDate, toDate };
   }, [fromDate, toDate]);
 
-  const activeBranchRef = React.useRef(selectedBranchId);
+  const activeBranchRef = React.useRef(selectedBranch || 'ALL');
   useEffect(() => {
-    activeBranchRef.current = selectedBranchId;
-  }, [selectedBranchId]);
+    activeBranchRef.current = selectedBranch || 'ALL';
+  }, [selectedBranch]);
 
   const fetchAnalytics = useCallback(async (isInitial = true, filterOpts = null) => {
     if (isFetchingRef.current) return;
@@ -153,7 +152,6 @@ export const Dashboard = () => {
 
   useEffect(() => {
     const nextBranch = selectedBranch || 'ALL';
-    setSelectedBranchId(nextBranch);
     if (lastBranchRef.current !== nextBranch) {
       lastBranchRef.current = nextBranch;
       fetchAnalytics(false, {
@@ -178,7 +176,6 @@ export const Dashboard = () => {
       const nextBranch = String(e?.detail?.branchId ?? localStorage.getItem('foodie_admin_selected_branch') ?? 'ALL');
       if (lastBranchRef.current === nextBranch) return;
       lastBranchRef.current = nextBranch;
-      setSelectedBranchId(nextBranch);
       fetchAnalytics(true, {
         fromDate: activeDatesRef.current.fromDate,
         toDate: activeDatesRef.current.toDate,

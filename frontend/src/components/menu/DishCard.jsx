@@ -91,7 +91,7 @@ export const DishCard = ({
         >
           {foodType.includes('non') ? (
             <div className="d-flex align-items-center justify-content-center" style={{ width: '14px', height: '14px', border: '1.5px solid #EF4444', borderRadius: '3px' }}>
-              <div style={{ width: 0, height: 0, borderLeft: '3.5px solid transparent', borderRight: '3.5px solid transparent', borderBottom: '6px solid #EF4444' }} />
+              <div style={{ width: '6px', height: '6px', backgroundColor: '#EF4444', borderRadius: '50%' }} />
             </div>
           ) : (
             <div className="d-flex align-items-center justify-content-center" style={{ width: '14px', height: '14px', border: '1.5px solid #16A34A', borderRadius: '3px' }}>
@@ -114,15 +114,20 @@ export const DishCard = ({
         {/* Dish Name */}
         <h5 
           className="fw-bold mb-0.5 text-dark" 
-          style={{ fontSize: '16.5px', letterSpacing: '-0.3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+          style={{ fontSize: '16.5px', letterSpacing: '-0.3px', wordBreak: 'break-word', overflowWrap: 'anywhere' }}
           title={dish.name}
         >
           {dish.name}
         </h5>
 
-        {/* Category Subtitle */}
-        <div className="text-secondary small fw-medium mb-3" style={{ fontSize: '13px', color: '#64748B' }}>
-          {dish.category_name || dish.category || 'General'}
+        {/* Category & Branch Subtitle */}
+        <div className="d-flex align-items-center justify-content-between text-secondary small fw-medium mb-3 flex-wrap gap-1" style={{ fontSize: '12px', color: '#64748B' }}>
+          <span>{dish.category_name || dish.category || 'General'}</span>
+          {(dish.branch_name || dish.branchName || dish.branch) && (
+            <span className="badge bg-light text-muted border" style={{ fontSize: '10.5px' }}>
+              Branch: {dish.branch_name || dish.branchName || (dish.branch ? `Branch #${dish.branch}` : 'KB Headquarters')}
+            </span>
+          )}
         </div>
 
         {/* Pricing & Stock Row */}

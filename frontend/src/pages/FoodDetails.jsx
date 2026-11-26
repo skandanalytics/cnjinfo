@@ -86,14 +86,13 @@ export const FoodDetails = () => {
                     event.currentTarget.src = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500&auto=format&fit=crop&q=80';
                   }}
                 />
-                {/* Veg/Non-veg/Vegan Overlay */}
-                <div 
-                  className="position-absolute top-0 start-0 m-3 bg-white rounded-3 shadow-sm food-type-badge-container d-flex align-items-center justify-content-center"
+                {/* Veg/Non-veg/Vegan Icon-Only Overlay */}
+                <div
+                  className="position-absolute top-0 start-0 m-3 d-flex align-items-center justify-content-center"
+                  style={{ width: '22px', height: '22px' }}
                   title={foodType}
                 >
-                  <span className="food-type-icon-wrapper">
-                    <span className={badgeClass}></span>
-                  </span>
+                  <span className={badgeClass}></span>
                 </div>
               </div>
             </div>

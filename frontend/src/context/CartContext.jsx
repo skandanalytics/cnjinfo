@@ -547,8 +547,43 @@ export const CartProvider = ({ children }) => {
     });
   };
 
+  const isTableOccupiedByOther = () => {
+    try {
+      if (isStaffOrdering()) return false;
+      const flag = sessionStorage.getItem('foodie_table_occupied_by_other') || localStorage.getItem('foodie_table_occupied_by_other');
+      return flag === '1' || Boolean(tableContext?.occupied_by_other);
+    } catch {
+      return false;
+    }
+  };
+
   const addToCart = async (item, quantity = 1) => {
     if (!item) return false;
+
+    // Sprint K.2: Block ordering if table is occupied by another customer
+    if (isTableOccupiedByOther()) {
+      showCartNotice({
+        item,
+        title: 'Table Currently Occupied',
+        message: 'This table is currently occupied.\nOrdering is disabled for this table.\nPlease contact restaurant staff for assistance.'
+      });
+      return false;
+    }
+
+    // Cross-branch ordering validation: One Order = One Branch
+    if (cartItems && cartItems.length > 0) {
+      const cartBranch = cartItems[0]?.branch_id || cartItems[0]?.branch?.id || cartItems[0]?.branch;
+      const itemBranch = item?.branch_id || item?.branch?.id || item?.branch;
+      if (cartBranch && itemBranch && String(cartBranch) !== String(itemBranch)) {
+        showCartNotice({
+          item,
+          title: 'Branch Restriction',
+          message: 'Current order already contains items from another branch.\n\nPlease complete or clear the current order before ordering from another branch.'
+        });
+        return false;
+      }
+    }
+
     const maxStock = dishStockLimit(item);
     if (isDishOutOfStock(item)) {
       showOutOfStockModal({

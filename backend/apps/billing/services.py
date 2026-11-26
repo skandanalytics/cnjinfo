@@ -3,7 +3,8 @@ from decimal import Decimal
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
 
-from apps.orders.lifecycle import _invoice_contact
+from apps.accounts.phone import clean_display_phone
+from apps.orders.lifecycle import _invoice_contact, safe_rel
 from apps.orders.models import Order
 
 from .models import Invoice
@@ -21,10 +22,16 @@ def breakdown(order):
     If the order has continuations or is a continuation, all non-cancelled orders
     in the session are aggregated.
     """
-    root = order.parent_order if order.parent_order_id else order
-    all_orders = [root] + list(root.continuations.exclude(status=Order.Status.CANCELLED).order_by("continuation_index", "id"))
+    safe_parent = safe_rel(order, "parent_order") if order.parent_order_id else None
+    root = safe_parent if safe_parent else order
+    continuations = []
+    try:
+        continuations = list(root.continuations.exclude(status=Order.Status.CANCELLED).order_by("continuation_index", "id"))
+    except Exception:
+        continuations = []
+    all_orders = [root] + continuations
 
-    branch = root.branch
+    branch = safe_rel(root, "branch")
     from django.utils import timezone
     local_created = timezone.localtime(root.created_at) if root.created_at else None
     placed = local_created.strftime("%d %b %Y, %I:%M %p") if local_created else ""
@@ -125,7 +132,11 @@ def breakdown(order):
     if is_self_service:
         payment_status = "COUNTER_PAID"
 
-    table_label = "Self Service" if is_self_service else root.table_label
+    safe_table = safe_rel(root, "table")
+    table_label = "Self Service" if is_self_service else (root.table_label or (getattr(safe_table, "table_number", "") if safe_table else "") or "")
+
+    safe_cust = safe_rel(root, "customer")
+    cust_phone = clean_display_phone(contact.get("customer_phone") or root.customer_phone or (getattr(safe_cust, "phone", "") if safe_cust else ""))
 
     return {
         "order_id": order.id,
@@ -143,7 +154,7 @@ def breakdown(order):
         }),
         "order_type": root.order_type, "table_label": table_label, "placed_at": placed,
         "customer_name": contact.get("customer_name") or "",
-        "customer_phone": contact.get("customer_phone") or root.customer_phone or (root.customer.phone if root.customer else ""),
+        "customer_phone": cust_phone,
         "status": root.status,
         "payment_status": payment_status,
         "payment_method": contact.get("payment_method") or "",

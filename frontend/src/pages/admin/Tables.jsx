@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useContext, useRef } from 'react';
 import AdminLayout from '../../components/layout/AdminLayout';
 import PageHeader from '../../components/layout/PageHeader';
-import TableCard from '../../components/tables/TableCard';
+import { TableCard } from '../../components/tables/TableCard';
 import AddTableModal from '../../components/tables/AddTableModal';
 import EditTableModal from '../../components/tables/EditTableModal';
 import QRDisplayModal from '../../components/tables/QRDisplayModal';
@@ -14,7 +14,6 @@ import SearchBar from '../../components/common/SearchBar';
 import BranchRequiredState from '../../components/common/BranchRequiredState';
 import { tableService } from '../../services/tableService';
 import { tableCoordinator } from '../../services/tableCoordinator';
-import { useBranches } from '../../hooks/useBranches';
 import { useBranch } from '../../context/BranchContext';
 import { productService } from '../../services/productService';
 import { menuService } from '../../services/menuService';
@@ -40,9 +39,15 @@ export const Tables = () => {
   const statusFilterParam = (searchParams.get('status') || searchParams.get('filter') || '').toLowerCase();
   const isAvailableOnly = statusFilterParam === 'available';
 
-  const { loading: branchesLoading, hasBranches, branches } = useBranches();
-  const { selectedBranch } = useBranch();
+  const { branchesLoading, hasBranches, branches, selectedBranch } = useBranch();
   const isSuperAdmin = user?.backendRole === 'SUPER_ADMIN' || user?.is_superuser || (user?.role === 'admin' && !user?.branchId);
+  const isEmployeeRole = user?.role === 'employee' || ['CASHIER', 'CHEF', 'STAFF', 'WAITER', 'EMPLOYEE'].includes(user?.backendRole?.toUpperCase());
+  const canManageTables = !isEmployeeRole && Boolean(
+    isAdmin ||
+    isSuperAdmin ||
+    ['SUPER_ADMIN', 'ADMIN', 'OWNER', 'MANAGER'].includes(user?.backendRole?.toUpperCase()) ||
+    ['SUPER_ADMIN', 'ADMIN', 'OWNER', 'MANAGER'].includes(user?.role?.toUpperCase())
+  );
   const [tables, setTables] = useState([]);
   const [loading, setLoading] = useState(true);
   const [hasDishes, setHasDishes] = useState(true);
@@ -114,6 +119,8 @@ export const Tables = () => {
   };
 
   const fetchTables = (source = 'direct') => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
     return tableCoordinator.scheduleRefresh(targetBranchIdRef.current, {
       source: `Tables.jsx:${source}`,
       force: true,
@@ -122,7 +129,13 @@ export const Tables = () => {
   };
 
   const fetchTablesSilently = (branchIdOverride = undefined, source = 'silent') => {
+    if (isSilentFetchingRef.current) return;
+    isSilentFetchingRef.current = true;
     const branchToUse = branchIdOverride !== undefined ? branchIdOverride : targetBranchIdRef.current;
+    if (silentDebounceTimerRef.current) clearTimeout(silentDebounceTimerRef.current);
+    silentDebounceTimerRef.current = setTimeout(() => {
+      isSilentFetchingRef.current = false;
+    }, 400);
     return tableCoordinator.scheduleRefresh(branchToUse, {
       source: `Tables.jsx:${source}`,
       silent: true,
@@ -140,10 +153,14 @@ export const Tables = () => {
           setTablesLoadError('');
         }
       } else if (event.type === 'success') {
+        isFetchingRef.current = false;
+        isSilentFetchingRef.current = false;
         setTables(Array.isArray(event.data) ? event.data : []);
         setTablesLoadError('');
         setLoading(false);
       } else if (event.type === 'error') {
+        isFetchingRef.current = false;
+        isSilentFetchingRef.current = false;
         if (!event.silent) {
           setTables([]);
           setTablesLoadError(tablesAuthMessage(event.error));
@@ -225,10 +242,13 @@ export const Tables = () => {
 
   const startStaffOrder = async ({ orderType, table }) => {
     const targetUrl = isAdmin ? '/admin/pos' : '/employee/pos';
+    const bId = table?.branch?.id !== undefined ? table.branch.id : (table?.branch_id !== undefined ? table.branch_id : (table?.branch || selectedBranch));
+    const bQuery = (bId && bId !== 'ALL') ? `&branch=${bId}` : '';
     if (orderType === 'DINE_IN' && table?.id) {
-      navigate(`${targetUrl}?table=${table.id}`);
+      navigate(`${targetUrl}?table=${table.id}${bQuery}`);
     } else {
-      navigate(`${targetUrl}?type=takeaway`);
+      const q = (bId && bId !== 'ALL') ? `?type=takeaway&branch=${bId}` : '?type=takeaway';
+      navigate(`${targetUrl}${q}`);
     }
   };
 
@@ -253,7 +273,7 @@ export const Tables = () => {
       let combined = null;
       try {
         combined = await fetchBillPreview(orderId);
-      } catch (e) {}
+      } catch (e) { }
 
       const rawOrd = orderData || {};
       const mapped = {
@@ -376,6 +396,7 @@ export const Tables = () => {
     }
     const targetTableId = ord?.tableId || ord?.table_id || trackingTable?.id;
     const targetOrderId = ord?.parent_order_id || ord?.parent_order || ord?.id;
+    const targetBranchId = ord?.branch_id || ord?.branchId || (typeof ord?.branch === 'object' ? ord?.branch?.id : ord?.branch) || trackingTable?.branch_id || trackingTable?.branch;
     const rawPhone = ord?.customer_phone || ord?.customerPhone || ord?.customer?.phone || trackingTable?.active_order?.customer_phone || '';
     const rawName = ord?.customer_name || ord?.customerName || ord?.customer?.name || trackingTable?.active_order?.customer_name || '';
     setTrackingTable(null);
@@ -384,6 +405,7 @@ export const Tables = () => {
     const params = new URLSearchParams();
     if (targetTableId) params.set('table', targetTableId);
     if (targetOrderId) params.set('order', targetOrderId);
+    if (targetBranchId) params.set('branch', targetBranchId);
     params.set('continue', '1');
     if (rawPhone) params.set('phone', rawPhone);
     if (rawName) params.set('name', rawName);
@@ -408,6 +430,7 @@ export const Tables = () => {
       return;
     }
     const targetUrl = isAdmin ? '/admin/pos' : '/employee/pos';
+    const targetBranchId = table.branch_id || table.branch || selectedBranch;
     const activeOrderId = table.active_order_id || (table.active_order && table.active_order.id);
     const isPaid = table.active_order?.payment_status === 'PAID' || table.active_order?.paymentStatus === 'PAID' || table.active_order?.is_paid;
     const rawStatus = String(table.active_order?.status || '').toUpperCase();
@@ -417,13 +440,15 @@ export const Tables = () => {
       const params = new URLSearchParams();
       params.set('table', table.id);
       params.set('order', activeOrderId);
+      if (targetBranchId && targetBranchId !== 'ALL') params.set('branch', targetBranchId);
       params.set('continue', '1');
       if (activePhone) params.set('phone', activePhone);
       if (activeName) params.set('name', activeName);
       navigate(`${targetUrl}?${params.toString()}`);
       return;
     }
-    navigate(`${targetUrl}?table=${table.id}`);
+    const bQuery = (targetBranchId && targetBranchId !== 'ALL') ? `&branch=${targetBranchId}` : '';
+    navigate(`${targetUrl}?table=${table.id}${bQuery}`);
   };
 
   const handleQrRefresh = (tableId, newStatus) => {
@@ -485,8 +510,8 @@ export const Tables = () => {
 
   const filteredTables = tables.filter((t) => {
     if (targetBranchId && targetBranchId !== 'ALL') {
-      const bId = t.branch?.id || t.branch || t.branch_id;
-      if (!bId || String(bId) !== String(targetBranchId)) return false;
+      const bId = t.branch?.id !== undefined ? t.branch.id : (t.branch_id !== undefined ? t.branch_id : t.branch);
+      if (bId !== null && bId !== undefined && String(bId) !== String(targetBranchId)) return false;
     }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
@@ -512,8 +537,10 @@ export const Tables = () => {
   });
 
   const branchGroups = filteredTables.reduce((groups, t) => {
-    const key = String(t.branch || '');
-    if (!groups.has(key)) groups.set(key, { name: t.branch_name || 'Branch', tables: [] });
+    const bId = t.branch?.id !== undefined ? t.branch.id : (t.branch_id !== undefined ? t.branch_id : t.branch);
+    const key = String(bId || '');
+    const bName = t.branch?.name || t.branch_name || (branches.find(b => String(b.id) === String(bId))?.name) || 'Branch';
+    if (!groups.has(key)) groups.set(key, { name: bName, tables: [] });
     groups.get(key).tables.push(t);
     return groups;
   }, new Map());
@@ -576,8 +603,8 @@ export const Tables = () => {
   return (
     <AdminLayout contentClassName="p-0">
       <div className="tables-page-container">
-        <PageHeader 
-          title="Tables" 
+        <PageHeader
+          title="Tables"
           showBackButton
           actions={
             <div className="d-flex align-items-center gap-3 flex-wrap">
@@ -594,9 +621,9 @@ export const Tables = () => {
                 style={{ width: '280px', height: '42px' }}
               />
               {isAdmin && hasBranches && (
-                <Button 
-                  onClick={() => setIsAddOpen(true)} 
-                  variant="primary" 
+                <Button
+                  onClick={() => setIsAddOpen(true)}
+                  variant="primary"
                   className="d-flex align-items-center gap-2 py-2 px-3.5 rounded-pill fw-bold shadow-xs ms-2"
                   style={{ height: '42px', fontSize: '13px' }}
                 >
@@ -613,16 +640,16 @@ export const Tables = () => {
         <div className="row g-3 mb-4 align-items-center">
           {/* Stat Card 1: Available Tables */}
           <div className="col-12 col-sm-6 col-lg-3">
-            <div 
+            <div
               className="card h-100 p-3 rounded-4 shadow-xs border bg-white d-flex flex-row align-items-center gap-3 transition-all"
-              style={{ 
-                borderColor: selectedStatusFilter === 'available' ? '#16A34A' : '#E2E8F0', 
+              style={{
+                borderColor: selectedStatusFilter === 'available' ? '#16A34A' : '#E2E8F0',
                 cursor: 'pointer',
                 backgroundColor: selectedStatusFilter === 'available' ? '#F6FBF7' : '#FFFFFF'
               }}
               onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'available' ? 'ALL' : 'available')}
             >
-              <div 
+              <div
                 className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
                 style={{ width: '48px', height: '48px', backgroundColor: '#DCFCE7', color: '#16A34A' }}
               >
@@ -643,16 +670,16 @@ export const Tables = () => {
 
           {/* Stat Card 2: Occupied Tables */}
           <div className="col-12 col-sm-6 col-lg-3">
-            <div 
+            <div
               className="card h-100 p-3 rounded-4 shadow-xs border bg-white d-flex flex-row align-items-center gap-3 transition-all"
-              style={{ 
-                borderColor: selectedStatusFilter === 'occupied' ? '#DC2626' : '#E2E8F0', 
+              style={{
+                borderColor: selectedStatusFilter === 'occupied' ? '#DC2626' : '#E2E8F0',
                 cursor: 'pointer',
                 backgroundColor: selectedStatusFilter === 'occupied' ? '#FFF6F6' : '#FFFFFF'
               }}
               onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'occupied' ? 'ALL' : 'occupied')}
             >
-              <div 
+              <div
                 className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
                 style={{ width: '48px', height: '48px', backgroundColor: '#FEE2E2', color: '#DC2626' }}
               >
@@ -706,12 +733,13 @@ export const Tables = () => {
                       table={effectiveTable}
                       onSelect={handleTakeOrder}
                       onTrackOrder={handleTrackTableOrder}
+                      onOrderAgain={handleTakeOrder}
                       onStatusChange={handleStatusChange}
                       onEdit={(t) => setEditingTable(t)}
                       onDelete={(t) => { setDeleteError(''); setDeletingTable(t); }}
-                      onViewQR={qrEnabled ? (t) => setQrModalTable(t) : undefined}
-                      isAdmin={isAdmin}
-                      showActions
+                      onViewQR={(t) => setQrModalTable(t)}
+                      isAdmin={canManageTables}
+                      showActions={canManageTables}
                       hasDishes={hasDishes}
                       hasActiveOrder={isTableOccupiedWithOrder}
                     />
@@ -722,163 +750,163 @@ export const Tables = () => {
           ))
         )}
 
-      {/* Modals */}
-      {isAdmin && isAddOpen && (
-        <AddTableModal
-          isOpen={isAddOpen}
-          existingTables={sameBranchTables(targetBranchId)}
-          branches={branches}
-          initialBranchId={targetBranchId}
-          isSuperAdmin={isSuperAdmin}
-          onClose={() => setIsAddOpen(false)}
-          onAdd={handleAddTable}
-        />
-      )}
+        {/* Modals */}
+        {isAdmin && isAddOpen && (
+          <AddTableModal
+            isOpen={isAddOpen}
+            existingTables={sameBranchTables(targetBranchId)}
+            branches={branches}
+            initialBranchId={targetBranchId}
+            isSuperAdmin={isSuperAdmin}
+            onClose={() => setIsAddOpen(false)}
+            onAdd={handleAddTable}
+          />
+        )}
 
-      {isAdmin && editingTable && (
-        <EditTableModal
-          isOpen={!!editingTable}
-          table={editingTable}
-          existingTables={sameBranchTables(editingTable.branch)}
-          onClose={() => setEditingTable(null)}
-          onSave={handleEditSave}
-        />
-      )}
+        {isAdmin && editingTable && (
+          <EditTableModal
+            isOpen={!!editingTable}
+            table={editingTable}
+            existingTables={sameBranchTables(editingTable.branch)}
+            onClose={() => setEditingTable(null)}
+            onSave={handleEditSave}
+          />
+        )}
 
-      {qrEnabled && qrModalTable && (
-        <QRDisplayModal
-          isOpen={!!qrModalTable}
-          table={qrModalTable}
-          onClose={() => setQrModalTable(null)}
-          onRefresh={handleQrRefresh}
-        />
-      )}
+        {qrEnabled && qrModalTable && (
+          <QRDisplayModal
+            isOpen={!!qrModalTable}
+            table={qrModalTable}
+            onClose={() => setQrModalTable(null)}
+            onRefresh={handleQrRefresh}
+          />
+        )}
 
-      {isAdmin && deletingTable && (
-        <ConfirmModal
-          isOpen={!!deletingTable}
-          title="Delete Table"
-          message={deleteError
-            ? deleteError
-            : `Delete Table ${deletingTable.number || deletingTable.id}? Past orders keep the table number. A table with an order in progress cannot be deleted.`}
-          confirmText="Delete Table"
-          loading={deleteBusy}
-          onConfirm={handleDeleteConfirm}
-          onClose={() => { if (!deleteBusy) { setDeletingTable(null); setDeleteError(''); } }}
-        />
-      )}
+        {isAdmin && deletingTable && (
+          <ConfirmModal
+            isOpen={!!deletingTable}
+            title="Delete Table"
+            message={deleteError
+              ? deleteError
+              : `Delete Table ${deletingTable.number || deletingTable.id}? Past orders keep the table number. A table with an order in progress cannot be deleted.`}
+            confirmText="Delete Table"
+            loading={deleteBusy}
+            onConfirm={handleDeleteConfirm}
+            onClose={() => { if (!deleteBusy) { setDeletingTable(null); setDeleteError(''); } }}
+          />
+        )}
 
-      <Modal
-        isOpen={Boolean(vacateNotice)}
-        title={vacateNotice?.title || 'Cannot Vacate Table'}
-        onClose={() => setVacateNotice(null)}
-        size="sm"
-        footerActions={(
-          <>
-            {vacateNotice?.showViewOrders && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setVacateNotice(null);
-                  navigate(user?.role === 'admin' ? '/admin/kitchen' : '/employee/kitchen');
-                }}
-              >
-                View Orders
+        <Modal
+          isOpen={Boolean(vacateNotice)}
+          title={vacateNotice?.title || 'Cannot Vacate Table'}
+          onClose={() => setVacateNotice(null)}
+          size="sm"
+          footerActions={(
+            <>
+              {vacateNotice?.showViewOrders && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setVacateNotice(null);
+                    navigate(user?.role === 'admin' ? '/admin/kitchen' : '/employee/kitchen');
+                  }}
+                >
+                  View Orders
+                </Button>
+              )}
+              <Button variant="primary" onClick={() => setVacateNotice(null)}>
+                Close
               </Button>
+            </>
+          )}
+        >
+          <div className="text-center px-2">
+            <div className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style={{ width: 56, height: 56, background: '#fee2e2' }}>
+              <FiAlertTriangle size={28} className="text-danger" />
+            </div>
+            <p className="text-secondary small mb-2">{vacateNotice?.message}</p>
+            {vacateNotice?.tableNumber && (
+              <p className="fw-bold text-dark mb-0">Table {vacateNotice.tableNumber}</p>
             )}
-            <Button variant="primary" onClick={() => setVacateNotice(null)}>
+          </div>
+        </Modal>
+
+        <Modal
+          isOpen={Boolean(tableNotice)}
+          title={tableNotice?.title || 'Table Notice'}
+          onClose={() => setTableNotice(null)}
+          size="sm"
+          footerActions={(
+            <Button variant="primary" onClick={() => setTableNotice(null)}>
               Close
             </Button>
-          </>
-        )}
-      >
-        <div className="text-center px-2">
-          <div className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style={{ width: 56, height: 56, background: '#fee2e2' }}>
-            <FiAlertTriangle size={28} className="text-danger" />
-          </div>
-          <p className="text-secondary small mb-2">{vacateNotice?.message}</p>
-          {vacateNotice?.tableNumber && (
-            <p className="fw-bold text-dark mb-0">Table {vacateNotice.tableNumber}</p>
           )}
-        </div>
-      </Modal>
-
-      <Modal
-        isOpen={Boolean(tableNotice)}
-        title={tableNotice?.title || 'Table Notice'}
-        onClose={() => setTableNotice(null)}
-        size="sm"
-        footerActions={(
-          <Button variant="primary" onClick={() => setTableNotice(null)}>
-            Close
-          </Button>
-        )}
-      >
-        <div className="text-center px-2">
-          <div className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style={{ width: 56, height: 56, background: '#fee2e2' }}>
-            <FiAlertTriangle size={28} className="text-danger" />
+        >
+          <div className="text-center px-2">
+            <div className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style={{ width: 56, height: 56, background: '#fee2e2' }}>
+              <FiAlertTriangle size={28} className="text-danger" />
+            </div>
+            <p className="text-secondary small mb-2">{tableNotice?.message}</p>
+            {tableNotice?.tableNumber && (
+              <p className="fw-bold text-dark mb-0">Table {tableNotice.tableNumber}</p>
+            )}
           </div>
-          <p className="text-secondary small mb-2">{tableNotice?.message}</p>
-          {tableNotice?.tableNumber && (
-            <p className="fw-bold text-dark mb-0">Table {tableNotice.tableNumber}</p>
-          )}
-        </div>
-      </Modal>
+        </Modal>
 
-      {/* Order Details Popup Modal (Triggered by Eye Icon on Occupied Tables) */}
-      {trackingTable && trackingOrder && (
-        <OrderDetailsModal
-          isOpen={Boolean(trackingTable && trackingOrder)}
-          order={trackingOrder}
-          onClose={() => {
-            setTrackingTable(null);
-            setTrackingOrder(null);
-          }}
-          onStatusChange={async () => {
-            fetchTables();
-            setTrackingTable(null);
-            setTrackingOrder(null);
-          }}
-          onContinueOrder={handleContinueFromModal}
-          onViewEBill={(ord) => setViewingBillOrder(ord)}
-          onOrderUpdated={() => fetchTables()}
-        />
-      )}
-
-      {/* Combined E-Bill Modal */}
-      {viewingBillOrder && (
-        <EBillModal
-          isOpen={Boolean(viewingBillOrder)}
-          order={viewingBillOrder}
-          onClose={() => setViewingBillOrder(null)}
-          onProceedToBill={async (ord) => {
-            const targetOrder = ord || viewingBillOrder;
-            if (!targetOrder) return;
-            const targetId = targetOrder.backendOrderId || targetOrder.id || targetOrder.order_id;
-            if (!targetId) return;
-            try {
-              const { proceedToBill } = await import('../../services/adminApi');
-              await proceedToBill(targetId);
-              window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId: targetId, status: 'Completed' } }));
-              window.dispatchEvent(new CustomEvent('foodie_tables_updated', { detail: { orderId: targetId } }));
+        {/* Order Details Popup Modal (Triggered by Eye Icon on Occupied Tables) */}
+        {trackingTable && trackingOrder && (
+          <OrderDetailsModal
+            isOpen={Boolean(trackingTable && trackingOrder)}
+            order={trackingOrder}
+            onClose={() => {
+              setTrackingTable(null);
+              setTrackingOrder(null);
+            }}
+            onStatusChange={async () => {
               fetchTables();
-              setViewingBillOrder(prev => prev ? { ...prev, status: 'Completed', backendStatus: 'COMPLETED' } : null);
-              setTableNotice({
-                title: 'Order Completed',
-                message: `Order #${targetOrder.orderNumber || targetOrder.display_order_number || targetId} has been marked as Completed.`,
-              });
-            } catch (err) {
-              console.error('Failed to complete order on Proceed to Bill:', err);
-              const msg = err?.response?.data?.detail || err?.message || 'Could not complete order.';
-              setTableNotice({
-                title: 'Proceed to Bill Error',
-                message: msg,
-              });
-              throw err;
-            }
-          }}
-        />
-      )}
+              setTrackingTable(null);
+              setTrackingOrder(null);
+            }}
+            onContinueOrder={handleContinueFromModal}
+            onViewEBill={(ord) => setViewingBillOrder(ord)}
+            onOrderUpdated={() => fetchTables()}
+          />
+        )}
+
+        {/* Combined E-Bill Modal */}
+        {viewingBillOrder && (
+          <EBillModal
+            isOpen={Boolean(viewingBillOrder)}
+            order={viewingBillOrder}
+            onClose={() => setViewingBillOrder(null)}
+            onProceedToBill={async (ord) => {
+              const targetOrder = ord || viewingBillOrder;
+              if (!targetOrder) return;
+              const targetId = targetOrder.backendOrderId || targetOrder.id || targetOrder.order_id;
+              if (!targetId) return;
+              try {
+                const { proceedToBill } = await import('../../services/adminApi');
+                await proceedToBill(targetId);
+                window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId: targetId, status: 'Completed' } }));
+                window.dispatchEvent(new CustomEvent('foodie_tables_updated', { detail: { orderId: targetId } }));
+                fetchTables();
+                setViewingBillOrder(prev => prev ? { ...prev, status: 'Completed', backendStatus: 'COMPLETED' } : null);
+                setTableNotice({
+                  title: 'Order Completed',
+                  message: `Order #${targetOrder.orderNumber || targetOrder.display_order_number || targetId} has been marked as Completed.`,
+                });
+              } catch (err) {
+                console.error('Failed to complete order on Proceed to Bill:', err);
+                const msg = err?.response?.data?.detail || err?.message || 'Could not complete order.';
+                setTableNotice({
+                  title: 'Proceed to Bill Error',
+                  message: msg,
+                });
+                throw err;
+              }
+            }}
+          />
+        )}
       </div>
     </AdminLayout>
   );

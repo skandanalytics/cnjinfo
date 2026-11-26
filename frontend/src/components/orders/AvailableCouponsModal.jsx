@@ -45,10 +45,11 @@ export const AvailableCouponsModal = ({
   const appliedCodes = appliedCouponsList.map(a => String(a.code || '').trim().toUpperCase()).filter(Boolean);
   const hasAppliedCoupon = Number(currentOrder?.coupon_discount_total || 0) > 0 || appliedCodes.length > 0;
 
-  const eligibleList = coupons.filter(c => c.is_eligible);
+  const unappliedCoupons = coupons.filter(c => !appliedCodes.includes(String(c.code || '').trim().toUpperCase()));
+  const eligibleList = unappliedCoupons.filter(c => c.is_eligible);
   const eligibleCount = eligibleList.length;
 
-  const filteredCoupons = coupons.filter((c) => {
+  const filteredCoupons = unappliedCoupons.filter((c) => {
     if (!searchTerm.trim()) return true;
     const term = searchTerm.trim().toLowerCase();
     const codeMatch = String(c.code || '').toLowerCase().includes(term);
@@ -215,6 +216,66 @@ export const AvailableCouponsModal = ({
 
           {/* Body / Coupon List */}
           <div className="modal-body p-3 bg-light" style={{ maxHeight: '420px', overflowY: 'auto' }}>
+            {/* Dedicated Applied Coupons Section if any coupon is currently active (Bug 4) */}
+            {appliedCouponsList.length > 0 && (
+              <div className="card rounded-3 bg-success-subtle border border-success-subtle p-3 mb-3 text-start">
+                <div className="d-flex align-items-center justify-content-between mb-2">
+                  <span className="badge bg-success text-white fw-bold px-2 py-0.5 rounded-pill d-inline-flex align-items-center gap-1" style={{ fontSize: '10.5px' }}>
+                    <FiCheck size={11} /> Currently Applied
+                  </span>
+                  <span className="small text-success fw-semibold" style={{ fontSize: '11px' }}>
+                    {appliedCouponsList.length} applied
+                  </span>
+                </div>
+                <div className="d-flex flex-column gap-2">
+                  {appliedCouponsList.map((ac) => (
+                    <div key={ac.code} className="d-flex align-items-center justify-content-between bg-white rounded-3 p-2 border border-success-subtle">
+                      <div className="d-flex align-items-center gap-2">
+                        <span className="badge font-monospace fw-bold px-2 py-0.5 rounded-pill bg-success text-white" style={{ fontSize: '11px' }}>
+                          <FiTag size={10} className="me-1" />
+                          {ac.code}
+                        </span>
+                        {ac.discount && (
+                          <span className="small fw-bold text-success" style={{ fontSize: '11.5px' }}>
+                            -{formatCurrency(Number(ac.discount))}
+                          </span>
+                        )}
+                      </div>
+                      <div className="d-flex align-items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled
+                          className="btn btn-sm btn-success rounded-pill px-2.5 py-0.5 fw-bold text-decoration-none"
+                          style={{ fontSize: '11px' }}
+                        >
+                          Applied
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveClick(ac.code)}
+                          disabled={isProcessing}
+                          className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-0.5 fw-semibold d-inline-flex align-items-center gap-1"
+                          style={{ fontSize: '11px' }}
+                          title={`Remove coupon ${ac.code}`}
+                        >
+                          {processingCode === ac.code || processingCode === '__REMOVE__' ? (
+                            <span className="spinner-border spinner-border-sm" role="status" style={{ width: '10px', height: '10px' }} />
+                          ) : (
+                            <><FiX size={12} /> Remove</>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {appliedCouponsList.length > 0 && (
+              <div className="small fw-bold text-secondary mb-2 text-uppercase ps-1" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
+                Available Coupons
+              </div>
+            )}
             {pendingReplace && (
               <div className="alert alert-warning border border-warning-subtle shadow-xs rounded-3 p-3 mb-3">
                 <div className="d-flex align-items-start gap-2 mb-2">
@@ -353,19 +414,30 @@ export const AvailableCouponsModal = ({
                         </div>
 
                         {isCurrentApplied ? (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveClick(c.code)}
-                            disabled={isProcessing}
-                            className="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fw-bold d-inline-flex align-items-center gap-1"
-                            style={{ fontSize: '11.5px' }}
-                          >
-                            {isProcessingThis ? (
-                              <span className="spinner-border spinner-border-sm" role="status" style={{ width: '12px', height: '12px' }} />
-                            ) : (
-                              <><FiX size={13} /> Remove</>
-                            )}
-                          </button>
+                          <div className="d-flex align-items-center gap-2">
+                            <button
+                              type="button"
+                              disabled
+                              className="btn btn-sm btn-success rounded-pill px-3 py-1 fw-bold text-decoration-none"
+                              style={{ fontSize: '11.5px' }}
+                            >
+                              Applied
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveClick(c.code)}
+                              disabled={isProcessing}
+                              className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-1"
+                              style={{ fontSize: '11.5px' }}
+                              title={`Remove coupon ${c.code}`}
+                            >
+                              {isProcessingThis ? (
+                                <span className="spinner-border spinner-border-sm" role="status" style={{ width: '12px', height: '12px' }} />
+                              ) : (
+                                <><FiX size={13} /> Remove</>
+                              )}
+                            </button>
+                          </div>
                         ) : isEligible ? (
                           <button
                             type="button"

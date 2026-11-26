@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { FiCheckCircle, FiTrash2 } from 'react-icons/fi';
 
-export const Toast = ({ message, show, onClose, type = 'add', duration = 3000 }) => {
+export const Toast = ({ message, show, onClose, type = 'add', duration = 5000 }) => {
   useEffect(() => {
     if (show) {
       const timer = setTimeout(() => {
@@ -17,8 +17,8 @@ export const Toast = ({ message, show, onClose, type = 'add', duration = 3000 })
 
   return (
     <div 
-      className="position-fixed bottom-0 start-50 translate-middle-x mb-4 shadow-lg rounded-pill px-4 py-2.5 bg-dark text-white d-flex align-items-center gap-2"
-      style={{ zIndex: 9999, transition: 'all 0.3s ease', fontSize: '14px' }}
+      className="position-fixed start-50 translate-middle-x shadow-lg rounded-pill px-4 py-2.5 bg-dark text-white d-flex align-items-center gap-2"
+      style={{ zIndex: 9999, bottom: '84px', transition: 'all 0.3s ease', fontSize: '14px', maxWidth: '90vw', pointerEvents: 'auto' }}
     >
       {isRemove ? (
         <FiTrash2 className="text-danger" size={18} />

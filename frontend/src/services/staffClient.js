@@ -22,7 +22,6 @@ export function setStaffSession(access, refresh) {
   localStorage.setItem('foodie_token_admin', access);
   if (typeof window !== 'undefined') {
     try {
-      window.dispatchEvent(new CustomEvent('foodie_branches_updated'));
       window.dispatchEvent(new CustomEvent('foodie_auth_changed'));
     } catch (e) {}
   }
@@ -90,24 +89,32 @@ export async function staffFetch(path, options = {}) {
 
   try {
     const activeBranch = typeof window !== 'undefined'
-      ? (localStorage.getItem('foodie_admin_selected_branch') || sessionStorage.getItem('foodie_admin_selected_branch') || localStorage.getItem('foodie_public_branch') || sessionStorage.getItem('foodie_public_branch'))
+      ? (localStorage.getItem('foodie_admin_selected_branch') || sessionStorage.getItem('foodie_admin_selected_branch'))
       : null;
     if (activeBranch && activeBranch !== 'ALL' && /^\d+$/.test(String(activeBranch).trim())) {
       headers['X-Branch-Id'] = String(activeBranch).trim();
     }
+
+    // Structured development-only logging (clean, non-flooding)
+    if (import.meta.env?.DEV) {
+      const branchId = (activeBranch && activeBranch !== 'ALL') ? String(activeBranch).trim() : 'ALL';
+      let branchName = 'All Branches';
+      if (branchId !== 'ALL') {
+        try {
+          const stored = localStorage.getItem('foodie_cached_branches');
+          if (stored) {
+            const list = JSON.parse(stored);
+            const found = Array.isArray(list) ? list.find(b => String(b.id) === String(branchId)) : null;
+            if (found) branchName = found.name || `Branch #${branchId}`;
+          }
+        } catch {}
+      }
+      console.debug(`[${options.method || 'GET'}] ${path} | Branch: ${branchName} (ID: ${branchId})`);
+    }
   } catch {}
 
   let res = await fetch(getApiUrl(path), { method: options.method || 'GET', headers, body });
-  const isForbiddenStaffRoute = res.status === 403 && (
-    path.startsWith('/branches') ||
-    path.startsWith('/categories') ||
-    path.startsWith('/foods') ||
-    path.startsWith('/inventory') ||
-    path.startsWith('/coupons') ||
-    path.startsWith('/auth/me')
-  );
-
-  if ((res.status === 401 || isForbiddenStaffRoute) && !options._retried) {
+  if (res.status === 401 && !options._retried) {
     try {
       const next = await refreshStaffSession();
       headers.Authorization = `Bearer ${next}`;

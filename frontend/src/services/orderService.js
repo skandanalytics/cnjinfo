@@ -804,7 +804,7 @@ export const orderService = {
     let rawInput = userId && !isExplicitAll ? (typeof userId === 'object' ? (userId.phone || userId.id || '') : String(userId).trim()) : '';
     
     // Extract phone from all potential places
-    let targetPhone = getCustomerPhone();
+    let targetPhone = normalizePhone(getCustomerPhone());
     if (!targetPhone && rawInput) {
       const digits = String(rawInput).replace(/\D/g, '');
       if (digits.length >= 10) {

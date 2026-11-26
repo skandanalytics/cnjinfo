@@ -10,9 +10,10 @@ export function BranchProvider({ children }) {
 
   const [selectedBranch, setSelectedBranchState] = useState(() => {
     try {
-      return localStorage.getItem('foodie_admin_selected_branch') || 'ALL';
+      const stored = localStorage.getItem('foodie_admin_selected_branch');
+      return stored !== null ? stored : null;
     } catch {
-      return 'ALL';
+      return null;
     }
   });
 
@@ -36,6 +37,66 @@ export function BranchProvider({ children }) {
     );
   }, [branches]);
 
+  // Sprint H.4: Default Branch Auto-Selection & Persistence Logic
+  useEffect(() => {
+    if (branchesLoading || !branches || branches.length === 0) return;
+
+    // Non-superadmin is locked to assigned branch
+    if (!isSuperAdmin && user?.branchId) {
+      const userBranch = String(user.branchId);
+      if (selectedBranch !== userBranch) {
+        setSelectedBranchState(userBranch);
+        try {
+          localStorage.setItem('foodie_admin_selected_branch', userBranch);
+          sessionStorage.setItem('foodie_admin_selected_branch', userBranch);
+        } catch (e) {}
+      }
+      return;
+    }
+
+    const stored = typeof window !== 'undefined' ? localStorage.getItem('foodie_admin_selected_branch') : null;
+
+    // Fresh Login: If user has no stored branch, automatically select first accessible branch
+    if (stored === null || stored === undefined || stored === '') {
+      const firstBranch = primaryBranch || branches[0];
+      if (firstBranch) {
+        const firstId = String(firstBranch.id);
+        setSelectedBranchState(firstId);
+        try {
+          localStorage.setItem('foodie_admin_selected_branch', firstId);
+          sessionStorage.setItem('foodie_admin_selected_branch', firstId);
+          localStorage.setItem('foodie_public_branch', firstId);
+          sessionStorage.setItem('foodie_public_branch', firstId);
+        } catch (e) {}
+        window.dispatchEvent(new CustomEvent('foodie_branch_selected', { detail: { branchId: firstId } }));
+      }
+      return;
+    }
+
+    // Existing User: If previous branch was 'ALL', preserve 'ALL' (do not force first branch selection)
+    if (stored === 'ALL') {
+      if (selectedBranch !== 'ALL') {
+        setSelectedBranchState('ALL');
+      }
+      return;
+    }
+
+    // Existing User: If branch already selected, restore previous branch without overwriting
+    const branchExists = branches.some(b => String(b.id) === String(stored));
+    if (branchExists) {
+      if (selectedBranch !== stored) {
+        setSelectedBranchState(stored);
+      }
+    } else if (isSuperAdmin) {
+      // Invalidate if the branch was physically removed from DB
+      setSelectedBranchState('ALL');
+      try {
+        localStorage.setItem('foodie_admin_selected_branch', 'ALL');
+        sessionStorage.setItem('foodie_admin_selected_branch', 'ALL');
+      } catch (e) {}
+    }
+  }, [branchesLoading, branches, primaryBranch, isSuperAdmin, user?.branchId, selectedBranch]);
+
   const setBranch = useCallback((nextBranchId) => {
     if (!isSuperAdmin && user?.branchId) {
       // Non-superadmin is locked to their assigned branch
@@ -49,7 +110,10 @@ export function BranchProvider({ children }) {
     try {
       localStorage.setItem('foodie_admin_selected_branch', val);
       sessionStorage.setItem('foodie_admin_selected_branch', val);
-      if (val !== 'ALL') {
+      if (val === 'ALL') {
+        localStorage.setItem('foodie_public_branch', 'ALL');
+        sessionStorage.setItem('foodie_public_branch', 'ALL');
+      } else {
         localStorage.setItem('foodie_public_branch', val);
         sessionStorage.setItem('foodie_public_branch', val);
       }
@@ -101,27 +165,19 @@ export function BranchProvider({ children }) {
 
   // Validate selected branch against loaded branches to prevent stale branch references
   useEffect(() => {
-    if (isSuperAdmin && !branchesLoading) {
-      if (branches.length === 0) {
-        if (selectedBranch !== 'ALL') {
-          setSelectedBranchState('ALL');
-          try {
-            localStorage.setItem('foodie_admin_selected_branch', 'ALL');
-            sessionStorage.setItem('foodie_admin_selected_branch', 'ALL');
-          } catch (e) {}
-        }
-      } else if (selectedBranch !== 'ALL') {
-        const branchExists = branches.some(b => String(b.id) === String(selectedBranch));
-        if (!branchExists) {
-          setSelectedBranchState('ALL');
-          try {
-            localStorage.setItem('foodie_admin_selected_branch', 'ALL');
-            sessionStorage.setItem('foodie_admin_selected_branch', 'ALL');
-          } catch (e) {}
-        }
+    if (isSuperAdmin && !branchesLoading && branches.length > 0 && selectedBranch && selectedBranch !== 'ALL') {
+      const branchExists = branches.some(b => String(b.id) === String(selectedBranch));
+      if (!branchExists) {
+        const firstBranch = primaryBranch || branches[0];
+        const fallback = firstBranch ? String(firstBranch.id) : 'ALL';
+        setSelectedBranchState(fallback);
+        try {
+          localStorage.setItem('foodie_admin_selected_branch', fallback);
+          sessionStorage.setItem('foodie_admin_selected_branch', fallback);
+        } catch (e) {}
       }
     }
-  }, [isSuperAdmin, branchesLoading, branches, selectedBranch]);
+  }, [isSuperAdmin, branchesLoading, branches, primaryBranch, selectedBranch]);
 
   // Determine working branch ID for given mode (aggregation vs operational)
   const getWorkingBranchId = useCallback((isAggregation = false) => {
@@ -161,11 +217,17 @@ export function BranchProvider({ children }) {
     return getWorkingBranchName(true);
   }, [getWorkingBranchName]);
 
+  const hasBranches = useMemo(() => {
+    return branchesLoading ? true : (Array.isArray(branches) && branches.length > 0);
+  }, [branchesLoading, branches]);
+
   const value = useMemo(() => ({
     selectedBranch,
     setSelectedBranch: setBranch,
     branches,
     branchesLoading,
+    hasBranches,
+    refreshBranches,
     primaryBranch,
     isSuperAdmin,
     workingBranchId,
@@ -177,6 +239,8 @@ export function BranchProvider({ children }) {
     setBranch,
     branches,
     branchesLoading,
+    hasBranches,
+    refreshBranches,
     primaryBranch,
     isSuperAdmin,
     workingBranchId,

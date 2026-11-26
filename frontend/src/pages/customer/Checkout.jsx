@@ -377,10 +377,15 @@ export const Checkout = () => {
     return () => { active = false; };
   }, []);
 
+  const isOccupiedByOther = typeof window !== 'undefined' && (
+    sessionStorage.getItem('foodie_table_occupied_by_other') === '1' ||
+    localStorage.getItem('foodie_table_occupied_by_other') === '1'
+  );
   const items = cartView?.items || [];
   const canProceed = Boolean(
     orderType &&
     cartView?.can_checkout &&
+    !(orderType === DINE_IN && isOccupiedByOther) &&
     (orderType === TAKEAWAY || cartView?.table || hasScannedTable() || getSelectedTableId())
   ) && !busy;
 
@@ -460,9 +465,11 @@ export const Checkout = () => {
                 ) : (
                   <div className="d-flex flex-column gap-3">
                     {items.map((item) => (
-                      <div key={item.item_id} className="d-flex align-items-start justify-content-between pb-3 border-bottom border-light-subtle">
-                        <div>
-                          <h6 className="fw-bold text-dark mb-0.5">{item.name} <span className="text-secondary small">x{item.quantity}</span></h6>
+                      <div key={item.item_id} className="d-flex align-items-start justify-content-between pb-3 border-bottom border-light-subtle gap-2">
+                        <div style={{ wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0, flex: 1, paddingRight: '8px' }}>
+                          <h6 className="fw-bold text-dark mb-0.5" style={{ wordBreak: 'break-word', overflowWrap: 'anywhere', whiteSpace: 'normal', lineHeight: '1.3' }}>
+                            {item.name} <span className="text-secondary small">x{item.quantity}</span>
+                          </h6>
                           {sanitizeCustomizationText(item.special_instructions) && (
                             <div className="small text-danger fw-semibold" style={{ fontSize: '11px' }}>
                               Instructions: "{sanitizeCustomizationText(item.special_instructions)}"

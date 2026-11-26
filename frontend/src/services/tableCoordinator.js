@@ -44,12 +44,9 @@ class TableCoordinator {
     const handleBranchSync = (e) => {
       const rawBranch = e?.detail?.branchId;
       const nextBranchId = (rawBranch && rawBranch !== 'ALL') ? Number(rawBranch) : null;
-      if (String(nextBranchId || 'ALL') === String(this.currentBranchId || 'ALL') && this.cachedData) {
-        return;
-      }
       this.currentBranchId = nextBranchId;
       this.invalidateCache();
-      this.scheduleRefresh(nextBranchId, { source: 'foodie_branch_selected', force: true, immediate: false });
+      this.scheduleRefresh(nextBranchId, { source: 'foodie_branch_selected', force: true, immediate: true });
     };
 
     const handleStorage = (e) => {

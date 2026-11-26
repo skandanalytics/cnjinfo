@@ -10,7 +10,6 @@ import Button from '../../components/common/Button';
 import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
 import BranchRequiredState from '../../components/common/BranchRequiredState';
-import { useBranches } from '../../hooks/useBranches';
 import { useBranch } from '../../context/BranchContext';
 import { menuService } from '../../services/menuService';
 import { productService } from '../../services/productService';
@@ -21,8 +20,7 @@ import { getFrontendCategoryName, normalizeCategoryName } from '../../utils/cate
 export const Menus = () => {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
-  const { hasBranches, loading: branchesLoading } = useBranches();
-  const { workingBranchId } = useBranch();
+  const { hasBranches, branchesLoading, workingBranchId } = useBranch();
 
   const [menus, setMenus] = useState([]);
   const [loading, setLoading] = useState(true);

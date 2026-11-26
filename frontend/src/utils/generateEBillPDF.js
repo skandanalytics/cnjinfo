@@ -82,8 +82,8 @@ const printHtmlInvoice = (order, backendId, payment, customer) => {
       maskedPhone = cleanPhone.slice(0, 1) + 'XXXXX' + cleanPhone.slice(-1);
     }
 
-    const rawInv = String(order.invoice_number || ('INV-' + displayOrderNum)).replace(/^Invoice\s*#?/i, '').trim();
-    const invoiceNo = rawInv.toUpperCase().startsWith('INV-') ? rawInv : `INV-${rawInv}`;
+    const rawInv = String(order.invoice_number || ('INV-' + displayOrderNum)).replace(/^(Invoice\s*#?|INV-?|#)/i, '').trim();
+    const invoiceNo = rawInv ? `INV-${rawInv}` : `INV-${displayOrderNum}`;
 
     const html = `
       <!DOCTYPE html>
@@ -181,9 +181,10 @@ const printHtmlInvoice = (order, backendId, payment, customer) => {
           <div class="totals">
             <div><span>Subtotal:</span><span>Rs. ${subtotal.toFixed(2)}</span></div>
             ${(isTakeaway && packingCharge > 0) ? `<div><span>Packing Charges:</span><span>Rs. ${packingCharge.toFixed(2)}</span></div>` : ''}
-            ${discount > 0 ? `<div style="color:#166534;"><span>Discount:</span><span>-Rs. ${discount.toFixed(2)}</span></div>` : ''}
+            ${discount > 0 ? `<div style="color:#166534;"><span>Coupon (${voucherCode || 'Discount'}):</span><span>-Rs. ${discount.toFixed(2)}</span></div>` : ''}
             <div><span>GST (5%):</span><span>Rs. ${tax.toFixed(2)}</span></div>
             <div><span>Service Charge (2%):</span><span style="${(order.isServiceChargeRemoved || order.serviceCharge === 0) ? 'text-decoration:line-through;color:#94a3b8;' : ''}">${(order.isServiceChargeRemoved || order.serviceCharge === 0) ? 'Rs. 0.00' : ('Rs. ' + parseFloat(order.serviceCharge !== undefined ? order.serviceCharge : (order.service_charge !== undefined ? order.service_charge : customRound(Math.max(0, subtotal - discount) * 0.02))).toFixed(2))}</span></div>
+            ${order.round_off && parseFloat(order.round_off) !== 0 ? `<div><span>Round-off:</span><span>Rs. ${parseFloat(order.round_off).toFixed(2)}</span></div>` : ''}
             ${deliveryFee > 0 ? `<div><span>Delivery:</span><span>Rs. ${deliveryFee.toFixed(2)}</span></div>` : ''}
             <div class="grand-total"><span>Grand Total:</span><span>Rs. ${total.toFixed(2)}</span></div>
           </div>
@@ -497,8 +498,8 @@ export const generateEBillPDF = async (orderOrId) => {
       maskedPhone = cleanPhone.slice(0, 1) + 'XXXXX' + cleanPhone.slice(-1);
     }
 
-    const rawInv = String(order.invoice_number || ('INV-' + displayOrderNum)).replace(/^Invoice\s*#?/i, '').trim();
-    const invoiceNo = rawInv.toUpperCase().startsWith('INV-') ? rawInv : `INV-${rawInv}`;
+    const rawInv = String(order.invoice_number || ('INV-' + displayOrderNum)).replace(/^(Invoice\s*#?|INV-?|#)/i, '').trim();
+    const invoiceNo = rawInv ? `INV-${rawInv}` : `INV-${displayOrderNum}`;
 
     if (maskedPhone) {
       doc.setFont("helvetica", "normal");

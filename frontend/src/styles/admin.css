@@ -516,8 +516,8 @@
 }
 
 .pos-dish-card:hover {
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.1) !important;
-  transform: translateY(-2.5px) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08) !important;
+  transform: none !important;
   border-color: rgba(220, 53, 69, 0.4) !important;
 }
 

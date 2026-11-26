@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import AdminLayout from '../../components/layout/AdminLayout';
 import PageHeader from '../../components/layout/PageHeader';
 import Badge from '../../components/common/Badge';
@@ -8,7 +8,6 @@ import Modal from '../../components/common/Modal';
 import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
 import BranchRequiredState from '../../components/common/BranchRequiredState';
-import { useBranches } from '../../hooks/useBranches';
 import { useBranch } from '../../context/BranchContext';
 import SearchBar from '../../components/common/SearchBar';
 import EditDishModal from '../../components/menu/EditDishModal';
@@ -21,8 +20,7 @@ import formatCurrency from '../../utils/formatCurrency';
 import { getImageUrl, FOOD_IMAGE_PLACEHOLDER } from '../../utils/imageUtils';
 
 export const Offers = () => {
-  const { hasBranches, loading: branchesLoading } = useBranches();
-  const { workingBranchId } = useBranch();
+  const { hasBranches, branchesLoading, workingBranchId, branches } = useBranch();
   const [activeTab, setActiveTab] = useState('dishes'); // 'dishes' | 'coupons'
   const [coupons, setCoupons] = useState([]);
   const [discountedDishes, setDiscountedDishes] = useState([]);
@@ -507,7 +505,13 @@ export const Offers = () => {
                             />
                             <div>
                               <div className="fw-bold text-dark">{dish.name}</div>
-                              <span className="small text-muted" style={{ fontSize: '11px' }}>{(dish.foodType || dish.type || 'veg').toUpperCase()}</span>
+                              <div className="d-flex align-items-center gap-1.5 flex-wrap">
+                                <span className="small text-muted" style={{ fontSize: '11px' }}>{(dish.foodType || dish.type || 'veg').toUpperCase()}</span>
+                                <span className="small text-muted" style={{ fontSize: '11px' }}>•</span>
+                                <span className="small text-muted" style={{ fontSize: '11px' }}>
+                                  Branch: {dish.branch_name || branches?.find(b => String(b.id) === String(dish.branch))?.name || (dish.branch ? `Branch #${dish.branch}` : 'KB Headquarters')}
+                                </span>
+                              </div>
                             </div>
                           </div>
                         </td>
@@ -607,7 +611,10 @@ export const Offers = () => {
                         style={isInactive ? { backgroundColor: 'rgba(248, 249, 250, 0.7)' } : undefined}
                       >
                         <td className={`font-monospace ${isInactive ? 'text-secondary fw-semibold' : 'fw-bold text-dark'}`} style={{ opacity: isInactive ? 0.65 : 1 }}>
-                          {c.code}
+                          <div>{c.code}</div>
+                          <div className="small text-muted fw-normal font-sans" style={{ fontSize: '11px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+                            Branch: {c.branch_name || c.branchName || branches?.find(b => String(b.id) === String(c.branch))?.name || (c.branch ? `Branch #${c.branch}` : 'Branch B')}
+                          </div>
                         </td>
                         <td className={isInactive ? 'text-muted' : ''} style={{ opacity: isInactive ? 0.65 : 1 }}>
                           {c.type === 'percentage' ? 'Percentage' : 'Flat Discount'}

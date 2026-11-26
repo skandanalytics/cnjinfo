@@ -78,6 +78,16 @@ export const PaymentModal = ({
     };
   }, []);
 
+  // Body scroll locking when modal is open
+  useEffect(() => {
+    if (!isOpen) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [isOpen]);
+
   if (!isOpen || !orderDetails) return null;
 
   const {
@@ -313,7 +323,7 @@ export const PaymentModal = ({
                         <FiUser size={14} />
                       </div>
                       <span className="fw-bold text-dark" style={{ fontSize: '13.5px' }}>
-                        {customerName || 'Walk-in Customer'}
+                        {customerName || '-'}
                       </span>
                     </div>
                     {customerPhone && (
@@ -355,7 +365,7 @@ export const PaymentModal = ({
                       return (
                         <div key={idx} className="d-flex justify-content-between align-items-start py-1.5 px-2 border-bottom last:border-bottom-0" style={{ fontSize: '12.5px' }}>
                           <div className="flex-grow-1 pe-2">
-                            <div className="fw-semibold text-dark">
+                            <div className="fw-semibold text-dark" style={{ wordBreak: 'break-word', overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
                               <span className="text-danger fw-bold me-1.5">{qty}×</span>
                               {dishName}
                             </div>
@@ -585,7 +595,7 @@ export const PaymentModal = ({
                         <div className="rounded-circle bg-primary-subtle text-primary d-inline-flex p-3 mb-2">
                           <FiCreditCard size={32} />
                         </div>
-                        <h6 className="fw-bold text-dark mb-1">Razorpay Card Checkout</h6>
+                        <h6 className="fw-bold text-dark mb-1">Card Payment</h6>
                         <p className="text-secondary small mb-2" style={{ fontSize: '12px', maxWidth: '320px' }}>
                           Accepts <strong>Visa, Mastercard, RuPay & Amex</strong>. 
                         </p>
@@ -612,7 +622,7 @@ export const PaymentModal = ({
                             style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D', height: '46px', maxWidth: '280px' }}
                           >
                             <FiCreditCard size={17} />
-                            <span>Open Card Checkout ({formatCurrency(grandTotal)})</span>
+                            <span>Pay Bill ({formatCurrency(grandTotal)})</span>
                           </button>
                         )}
                       </div>
@@ -631,12 +641,22 @@ export const PaymentModal = ({
                 <div className="d-flex align-items-center justify-content-between pt-3 border-top mt-3">
                   <button
                     type="button"
-                    onClick={onClose}
+                    onClick={() => {
+                      if (paymentState === 'PAID') {
+                        onClose();
+                      } else if (selectedMethod === 'COUNTER') {
+                        handleConfirmCash();
+                      } else if (selectedMethod === 'CARD') {
+                        handleLaunchRazorpayCard();
+                      } else {
+                        onClose();
+                      }
+                    }}
                     disabled={loading || paymentState === 'PROCESSING'}
-                    className="btn btn-outline-secondary rounded-pill px-4 fw-semibold"
-                    style={{ height: '44px', fontSize: '13.5px' }}
+                    className="btn btn-danger rounded-pill px-4 fw-bold text-white shadow-xs"
+                    style={{ height: '44px', fontSize: '13.5px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
                   >
-                    Close
+                    Pay Bill
                   </button>
                   <span className="text-muted small" style={{ fontSize: '11px' }}>
                     Payment Mode: <strong>{selectedMethod === 'UPI' ? 'RAZORPAY_UPI' : selectedMethod === 'CARD' ? 'RAZORPAY_CARD' : 'CASH'}</strong>

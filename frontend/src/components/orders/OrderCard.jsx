@@ -43,7 +43,12 @@ export const OrderCard = ({
               <span>{suborders.length} {suborders.length === 1 ? 'Suborder' : 'Suborders'}</span>
             </button>
           )}
-          <span className="fw-bold text-dark fs-5">Order #{formatOrderDisplayNumber(order, order.id)}</span>
+          <div>
+            <div className="fw-bold text-dark fs-5">Order #{formatOrderDisplayNumber(order, order.id)}</div>
+            <div className="text-muted small" style={{ fontSize: '11px' }}>
+              Branch: {order.branchName || order.branch_name || (order.branchId || order.branch ? `Branch #${order.branchId || order.branch}` : 'KB Headquarters')}
+            </div>
+          </div>
           <div className="text-muted small d-flex align-items-center gap-1.5 ms-sm-2">
             <FiClock size={13} className="flex-shrink-0" />
             <span>{order.date} at {order.time}</span>

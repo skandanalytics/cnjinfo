@@ -1,4 +1,4 @@
-import { createHotContext as __vite__createHotContext } from "/@vite/client";import.meta.hot = __vite__createHotContext("/src/components/orders/OrderDetailsModal.jsx");const React = __vite__cjsImport0_react; const useState = __vite__cjsImport0_react["useState"]; const useEffect = __vite__cjsImport0_react["useEffect"];const _jsxDEV = __vite__cjsImport6_react_jsxDevRuntime["jsxDEV"]; const _Fragment = __vite__cjsImport6_react_jsxDevRuntime["Fragment"];import __vite__cjsImport0_react from "/node_modules/.vite/deps/react.js?v=88913f5b";
+import { createHotContext as __vite__createHotContext } from "/@vite/client"; import.meta.hot = __vite__createHotContext("/src/components/orders/OrderDetailsModal.jsx"); const React = __vite__cjsImport0_react; const useState = __vite__cjsImport0_react["useState"]; const useEffect = __vite__cjsImport0_react["useEffect"]; const _jsxDEV = __vite__cjsImport6_react_jsxDevRuntime["jsxDEV"]; const _Fragment = __vite__cjsImport6_react_jsxDevRuntime["Fragment"]; import __vite__cjsImport0_react from "/node_modules/.vite/deps/react.js?v=88913f5b";
 import Modal from "/src/components/common/Modal.jsx";
 import Button from "/src/components/common/Button.jsx";
 import formatCurrency from "/src/utils/formatCurrency.js";
@@ -161,28 +161,30 @@ export const OrderDetailsModal = ({ isOpen, order, onClose, onStatusChange, onVi
 			}, this), isAdmin && /* @__PURE__ */ _jsxDEV("div", {
 				className: "d-flex align-items-center gap-2 flex-wrap",
 				children: [
-					currentOrder.status === "Pending" && /* @__PURE__ */ _jsxDEV(_Fragment, { children: [/* @__PURE__ */ _jsxDEV(Button, {
-						variant: "outline-danger",
-						onClick: () => handleStatusUpdate("Cancelled"),
-						disabled: loading || togglingServiceCharge,
-						className: "rounded-pill px-3",
-						children: "Reject"
-					}, void 0, false, {
-						fileName: _jsxFileName,
-						lineNumber: 143,
-						columnNumber: 17
-					}, this), /* @__PURE__ */ _jsxDEV(Button, {
-						variant: "primary",
-						onClick: () => handleStatusUpdate("Preparing"),
-						loading,
-						disabled: togglingServiceCharge,
-						className: "rounded-pill px-3",
-						children: "Start Preparing"
-					}, void 0, false, {
-						fileName: _jsxFileName,
-						lineNumber: 146,
-						columnNumber: 17
-					}, this)] }, void 0, true, {
+					currentOrder.status === "Pending" && /* @__PURE__ */ _jsxDEV(_Fragment, {
+						children: [/* @__PURE__ */ _jsxDEV(Button, {
+							variant: "outline-danger",
+							onClick: () => handleStatusUpdate("Cancelled"),
+							disabled: loading || togglingServiceCharge,
+							className: "rounded-pill px-3",
+							children: "Reject"
+						}, void 0, false, {
+							fileName: _jsxFileName,
+							lineNumber: 143,
+							columnNumber: 17
+						}, this), /* @__PURE__ */ _jsxDEV(Button, {
+							variant: "primary",
+							onClick: () => handleStatusUpdate("Preparing"),
+							loading,
+							disabled: togglingServiceCharge,
+							className: "rounded-pill px-3",
+							children: "Start Preparing"
+						}, void 0, false, {
+							fileName: _jsxFileName,
+							lineNumber: 146,
+							columnNumber: 17
+						}, this)]
+					}, void 0, true, {
 						fileName: _jsxFileName,
 						lineNumber: 142,
 						columnNumber: 15
@@ -217,7 +219,7 @@ export const OrderDetailsModal = ({ isOpen, order, onClose, onStatusChange, onVi
 						loading,
 						disabled: togglingServiceCharge,
 						className: "rounded-pill px-3",
-						children: "Complete Session (Settle Bill)"
+						children: "Complete Session"
 					}, void 0, false, {
 						fileName: _jsxFileName,
 						lineNumber: 162,
@@ -288,17 +290,19 @@ export const OrderDetailsModal = ({ isOpen, order, onClose, onStatusChange, onVi
 				children: [
 					currentOrder.has_continuations && /* @__PURE__ */ _jsxDEV("div", {
 						className: "alert alert-info py-2 px-3 small rounded-3 mb-3 d-flex align-items-center justify-content-between",
-						children: [/* @__PURE__ */ _jsxDEV("div", { children: [
+						children: [/* @__PURE__ */ _jsxDEV("div", {
+							children: [
 							/* @__PURE__ */ _jsxDEV("strong", { children: "Combined Dine-In Order" }, void 0, false, {
 								fileName: _jsxFileName,
 								lineNumber: 193,
 								columnNumber: 17
 							}, this),
-							" (Includes continuation orders: #",
-							currentOrder.display_order_number || currentOrder.id,
-							currentOrder.continuations?.map((c) => `, #${c.display_order_number || c.id}`),
-							")"
-						] }, void 0, true, {
+								" (Includes continuation orders: #",
+								currentOrder.display_order_number || currentOrder.id,
+								currentOrder.continuations?.map((c) => `, #${c.display_order_number || c.id}`),
+								")"
+							]
+						}, void 0, true, {
 							fileName: _jsxFileName,
 							lineNumber: 192,
 							columnNumber: 15
@@ -414,27 +418,27 @@ export const OrderDetailsModal = ({ isOpen, order, onClose, onStatusChange, onVi
 						className: "small p-2 border rounded-3",
 						children: [
 							/* @__PURE__ */ _jsxDEV("div", {
-								className: "d-flex align-items-center justify-content-between mb-1",
-								children: [/* @__PURE__ */ _jsxDEV("span", {
-									className: "text-secondary",
-									children: "Subtotal"
-								}, void 0, false, {
-									fileName: _jsxFileName,
-									lineNumber: 233,
-									columnNumber: 15
-								}, this), /* @__PURE__ */ _jsxDEV("span", {
-									className: "text-dark fw-bold",
-									children: formatCurrency(currentOrder.combined_items_subtotal ?? currentOrder.subtotal)
-								}, void 0, false, {
-									fileName: _jsxFileName,
-									lineNumber: 234,
-									columnNumber: 15
-								}, this)]
-							}, void 0, true, {
+							className: "d-flex align-items-center justify-content-between mb-1",
+							children: [/* @__PURE__ */ _jsxDEV("span", {
+								className: "text-secondary",
+								children: "Subtotal"
+							}, void 0, false, {
 								fileName: _jsxFileName,
-								lineNumber: 232,
-								columnNumber: 13
-							}, this),
+								lineNumber: 233,
+								columnNumber: 15
+							}, this), /* @__PURE__ */ _jsxDEV("span", {
+								className: "text-dark fw-bold",
+								children: formatCurrency(currentOrder.combined_items_subtotal ?? currentOrder.subtotal)
+							}, void 0, false, {
+								fileName: _jsxFileName,
+								lineNumber: 234,
+								columnNumber: 15
+							}, this)]
+						}, void 0, true, {
+							fileName: _jsxFileName,
+							lineNumber: 232,
+							columnNumber: 13
+						}, this),
 							currentOrder.discount > 0 && /* @__PURE__ */ _jsxDEV("div", {
 								className: "d-flex align-items-center justify-content-between mb-1 text-success",
 								children: [/* @__PURE__ */ _jsxDEV("span", { children: "Voucher Discount" }, void 0, false, {
@@ -651,32 +655,33 @@ export const OrderDetailsModal = ({ isOpen, order, onClose, onStatusChange, onVi
 				className: "col-12 col-md-5 border-start border-light-subtle",
 				children: [
 					/* @__PURE__ */ _jsxDEV("h6", {
-						className: "fw-bold text-dark mb-3",
-						children: "Order Details"
-					}, void 0, false, {
-						fileName: _jsxFileName,
-						lineNumber: 308,
-						columnNumber: 11
-					}, this),
+					className: "fw-bold text-dark mb-3",
+					children: "Order Details"
+				}, void 0, false, {
+					fileName: _jsxFileName,
+					lineNumber: 308,
+					columnNumber: 11
+				}, this),
 					/* @__PURE__ */ _jsxDEV("div", {
-						className: "p-3 border rounded-3 bg-light mb-4 small",
-						children: [
+					className: "p-3 border rounded-3 bg-light mb-4 small",
+					children: [
 							/* @__PURE__ */ _jsxDEV("div", {
-								className: "mb-2",
-								children: ["Order Type: ", /* @__PURE__ */ _jsxDEV("strong", {
-									className: "text-danger",
-									children: currentOrder.orderType === "Takeaway" || String(currentOrder.table).toLowerCase() === "takeaway" ? "Takeaway" : "Table Dine-In"
-								}, void 0, false, {
-									fileName: _jsxFileName,
-									lineNumber: 310,
-									columnNumber: 47
-								}, this)]
-							}, void 0, true, {
-								fileName: _jsxFileName,
-								lineNumber: 310,
-								columnNumber: 13
-							}, this),
-							currentOrder.orderType !== "Takeaway" && String(currentOrder.table).toLowerCase() !== "takeaway" && /* @__PURE__ */ _jsxDEV(_Fragment, { children: [/* @__PURE__ */ _jsxDEV("div", {
+						className: "mb-2",
+						children: ["Order Type: ", /* @__PURE__ */ _jsxDEV("strong", {
+							className: "text-danger",
+							children: currentOrder.orderType === "Takeaway" || String(currentOrder.table).toLowerCase() === "takeaway" ? "Takeaway" : "Table Dine-In"
+						}, void 0, false, {
+							fileName: _jsxFileName,
+							lineNumber: 310,
+							columnNumber: 47
+						}, this)]
+					}, void 0, true, {
+						fileName: _jsxFileName,
+						lineNumber: 310,
+						columnNumber: 13
+					}, this),
+						currentOrder.orderType !== "Takeaway" && String(currentOrder.table).toLowerCase() !== "takeaway" && /* @__PURE__ */ _jsxDEV(_Fragment, {
+							children: [/* @__PURE__ */ _jsxDEV("div", {
 								className: "mb-2",
 								children: ["Table No: ", /* @__PURE__ */ _jsxDEV("strong", { children: currentOrder.table }, void 0, false, {
 									fileName: _jsxFileName,
@@ -689,11 +694,13 @@ export const OrderDetailsModal = ({ isOpen, order, onClose, onStatusChange, onVi
 								columnNumber: 17
 							}, this), (currentOrder.diners || currentOrder.number_of_diners) && /* @__PURE__ */ _jsxDEV("div", {
 								className: "mb-2",
-								children: ["Diners: ", /* @__PURE__ */ _jsxDEV("strong", { children: [
-									currentOrder.diners || currentOrder.number_of_diners,
-									" ",
-									Number(currentOrder.diners || currentOrder.number_of_diners) === 1 ? "Diner" : "Diners"
-								] }, void 0, true, {
+								children: ["Diners: ", /* @__PURE__ */ _jsxDEV("strong", {
+									children: [
+										currentOrder.diners || currentOrder.number_of_diners,
+										" ",
+										Number(currentOrder.diners || currentOrder.number_of_diners) === 1 ? "Diner" : "Diners"
+									]
+								}, void 0, true, {
 									fileName: _jsxFileName,
 									lineNumber: 315,
 									columnNumber: 49
@@ -702,155 +709,160 @@ export const OrderDetailsModal = ({ isOpen, order, onClose, onStatusChange, onVi
 								fileName: _jsxFileName,
 								lineNumber: 315,
 								columnNumber: 19
-							}, this)] }, void 0, true, {
-								fileName: _jsxFileName,
-								lineNumber: 312,
-								columnNumber: 15
-							}, this),
-							(currentOrder.customer_phone || currentOrder.customerPhone || currentOrder.customer?.phone) && /* @__PURE__ */ _jsxDEV("div", {
-								className: "mb-2",
-								children: ["Customer Phone: ", /* @__PURE__ */ _jsxDEV("strong", {
-									className: "text-dark",
-									children: currentOrder.customer_phone || currentOrder.customerPhone || currentOrder.customer?.phone
-								}, void 0, false, {
-									fileName: _jsxFileName,
-									lineNumber: 320,
-									columnNumber: 53
-								}, this)]
-							}, void 0, true, {
+							}, this)]
+						}, void 0, true, {
+							fileName: _jsxFileName,
+							lineNumber: 312,
+							columnNumber: 15
+						}, this),
+						(currentOrder.customer_phone || currentOrder.customerPhone || currentOrder.customer?.phone) && /* @__PURE__ */ _jsxDEV("div", {
+							className: "mb-2",
+							children: ["Customer Phone: ", /* @__PURE__ */ _jsxDEV("strong", {
+								className: "text-dark",
+								children: currentOrder.customer_phone || currentOrder.customerPhone || currentOrder.customer?.phone
+							}, void 0, false, {
 								fileName: _jsxFileName,
 								lineNumber: 320,
-								columnNumber: 15
-							}, this),
-							(currentOrder.customer_name || currentOrder.customerName || currentOrder.customer?.name) && /* @__PURE__ */ _jsxDEV("div", {
-								className: "mb-2",
-								children: ["Customer Name: ", /* @__PURE__ */ _jsxDEV("strong", {
-									className: "text-dark",
-									children: currentOrder.customer_name || currentOrder.customerName || currentOrder.customer?.name
-								}, void 0, false, {
-									fileName: _jsxFileName,
-									lineNumber: 323,
-									columnNumber: 52
-								}, this)]
-							}, void 0, true, {
+								columnNumber: 53
+							}, this)]
+						}, void 0, true, {
+							fileName: _jsxFileName,
+							lineNumber: 320,
+							columnNumber: 15
+						}, this),
+						(currentOrder.customer_name || currentOrder.customerName || currentOrder.customer?.name) && /* @__PURE__ */ _jsxDEV("div", {
+							className: "mb-2",
+							children: ["Customer Name: ", /* @__PURE__ */ _jsxDEV("strong", {
+								className: "text-dark",
+								children: currentOrder.customer_name || currentOrder.customerName || currentOrder.customer?.name
+							}, void 0, false, {
 								fileName: _jsxFileName,
 								lineNumber: 323,
-								columnNumber: 15
-							}, this),
+								columnNumber: 52
+							}, this)]
+						}, void 0, true, {
+							fileName: _jsxFileName,
+							lineNumber: 323,
+							columnNumber: 15
+						}, this),
 							/* @__PURE__ */ _jsxDEV("div", {
-								className: "mb-2",
-								children: ["Source: ", /* @__PURE__ */ _jsxDEV("strong", { children: currentOrder.source }, void 0, false, {
-									fileName: _jsxFileName,
-									lineNumber: 325,
-									columnNumber: 43
-								}, this)]
-							}, void 0, true, {
+							className: "mb-2",
+							children: ["Source: ", /* @__PURE__ */ _jsxDEV("strong", { children: currentOrder.source }, void 0, false, {
 								fileName: _jsxFileName,
 								lineNumber: 325,
-								columnNumber: 13
-							}, this),
+								columnNumber: 43
+							}, this)]
+						}, void 0, true, {
+							fileName: _jsxFileName,
+							lineNumber: 325,
+							columnNumber: 13
+						}, this),
 							/* @__PURE__ */ _jsxDEV("div", {
-								className: "mb-2",
-								children: ["Payment Method: ", /* @__PURE__ */ _jsxDEV("strong", { children: currentOrder.paymentMethod }, void 0, false, {
-									fileName: _jsxFileName,
-									lineNumber: 326,
-									columnNumber: 51
-								}, this)]
-							}, void 0, true, {
+							className: "mb-2",
+							children: ["Payment Method: ", /* @__PURE__ */ _jsxDEV("strong", { children: currentOrder.paymentMethod }, void 0, false, {
 								fileName: _jsxFileName,
 								lineNumber: 326,
-								columnNumber: 13
-							}, this),
-							/* @__PURE__ */ _jsxDEV("div", { children: ["Date/Time: ", /* @__PURE__ */ _jsxDEV("strong", { children: [
-								currentOrder.date,
-								" at ",
-								currentOrder.time
-							] }, void 0, true, {
+								columnNumber: 51
+							}, this)]
+						}, void 0, true, {
+							fileName: _jsxFileName,
+							lineNumber: 326,
+							columnNumber: 13
+						}, this),
+							/* @__PURE__ */ _jsxDEV("div", {
+							children: ["Date/Time: ", /* @__PURE__ */ _jsxDEV("strong", {
+								children: [
+									currentOrder.date,
+									" at ",
+									currentOrder.time
+								]
+							}, void 0, true, {
 								fileName: _jsxFileName,
 								lineNumber: 327,
 								columnNumber: 29
-							}, this)] }, void 0, true, {
-								fileName: _jsxFileName,
-								lineNumber: 327,
-								columnNumber: 13
-							}, this)
-						]
-					}, void 0, true, {
-						fileName: _jsxFileName,
-						lineNumber: 309,
-						columnNumber: 11
-					}, this),
-					/* @__PURE__ */ _jsxDEV("h6", {
-						className: "fw-bold text-dark mb-3",
-						children: "Operation History"
-					}, void 0, false, {
-						fileName: _jsxFileName,
-						lineNumber: 330,
-						columnNumber: 11
-					}, this),
-					/* @__PURE__ */ _jsxDEV("div", {
-						className: "d-flex flex-column gap-3 small border-start ps-3",
-						style: {
-							maxHeight: "180px",
-							overflowY: "auto"
-						},
-						children: currentOrder.history?.map((h, idx) => /* @__PURE__ */ _jsxDEV("div", {
-							className: "position-relative mb-2",
-							children: [
-								/* @__PURE__ */ _jsxDEV("span", {
-									className: "position-absolute bg-danger rounded-circle",
-									style: {
-										width: "8px",
-										height: "8px",
-										left: "-21px",
-										top: "5px"
-									}
-								}, void 0, false, {
-									fileName: _jsxFileName,
-									lineNumber: 334,
-									columnNumber: 17
-								}, this),
-								/* @__PURE__ */ _jsxDEV("div", {
-									className: "fw-bold text-dark",
-									children: h.action
-								}, void 0, false, {
-									fileName: _jsxFileName,
-									lineNumber: 335,
-									columnNumber: 17
-								}, this),
-								/* @__PURE__ */ _jsxDEV("div", {
-									className: "text-secondary",
-									style: { fontSize: "11px" },
-									children: [
-										h.operator,
-										" | ",
-										h.time
-									]
-								}, void 0, true, {
-									fileName: _jsxFileName,
-									lineNumber: 336,
-									columnNumber: 17
-								}, this),
-								/* @__PURE__ */ _jsxDEV("p", {
-									className: "text-muted mb-0 mt-0.5",
-									style: { fontSize: "11px" },
-									children: h.message
-								}, void 0, false, {
-									fileName: _jsxFileName,
-									lineNumber: 337,
-									columnNumber: 17
-								}, this)
-							]
-						}, idx, true, {
+							}, this)]
+						}, void 0, true, {
 							fileName: _jsxFileName,
-							lineNumber: 333,
-							columnNumber: 15
-						}, this))
-					}, void 0, false, {
+							lineNumber: 327,
+							columnNumber: 13
+						}, this)
+					]
+				}, void 0, true, {
+					fileName: _jsxFileName,
+					lineNumber: 309,
+					columnNumber: 11
+				}, this),
+					/* @__PURE__ */ _jsxDEV("h6", {
+					className: "fw-bold text-dark mb-3",
+					children: "Operation History"
+				}, void 0, false, {
+					fileName: _jsxFileName,
+					lineNumber: 330,
+					columnNumber: 11
+				}, this),
+					/* @__PURE__ */ _jsxDEV("div", {
+					className: "d-flex flex-column gap-3 small border-start ps-3",
+					style: {
+						maxHeight: "180px",
+						overflowY: "auto"
+					},
+					children: currentOrder.history?.map((h, idx) => /* @__PURE__ */ _jsxDEV("div", {
+						className: "position-relative mb-2",
+						children: [
+								/* @__PURE__ */ _jsxDEV("span", {
+							className: "position-absolute bg-danger rounded-circle",
+							style: {
+								width: "8px",
+								height: "8px",
+								left: "-21px",
+								top: "5px"
+							}
+						}, void 0, false, {
+							fileName: _jsxFileName,
+							lineNumber: 334,
+							columnNumber: 17
+						}, this),
+								/* @__PURE__ */ _jsxDEV("div", {
+							className: "fw-bold text-dark",
+							children: h.action
+						}, void 0, false, {
+							fileName: _jsxFileName,
+							lineNumber: 335,
+							columnNumber: 17
+						}, this),
+								/* @__PURE__ */ _jsxDEV("div", {
+							className: "text-secondary",
+							style: { fontSize: "11px" },
+							children: [
+								h.operator,
+								" | ",
+								h.time
+							]
+						}, void 0, true, {
+							fileName: _jsxFileName,
+							lineNumber: 336,
+							columnNumber: 17
+						}, this),
+								/* @__PURE__ */ _jsxDEV("p", {
+							className: "text-muted mb-0 mt-0.5",
+							style: { fontSize: "11px" },
+							children: h.message
+						}, void 0, false, {
+							fileName: _jsxFileName,
+							lineNumber: 337,
+							columnNumber: 17
+						}, this)
+						]
+					}, idx, true, {
 						fileName: _jsxFileName,
-						lineNumber: 331,
-						columnNumber: 11
-					}, this)
+						lineNumber: 333,
+						columnNumber: 15
+					}, this))
+				}, void 0, false, {
+					fileName: _jsxFileName,
+					lineNumber: 331,
+					columnNumber: 11
+				}, this)
 				]
 			}, void 0, true, {
 				fileName: _jsxFileName,
@@ -868,7 +880,7 @@ export const OrderDetailsModal = ({ isOpen, order, onClose, onStatusChange, onVi
 		columnNumber: 5
 	}, this);
 };
-_s(OrderDetailsModal, "Y6DkMTHf449z2B2NhwOUziobO9o=", false, function() {
+_s(OrderDetailsModal, "Y6DkMTHf449z2B2NhwOUziobO9o=", false, function () {
 	return [useAuth];
 });
 _c = OrderDetailsModal;
@@ -879,21 +891,21 @@ import * as RefreshRuntime from "/@react-refresh";
 const inWebWorker = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
 import * as __vite_react_currentExports from "/src/components/orders/OrderDetailsModal.jsx?t=1793409996415";
 if (import.meta.hot && !inWebWorker) {
-  if (!window.$RefreshReg$) {
-    throw new Error(
-      "@vitejs/plugin-react can't detect preamble. Something is wrong."
-    );
-  }
+	if (!window.$RefreshReg$) {
+		throw new Error(
+			"@vitejs/plugin-react can't detect preamble. Something is wrong."
+		);
+	}
 
-  const currentExports = __vite_react_currentExports;
-  queueMicrotask(() => {
-    RefreshRuntime.registerExportsForReactRefresh("D:/curser/foodie/frontend/src/components/orders/OrderDetailsModal.jsx", currentExports);
-    import.meta.hot.accept((nextExports) => {
-      if (!nextExports) return;
-      const invalidateMessage = RefreshRuntime.validateRefreshBoundaryAndEnqueueUpdate("D:/curser/foodie/frontend/src/components/orders/OrderDetailsModal.jsx", currentExports, nextExports);
-      if (invalidateMessage) import.meta.hot.invalidate(invalidateMessage);
-    });
-  });
+	const currentExports = __vite_react_currentExports;
+	queueMicrotask(() => {
+		RefreshRuntime.registerExportsForReactRefresh("D:/curser/foodie/frontend/src/components/orders/OrderDetailsModal.jsx", currentExports);
+		import.meta.hot.accept((nextExports) => {
+			if (!nextExports) return;
+			const invalidateMessage = RefreshRuntime.validateRefreshBoundaryAndEnqueueUpdate("D:/curser/foodie/frontend/src/components/orders/OrderDetailsModal.jsx", currentExports, nextExports);
+			if (invalidateMessage) import.meta.hot.invalidate(invalidateMessage);
+		});
+	});
 }
 function $RefreshReg$(type, id) { return RefreshRuntime.register(type, "D:/curser/foodie/frontend/src/components/orders/OrderDetailsModal.jsx" + ' ' + id); }
 function $RefreshSig$() { return RefreshRuntime.createSignatureFunctionForTransform(); }

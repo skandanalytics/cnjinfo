@@ -17,10 +17,14 @@ export function getActiveBranchId() {
         }
         // B. If Super Admin (or staff with selected branch in admin)
         const storedAdmin = localStorage.getItem('foodie_admin_selected_branch') || sessionStorage.getItem('foodie_admin_selected_branch');
-        if (storedAdmin && storedAdmin !== 'ALL') {
+        if (storedAdmin === 'ALL') {
+          return 'ALL';
+        }
+        if (storedAdmin) {
           const clean = String(storedAdmin).trim();
           if (/^\d+$/.test(clean)) return clean;
         }
+        return 'ALL';
       }
     }
   } catch (e) {
@@ -74,7 +78,11 @@ export async function resolveAuthoritativeBranch({ forceRefresh = false } = {}) 
     // 3. If a QR token exists, resolve it via /public/qr/<qr>/
     if (qrToken) {
       try {
-        const resolved = await api.get(`/public/qr/${qrToken}/`);
+        const guestToken = sessionStorage.getItem('foodie_guest_token') || localStorage.getItem('foodie_guest_token') || '';
+        const resolved = await api.get(`/public/qr/${qrToken}/`, {
+          params: guestToken ? { guest_token: guestToken } : undefined,
+          headers: guestToken ? { 'X-Guest-Token': guestToken } : undefined,
+        });
         const branchData = resolved.data?.branch;
         const tableData = resolved.data?.table;
 
@@ -107,6 +115,14 @@ export async function resolveAuthoritativeBranch({ forceRefresh = false } = {}) 
           if (tableData?.id) {
             sessionStorage.setItem('foodie_selected_table', String(tableData.id));
             localStorage.setItem('foodie_selected_table', String(tableData.id));
+            sessionStorage.setItem('foodie_table_occupied_by_other', tableData.occupied_by_other ? '1' : '0');
+            localStorage.setItem('foodie_table_occupied_by_other', tableData.occupied_by_other ? '1' : '0');
+            sessionStorage.setItem('foodie_table_session_owner', tableData.is_session_owner ? '1' : '0');
+            localStorage.setItem('foodie_table_session_owner', tableData.is_session_owner ? '1' : '0');
+            if (tableData.status) {
+              sessionStorage.setItem('foodie_table_status', String(tableData.status));
+              localStorage.setItem('foodie_table_status', String(tableData.status));
+            }
             if (tableData.table_number) {
               const numStr = String(tableData.table_number).startsWith('T')
                 ? String(tableData.table_number)

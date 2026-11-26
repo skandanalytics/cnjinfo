@@ -17,6 +17,7 @@ from apps.accounts.models import User, Employee
 from apps.accounts.scoping import scope_queryset, can_access_branch, allowed_branch_id
 from apps.branches.models import Branch, DiningTable
 from apps.orders.models import Order
+from apps.payments.models import Payment
 from apps.orders.lifecycle import serialize_order
 
 def run_tests():
@@ -43,6 +44,7 @@ def run_tests():
     )
 
     # Clean existing test data for these branches to ensure deterministic counts
+    Payment.objects.filter(order__branch__in=[bA, bB, bC]).delete()
     DiningTable.objects.filter(branch__in=[bA, bB, bC]).delete()
     Order.objects.filter(branch__in=[bA, bB, bC]).delete()
     Employee.objects.filter(branch__in=[bA, bB, bC]).delete()

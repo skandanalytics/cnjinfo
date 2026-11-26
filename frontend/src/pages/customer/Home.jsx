@@ -26,6 +26,7 @@ import { getOrderType, hasDineInTable, hasScannedTable, setOrderType, setSelecte
 import SearchBar from '../../components/common/SearchBar';
 import formatCurrency from '../../utils/formatCurrency';
 import { formatCompactTableLabel } from '../../utils/tableUtils';
+import { isFirstTimeCustomer } from '../../services/couponService';
 import EBillModal from '../../components/orders/EBillModal';
 import { consolidateCustomerOrders } from '../../utils/orderNumber';
 
@@ -105,10 +106,14 @@ export const Home = () => {
     const fetchBanners = async () => {
       try {
         const coupons = await couponService.getCoupons();
-        const activeCoupon = coupons.find(c => c.status === 'Active');
-        if (activeCoupon) {
-          setActiveBanner(activeCoupon);
-        }
+        const eligibleFirstTime = await isFirstTimeCustomer(user).catch(() => false);
+        const activeCoupon = (coupons || []).find(c => {
+          if (c.status !== 'Active') return false;
+          const isWelcome = c.is_first_time_offer || c.is_first_time_auto || String(c.code || '').toUpperCase().startsWith('WELCOME');
+          if (isWelcome && !eligibleFirstTime) return false;
+          return true;
+        });
+        setActiveBanner(activeCoupon || null);
       } catch (e) {
         console.error("Failed to fetch coupons for banner:", e);
       }
@@ -116,7 +121,7 @@ export const Home = () => {
     fetchBanners();
     window.addEventListener('foodie_offers_updated', fetchBanners);
     return () => window.removeEventListener('foodie_offers_updated', fetchBanners);
-  }, []);
+  }, [user]);
 
   const isEmployee = user?.role === 'employee' || user?.role === 'admin';
 
@@ -344,6 +349,12 @@ export const Home = () => {
           if (!ord || (!ord.id && !ord.order_id)) return false;
           const st = String(ord.status || ord.backendStatus || '').toLowerCase().trim();
           if (['cancelled', 'canceled', 'cancel', 'rejected', 'void', 'voided'].includes(st)) return false;
+          // Completed / Delivered / Settled orders are historical, not live active orders (Requirement: Bug 7)
+          if (['completed', 'delivered', 'done', 'settled'].includes(st)) {
+            const isPaid = Boolean(ord.is_paid || ord.isPaid || String(ord.payment_status || ord.paymentStatus || '').toUpperCase() === 'PAID');
+            const isTakeaway = String(ord.order_type || ord.orderType || '').toUpperCase() === 'TAKEAWAY';
+            if (isPaid || isTakeaway) return false;
+          }
           return true;
         };
 
@@ -357,7 +368,8 @@ export const Home = () => {
             .map(mapOrder)
             .filter(isOrderLive);
           const consolidated = consolidateActiveOrders(activeList);
-          if (isMounted) setActiveOrders(consolidated);
+          // Show ONLY latest active order on Home page (Requirement: Bug 7)
+          if (isMounted) setActiveOrders(consolidated.slice(0, 1));
           return;
         }
 
@@ -392,7 +404,8 @@ export const Home = () => {
 
         const consolidated = consolidateActiveOrders(activeList);
         if (isMounted) {
-          setActiveOrders(consolidated);
+          // Show ONLY latest active order on Home page (Requirement: Bug 7)
+          setActiveOrders(consolidated.slice(0, 1));
         }
       } catch (err) {
         if (isMounted) setActiveOrders([]);
@@ -683,6 +696,24 @@ export const Home = () => {
 
 
 
+        {/* Sprint K.2: Occupied Table (Different Customer) View-Only Banner */}
+        {!isEmployee && (sessionStorage.getItem('foodie_table_occupied_by_other') === '1' || localStorage.getItem('foodie_table_occupied_by_other') === '1' || tableContext?.occupied_by_other) && (
+          <div
+            id="occupied-table-view-only-banner"
+            className="alert alert-warning border-warning shadow-sm rounded-4 p-3.5 mb-4 text-start"
+            style={{ backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }}
+          >
+            <div className="d-flex align-items-start gap-2.5">
+              <i className="bi bi-exclamation-triangle-fill text-warning fs-5 mt-0.5"></i>
+              <div>
+                <h6 className="fw-bold text-dark mb-1">This table is currently occupied.</h6>
+                <div className="small text-dark fw-semibold">Ordering is disabled for this table.</div>
+                <div className="small text-secondary mt-0.5">Please contact restaurant staff for assistance.</div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Active Live Order Section: Shows ONLY latest active order (Requirement: Bug 7) */}
         {!isEmployee && activeOrders && activeOrders.length > 0 && (() => {
           const ord = activeOrders[0];
@@ -750,15 +781,17 @@ export const Home = () => {
                     </div>
                   </div>
 
-                  <div className="d-flex align-items-center gap-2 flex-wrap ms-auto">
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/customer/order-tracking/${ord.id}`, { state: { order: ord } })}
-                      className="btn btn-sm btn-danger rounded-pill px-3 py-1.5 fw-bold shadow-sm"
-                      style={{ fontSize: '12px' }}
-                    >
-                      Track Order →
-                    </button>
+                  <div className="d-flex align-items-center gap-2.5 flex-wrap ms-auto">
+                    {!isCompleted && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/customer/order-tracking/${ord.id}`, { state: { order: ord } })}
+                        className="btn btn-sm btn-danger rounded-pill px-3 py-1.5 fw-bold shadow-sm"
+                        style={{ fontSize: '12px' }}
+                      >
+                        Track Order →
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -769,11 +802,11 @@ export const Home = () => {
                         ...(isCompleted ? { backgroundColor: 'var(--primary-color, #dc3545)', borderColor: 'var(--primary-color, #dc3545)' } : {})
                       }}
                     >
-                      <i className="bi bi-receipt me-1"></i>
+                      <i className="bi bi-receipt"></i>
                       <span>View Bill</span>
                     </button>
 
-                    {!isPaid && (
+                    {!isPaid && !isCompleted && (
                       <>
                         <button
                           type="button"
@@ -781,7 +814,7 @@ export const Home = () => {
                           className="btn btn-sm btn-outline-light rounded-pill px-3 py-1.5 fw-bold d-flex align-items-center gap-1.5"
                           style={{ fontSize: '12px' }}
                         >
-                          <i className="bi bi-plus-circle me-1"></i>
+                          <i className="bi bi-plus-circle"></i>
                           <span>Order Again</span>
                         </button>
 
@@ -791,8 +824,8 @@ export const Home = () => {
                           className="btn btn-sm btn-success rounded-pill px-3.5 py-1.5 fw-bold shadow-sm d-flex align-items-center gap-1.5"
                           style={{ fontSize: '12px' }}
                         >
-                          <i className="bi bi-credit-card me-1"></i>
-                          <span>View Bill</span>
+                          <i className="bi bi-credit-card"></i>
+                          <span>Pay Bill</span>
                         </button>
                       </>
                     )}
@@ -800,18 +833,16 @@ export const Home = () => {
                 </div>
               </div>
 
-              {activeOrders.length > 1 && (
-                <div className="d-flex justify-content-end pe-1">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/customer/orders')}
-                    className="btn btn-link btn-sm text-decoration-none text-muted small p-0 fw-semibold"
-                    style={{ fontSize: '12px' }}
-                  >
-                    View All Orders ({activeOrders.length}) →
-                  </button>
-                </div>
-              )}
+              <div className="d-flex justify-content-end pe-1">
+                <button
+                  type="button"
+                  onClick={() => navigate('/customer/orders')}
+                  className="btn btn-link btn-sm text-decoration-none text-muted small p-0 fw-semibold"
+                  style={{ fontSize: '12px' }}
+                >
+                  View Order History →
+                </button>
+              </div>
             </div>
           );
         })()}

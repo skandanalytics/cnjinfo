@@ -105,24 +105,30 @@ def is_first_time(customer):
         return True
 
     customer_id = getattr(customer, "id", None) or getattr(customer, "pk", None)
-    if not customer_id:
+    customer_phone = getattr(customer, "phone", None) or ""
+    if not customer_id and not customer_phone:
         return True
 
     from apps.orders.models import Order
     # Authoritative backend check:
     # A customer qualifies as a first-time customer if they have never completed a successful order before.
     # Exclude failed payments, cancelled/rejected orders, and uncompleted orders.
-    successful_orders = Order.objects.filter(
-        customer_id=customer_id,
-        status=Order.Status.COMPLETED
+    successful_orders = Order.objects.all()
+    if customer_id and customer_phone:
+        successful_orders = successful_orders.filter(models.Q(customer_id=customer_id) | models.Q(customer_phone=customer_phone))
+    elif customer_id:
+        successful_orders = successful_orders.filter(customer_id=customer_id)
+    else:
+        successful_orders = successful_orders.filter(customer_phone=customer_phone)
+
+    successful_orders = successful_orders.filter(
+        models.Q(status__in=[Order.Status.COMPLETED, Order.Status.SERVED]) |
+        models.Q(payment_status__in=[Order.PaymentStatus.PAID, "COUNTER_PAID"]) |
+        models.Q(payments__status="SUCCESS")
     ).exclude(
         status=Order.Status.CANCELLED
     ).exclude(
         payment_status=Order.PaymentStatus.FAILED
-    ).filter(
-        models.Q(payment_status=Order.PaymentStatus.PAID) |
-        models.Q(payment_status="COUNTER_PAID") |
-        models.Q(payments__status="SUCCESS")
     ).distinct()
 
     return not successful_orders.exists()
@@ -161,8 +167,16 @@ def ineligible_reason(coupon, branch, qualifying_amount, customer, first_time, n
     if coupon.is_first_time_auto:
         if not first_time:
             return "This coupon is only for first-time customers."
-        if getattr(customer, "pk", None) is not None:
-            used = CouponRedemption.objects.filter(coupon=coupon, customer=customer)
+        customer_id = getattr(customer, "pk", None)
+        customer_phone = getattr(customer, "phone", None) or ""
+        if customer_id or customer_phone:
+            used = CouponRedemption.objects.filter(coupon=coupon)
+            if customer_id and customer_phone:
+                used = used.filter(models.Q(customer_id=customer_id) | models.Q(order__customer_phone=customer_phone))
+            elif customer_id:
+                used = used.filter(customer_id=customer_id)
+            else:
+                used = used.filter(order__customer_phone=customer_phone)
             if exclude_order is not None:
                 used = used.exclude(order=exclude_order)
             # DO NOT consume Welcome100 if: Payment Failed, Order Cancelled, Order Rejected, Checkout Abandoned

@@ -124,7 +124,7 @@ export const Settings = () => {
                   onChange={() => setQrEnabled(!qrEnabled)}
                 />
                 <p className="text-muted small ms-4 mt-1 mb-0" style={{ fontSize: '11.5px' }}>
-                  When disabled, QR codes on table cards and PDF prints are hidden and customer QR ordering is paused. In-person staff ordering in POS remains fully active.
+                  When disabled, QR codes on table cards and PDF prints are hidden and customer QR ordering is paused. In-person staff ordering in Take Order remains fully active.
                 </p>
               </div>
             </div>
@@ -151,7 +151,7 @@ export const Settings = () => {
                   onChange={() => setCardEnabled(!cardEnabled)}
                 />
                 <p className="text-muted small ms-4 mt-1 mb-0" style={{ fontSize: '11.5px' }}>
-                  When disabled, Card / Swipe will be hidden as a payment option in the Checkout and POS payment dialogs.
+                  When disabled, Card / Swipe will be hidden as a payment option in the Checkout and Take Order payment dialogs.
                 </p>
               </div>
             </div>

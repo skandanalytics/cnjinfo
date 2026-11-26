@@ -12,13 +12,14 @@ import Button from '../../components/common/Button';
 import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
 import BranchRequiredState from '../../components/common/BranchRequiredState';
-import { useBranches } from '../../hooks/useBranches';
+import { useBranch } from '../../context/BranchContext';
 import SearchBar from '../../components/common/SearchBar';
 import Pagination from '../../components/common/Pagination';
 import { productService, clearStaticProductCache } from '../../services/productService';
 import { menuService } from '../../services/menuService';
 import { useAuth } from '../../hooks/useAuth';
-import { FiPlus, FiArrowLeft, FiGrid, FiLayers, FiEdit2, FiTrash2, FiCheckCircle, FiSearch, FiX } from 'react-icons/fi';
+import formatCurrency from '../../utils/formatCurrency';
+import { FiPlus, FiArrowLeft, FiGrid, FiList, FiLayers, FiEdit2, FiTrash2, FiCheckCircle, FiSearch, FiX, FiChevronDown, FiChevronRight } from 'react-icons/fi';
 import { getFrontendCategoryName, normalizeCategoryName, isDishInCategory } from '../../utils/categoryUtils';
 
 const ITEMS_PER_PAGE = 8;
@@ -28,7 +29,7 @@ export const MenuEditor = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
-  const { hasBranches, loading: branchesLoading } = useBranches();
+  const { hasBranches, branchesLoading, branches, selectedBranch } = useBranch();
 
   const [allMenus, setAllMenus] = useState([]);
   const [menu, setMenu] = useState(null);
@@ -38,6 +39,7 @@ export const MenuEditor = () => {
   const [search, setSearch] = useState('');
   const [selectedFoodTypes, setSelectedFoodTypes] = useState([]); // array of 'veg' | 'non-veg' | 'vegan'
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'in_stock' | 'low_stock' | 'out_of_stock'
+  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
   const [offersOnly, setOffersOnly] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -48,6 +50,11 @@ export const MenuEditor = () => {
   const [editingDish, setEditingDish] = useState(null);
   const [deletingDishId, setDeletingDishId] = useState(null);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
+  const [selectedBranchForModal, setSelectedBranchForModal] = useState(null);
+  const [branchSearch, setBranchSearch] = useState({});
+  const [branchSelectedCategory, setBranchSelectedCategory] = useState({});
+  const [branchFoodTypes, setBranchFoodTypes] = useState({});
+  const [branchStatusFilter, setBranchStatusFilter] = useState({});
   const [targetCategoryToRename, setTargetCategoryToRename] = useState(null);
   const [deletingCategory, setDeletingCategory] = useState(null);
   const [categoryDeleteBusy, setCategoryDeleteBusy] = useState(false);
@@ -60,12 +67,41 @@ export const MenuEditor = () => {
     setCurrentPage(1);
   }, [search, selectedFoodTypes, statusFilter, offersOnly, selectedCategories]);
 
+  const isAllBranchesMode = Boolean(selectedBranch === 'ALL');
+  const activeBranchObj = (branches || []).find(b => String(b.id) === String(selectedBranch));
+  const [expandedBranches, setExpandedBranches] = useState({});
+  const [expandedCategories, setExpandedCategories] = useState({});
+
+  const toggleBranchAccordion = (bId) => {
+    setExpandedBranches(prev => ({
+      [String(bId)]: !prev[String(bId)]
+    }));
+  };
+
+  const isBranchExpanded = (bId) => {
+    return Boolean(expandedBranches[String(bId)]);
+  };
+
+  const toggleCategoryAccordion = (bId, catIdOrName) => {
+    const key = `${bId}_${catIdOrName}`;
+    setExpandedCategories(prev => ({
+      ...prev,
+      [key]: !prev[key]
+    }));
+  };
+
+  const isCategoryExpanded = (bId, catIdOrName) => {
+    const key = `${bId}_${catIdOrName}`;
+    return Boolean(expandedCategories[key]);
+  };
+
   const fetchDetails = async (showLoading = true) => {
     if (showLoading) setLoading(true);
     try {
+      const branchToPass = selectedBranch === 'ALL' ? 'ALL' : selectedBranch;
       const [menuData, dishData] = await Promise.all([
-        menuService.getMenus(true),
-        productService.getProducts(true)
+        menuService.getMenus(branchToPass || true),
+        productService.getProducts(true, branchToPass)
       ]);
       setAllMenus(menuData || []);
       setDishes(dishData || []);
@@ -92,9 +128,10 @@ export const MenuEditor = () => {
 
   const fetchDetailsSilently = async () => {
     try {
+      const branchToPass = selectedBranch === 'ALL' ? 'ALL' : selectedBranch;
       const [menuData, dishData] = await Promise.all([
-        menuService.getMenus(true),
-        productService.getProducts(true)
+        menuService.getMenus(branchToPass || true),
+        productService.getProducts(true, branchToPass)
       ]);
       setAllMenus(menuData || []);
       setDishes(dishData || []);
@@ -102,6 +139,10 @@ export const MenuEditor = () => {
       console.error("Error polling menu details:", e);
     }
   };
+
+  useEffect(() => {
+    fetchDetails(false);
+  }, [selectedBranch]);
 
   useEffect(() => {
     fetchDetails();
@@ -142,7 +183,11 @@ export const MenuEditor = () => {
 
   const handleAddCategory = async (categoryData) => {
     if (!isAdmin) return;
-    const created = await menuService.createMenu(categoryData);
+    const dataWithBranch = {
+      ...categoryData,
+      ...(selectedBranchForModal ? { branch: selectedBranchForModal } : (selectedBranch && selectedBranch !== 'ALL' ? { branch: selectedBranch } : {}))
+    };
+    const created = await menuService.createMenu(dataWithBranch);
     if (created && created.name) {
       setAllMenus(prev => {
         const norm = normalizeCategoryName(getFrontendCategoryName(created.name));
@@ -157,6 +202,11 @@ export const MenuEditor = () => {
   const handleAddDish = async (dishData) => {
     if (!isAdmin) return;
     const finalData = { ...dishData };
+    if (selectedBranchForModal) {
+      finalData.branch = selectedBranchForModal;
+    } else if (selectedBranch && selectedBranch !== 'ALL') {
+      finalData.branch = selectedBranch;
+    }
     if (comboMode || finalData.category === 'Combo Offer' || finalData.category === 'Combo Offers') {
       finalData.category = 'Combo Offer';
       try {
@@ -168,7 +218,8 @@ export const MenuEditor = () => {
           await menuService.createMenu({
             name: 'Combo Offer',
             description: 'Special Combo Offers & Deals',
-            status: 'Active'
+            status: 'Active',
+            ...(finalData.branch ? { branch: finalData.branch } : {})
           });
         }
       } catch (e) {
@@ -317,6 +368,15 @@ export const MenuEditor = () => {
     return Boolean(d.hasDiscount || d.discountPercent > 0 || (d.discountPrice > 0 && d.discountPrice < d.price));
   });
 
+  useEffect(() => {
+    setSelectedFoodTypes(prev => prev.filter(t => {
+      if (t === 'veg' && !hasVegDishes) return false;
+      if (t === 'non-veg' && !hasNonVegDishes) return false;
+      if (t === 'vegan' && !hasVeganDishes) return false;
+      return true;
+    }));
+  }, [hasVegDishes, hasNonVegDishes, hasVeganDishes]);
+
   const handleFoodTypeToggle = (type) => {
     setSelectedFoodTypes((prev) =>
       prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]
@@ -384,6 +444,154 @@ export const MenuEditor = () => {
     });
   };
 
+  const handleRestock = async (item, qty) => {
+    const { restockFood, explain } = await import('../../services/adminApi');
+    try {
+      await restockFood(item.id, qty);
+    } catch (err) {
+      throw new Error(explain(err));
+    }
+    clearStaticProductCache();
+    await fetchDetailsSilently();
+  };
+
+  const renderMenuDishRow = (dish, branchName, branchId) => {
+    const foodType = String(dish.foodType || dish.type || 'veg').toLowerCase();
+    const isVeg = !foodType.includes('non') && foodType !== 'non-veg';
+    const isVegan = foodType === 'vegan';
+
+    const baseOriginalPrice = parseFloat(dish.originalPrice || dish.price || 0);
+    const discPct = parseFloat(dish.discountPercent || dish.discount_percent || dish.offer_percentage || dish.discount || 0);
+    const discPriceProp = parseFloat(dish.discountPrice || dish.discount_price || dish.sellingPrice || 0);
+
+    let oldPrice = baseOriginalPrice;
+    let finalPrice = baseOriginalPrice;
+    let hasDiscount = Boolean(dish.hasDiscount);
+
+    if (discPriceProp > 0 && discPriceProp < baseOriginalPrice) {
+      hasDiscount = true;
+      finalPrice = discPriceProp;
+    } else if (discPct > 0 && discPct < 100) {
+      hasDiscount = true;
+      finalPrice = Math.round(baseOriginalPrice * (1 - discPct / 100));
+    }
+
+    const isConfirmedOutOfStock =
+      dish.is_sold_out === true ||
+      dish.is_orderable === false ||
+      dish.status === 'Out of Stock' ||
+      dish.status === 'OUT_OF_STOCK' ||
+      dish.stock_status === 'OUT_OF_STOCK' ||
+      (dish.stock !== undefined && dish.stock !== null && dish.stock !== '' && Number.isFinite(Number(dish.stock)) && Number(dish.stock) <= 0);
+
+    const currentStock = dish.stock !== undefined && dish.stock !== null && dish.stock !== '' ? Number(dish.stock) : 10;
+    const isOutOfStock = isConfirmedOutOfStock;
+    const isLowStock = !isOutOfStock && currentStock > 0 && currentStock <= 5;
+
+    return (
+      <tr key={dish.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+        <td className="ps-3 py-2.5">
+          <div className="d-flex align-items-center gap-2">
+            <span
+              className={`flex-shrink-0 ${isVegan ? 'vegan-badge' : isVeg ? 'veg-badge' : 'non-veg-badge'}`}
+              style={{ width: '15px', height: '15px' }}
+              title={foodType}
+            />
+            <div className="min-w-0">
+              <div className="fw-bold text-dark text-truncate" style={{ fontSize: '13.5px', maxWidth: '240px' }} title={dish.name}>
+                {dish.name}
+              </div>
+              <div className="text-secondary small text-truncate" style={{ fontSize: '11px', maxWidth: '240px' }}>
+                {branchName ? `${dish.category_name || dish.category || 'General'} • ${branchName}` : (dish.description || dish.category_name || dish.category || 'General')}
+              </div>
+            </div>
+          </div>
+        </td>
+
+        <td className="py-2.5">
+          <span className="badge bg-light text-secondary border px-2 py-1 rounded-pill fw-medium" style={{ fontSize: '11px' }}>
+            {dish.category_name || dish.category || 'General'}
+          </span>
+        </td>
+
+        <td className="py-2.5" style={{ fontSize: '13px' }}>
+          {hasDiscount ? (
+            <div className="d-flex flex-column">
+              <span className="text-muted text-decoration-line-through small">
+                {formatCurrency(oldPrice)}
+              </span>
+              <span className="badge bg-success-subtle text-success rounded-pill px-1.5 py-0.5 fw-semibold" style={{ fontSize: '10px', width: 'fit-content' }}>
+                {discPct > 0 ? `${discPct}% OFF` : 'Offer'}
+              </span>
+            </div>
+          ) : (
+            <span className="text-secondary">
+              {formatCurrency(baseOriginalPrice)}
+            </span>
+          )}
+        </td>
+
+        <td className="py-2.5">
+          <span className="fw-bold" style={{ color: '#F20D2D', fontSize: '14px' }}>
+            {formatCurrency(finalPrice)}
+          </span>
+        </td>
+
+        <td className="py-2.5">
+          {isOutOfStock ? (
+            <span className="badge bg-dark text-white rounded-pill px-2.5 py-1 fw-bold" style={{ fontSize: '11px' }}>
+              Out of Stock
+            </span>
+          ) : isLowStock ? (
+            <span className="badge bg-warning-subtle text-warning-emphasis rounded-pill px-2.5 py-1 fw-semibold" style={{ fontSize: '11px' }}>
+              {currentStock} Left
+            </span>
+          ) : (
+            <span className="badge bg-success-subtle text-success rounded-pill px-2.5 py-1 fw-semibold" style={{ fontSize: '11px' }}>
+              In Stock ({currentStock})
+            </span>
+          )}
+        </td>
+
+        <td className="text-end pe-3 py-2.5">
+          <div className="d-flex align-items-center justify-content-end gap-1.5">
+            {isAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (branchId) setSelectedBranchForModal(branchId);
+                    setEditingDish(dish);
+                  }}
+                  className="btn btn-sm btn-light rounded-circle shadow-xs d-inline-flex align-items-center justify-content-center p-0 text-secondary"
+                  style={{ width: '30px', height: '30px', border: '1px solid #CBD5E1' }}
+                  title="Edit Dish"
+                  aria-label="Edit Dish"
+                >
+                  <FiEdit2 size={13} style={{ color: '#475569' }} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (branchId) setSelectedBranchForModal(branchId);
+                    setDishDeleteError('');
+                    setDeletingDishId(dish.id);
+                  }}
+                  className="btn btn-sm btn-light rounded-circle shadow-xs d-inline-flex align-items-center justify-content-center p-0 text-danger"
+                  style={{ width: '30px', height: '30px', border: '1px solid #FECDD3' }}
+                  title="Delete Dish"
+                  aria-label="Delete Dish"
+                >
+                  <FiTrash2 size={13} style={{ color: '#E11D48' }} />
+                </button>
+              </>
+            )}
+          </div>
+        </td>
+      </tr>
+    );
+  };
+
   if ((loading && dishes.length === 0) || branchesLoading) {
     return (
       <AdminLayout>
@@ -410,7 +618,7 @@ export const MenuEditor = () => {
         showBackButton
         backUrl="/admin/dashboard"
         actions={
-          isAdmin && (
+          isAdmin && !isAllBranchesMode && (
             <div className="d-flex align-items-center gap-2">
               <Button
                 onClick={() => { if (hasBranches) setIsAddCategoryOpen(true); }}
@@ -445,8 +653,8 @@ export const MenuEditor = () => {
         }
       />
 
-      {/* Unified Filter Bar: Hidden when no categories exist */}
-      {hasCategories && (
+      {/* Unified Filter Bar: Hidden when no categories exist or when in All Branches mode */}
+      {hasCategories && !isAllBranchesMode && (
         <div className="card rounded-4 border-0 shadow-sm p-3 mb-4 bg-white">
           <div className="d-flex align-items-center justify-content-between flex-wrap gap-3">
             {/* Search Box */}
@@ -489,44 +697,50 @@ export const MenuEditor = () => {
                   <FiGrid size={15} />
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleFoodTypeToggle('veg')}
-                  className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
-                    selectedFoodTypes.includes('veg') ? 'btn-success text-white shadow-xs' : 'btn-light'
-                  }`}
-                  style={{ width: '32px', height: '32px' }}
-                  title="Vegetarian"
-                  aria-label="Vegetarian"
-                >
-                  <span className="veg-badge" style={{ width: '15px', height: '15px' }}></span>
-                </button>
+                {hasVegDishes && (
+                  <button
+                    type="button"
+                    onClick={() => handleFoodTypeToggle('veg')}
+                    className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
+                      selectedFoodTypes.includes('veg') ? 'btn-success text-white shadow-xs' : 'btn-light'
+                    }`}
+                    style={{ width: '32px', height: '32px' }}
+                    title="Vegetarian"
+                    aria-label="Vegetarian"
+                  >
+                    <span className="veg-badge" style={{ width: '15px', height: '15px' }}></span>
+                  </button>
+                )}
 
-                <button
-                  type="button"
-                  onClick={() => handleFoodTypeToggle('non-veg')}
-                  className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
-                    selectedFoodTypes.includes('non-veg') ? 'btn-danger text-white shadow-xs' : 'btn-light'
-                  }`}
-                  style={{ width: '32px', height: '32px' }}
-                  title="Non-Vegetarian"
-                  aria-label="Non-Vegetarian"
-                >
-                  <span className="non-veg-badge" style={{ width: '15px', height: '15px' }}></span>
-                </button>
+                {hasNonVegDishes && (
+                  <button
+                    type="button"
+                    onClick={() => handleFoodTypeToggle('non-veg')}
+                    className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
+                      selectedFoodTypes.includes('non-veg') ? 'btn-danger text-white shadow-xs' : 'btn-light'
+                    }`}
+                    style={{ width: '32px', height: '32px' }}
+                    title="Non-Vegetarian"
+                    aria-label="Non-Vegetarian"
+                  >
+                    <span className="non-veg-badge" style={{ width: '15px', height: '15px' }}></span>
+                  </button>
+                )}
 
-                <button
-                  type="button"
-                  onClick={() => handleFoodTypeToggle('vegan')}
-                  className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
-                    selectedFoodTypes.includes('vegan') ? 'btn-success text-white shadow-xs' : 'btn-light'
-                  }`}
-                  style={{ width: '32px', height: '32px' }}
-                  title="Vegan"
-                  aria-label="Vegan"
-                >
-                  <span className="vegan-badge" style={{ width: '15px', height: '15px' }}></span>
-                </button>
+                {hasVeganDishes && (
+                  <button
+                    type="button"
+                    onClick={() => handleFoodTypeToggle('vegan')}
+                    className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
+                      selectedFoodTypes.includes('vegan') ? 'btn-success text-white shadow-xs' : 'btn-light'
+                    }`}
+                    style={{ width: '32px', height: '32px' }}
+                    title="Vegan"
+                    aria-label="Vegan"
+                  >
+                    <span className="vegan-badge" style={{ width: '15px', height: '15px' }}></span>
+                  </button>
+                )}
               </div>
 
               {/* Status Dropdown */}
@@ -542,13 +756,470 @@ export const MenuEditor = () => {
                 <option value="low_stock">Low Stock</option>
                 <option value="out_of_stock">Out of Stock</option>
               </select>
+
+              {/* View Mode Toggle: Grid Icon (Card View) vs Table/List Icon (List View) */}
+              <div className="btn-group p-1 bg-light rounded-pill border border-light-subtle shadow-xs" role="group" aria-label="Menu view mode">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  className={`btn btn-sm rounded-pill p-0 fw-bold transition-all border-0 d-inline-flex align-items-center justify-content-center ${
+                    viewMode === 'grid' ? 'btn-danger text-white shadow-xs' : 'text-secondary bg-transparent'
+                  }`}
+                  style={{ width: '32px', height: '30px' }}
+                  title="Grid View"
+                  aria-label="Grid View"
+                >
+                  <FiGrid size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                  className={`btn btn-sm rounded-pill p-0 fw-bold transition-all border-0 d-inline-flex align-items-center justify-content-center ${
+                    viewMode === 'list' ? 'btn-danger text-white shadow-xs' : 'text-secondary bg-transparent'
+                  }`}
+                  style={{ width: '32px', height: '30px' }}
+                  title="List View"
+                  aria-label="List View"
+                >
+                  <FiList size={15} />
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Categories Selector Bar: Only Text, Highlighted When Active */}
-      {hasCategories && (
+      {/* ALL BRANCHES ACCORDION VIEW vs SPECIFIC BRANCH VIEW */}
+      {isAllBranchesMode ? (
+        <div className="d-flex flex-column gap-3 pb-4">
+          {(branches || []).map((b) => {
+            const isExpanded = isBranchExpanded(b.id);
+            const branchCategories = (allMenus || [])
+              .filter(c => String(c.branch) === String(b.id) || !c.branch)
+              .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+            const allBranchDishes = (dishes || []).filter(d => String(d.branch) === String(b.id));
+
+            const bSearch = (branchSearch[b.id] || '').trim().toLowerCase();
+            const bSelectedCat = branchSelectedCategory[b.id] || 'ALL';
+            const bFoodTypes = branchFoodTypes[b.id] || [];
+            const bStatus = branchStatusFilter[b.id] || 'all';
+
+            const hasVegInBranch = allBranchDishes.some(d => {
+              const t = (d.foodType || d.type || 'veg').toLowerCase();
+              return t === 'veg' || t === 'vegetarian';
+            });
+            const hasNonVegInBranch = allBranchDishes.some(d => {
+              const t = (d.foodType || d.type || '').toLowerCase();
+              return t === 'non-veg' || t === 'nonveg' || t === 'non-vegetarian';
+            });
+            const hasVeganInBranch = allBranchDishes.some(d => {
+              const t = (d.foodType || d.type || '').toLowerCase();
+              return t === 'vegan';
+            });
+
+            const filteredBranchDishes = allBranchDishes.filter(dish => {
+              if (bSelectedCat !== 'ALL') {
+                const targetCat = branchCategories.find(c => String(c.id) === String(bSelectedCat) || c.name === bSelectedCat);
+                if (targetCat && !isDishInCategory(dish, targetCat)) return false;
+              }
+              if (bSearch) {
+                const term = bSearch;
+                const matches = (dish.name && dish.name.toLowerCase().includes(term)) ||
+                                (dish.description && dish.description.toLowerCase().includes(term)) ||
+                                (dish.category && String(dish.category).toLowerCase().includes(term));
+                if (!matches) return false;
+              }
+              if (bFoodTypes.length > 0) {
+                const rawType = (dish.foodType || dish.type || 'veg').toLowerCase();
+                const dishFoodType = (rawType === 'nonveg' || rawType === 'nonvegetarian') ? 'non-veg' : rawType;
+                if (!bFoodTypes.includes(dishFoodType)) return false;
+              }
+              if (bStatus === 'in_stock') {
+                if (Number(dish.stock) < 6 || dish.is_sold_out || dish.status === 'Out of Stock') return false;
+              } else if (bStatus === 'low_stock') {
+                if (Number(dish.stock) <= 0 || Number(dish.stock) >= 6 || dish.is_sold_out) return false;
+              } else if (bStatus === 'out_of_stock') {
+                if (Number(dish.stock) > 0 && !dish.is_sold_out && dish.status !== 'Out of Stock') return false;
+              }
+              return true;
+            });
+            const branchDishes = filteredBranchDishes;
+
+            const currentBranchCatObj = bSelectedCat !== 'ALL'
+              ? branchCategories.find(c => String(c.id) === String(bSelectedCat) || c.name === bSelectedCat)
+              : null;
+
+            return (
+              <div key={b.id} className="card rounded-4 border shadow-xs overflow-hidden bg-white" style={{ borderColor: '#E2E8F0' }}>
+                <div 
+                  className="card-header bg-light d-flex align-items-center justify-content-between p-3.5 user-select-none transition-all"
+                  onClick={() => toggleBranchAccordion(b.id)}
+                  style={{ cursor: 'pointer', backgroundColor: '#F8FAFC' }}
+                >
+                  <div className="d-flex align-items-center gap-2.5">
+                    <span className="text-secondary fs-5 d-flex align-items-center">
+                      {isExpanded ? <FiChevronDown size={18} /> : <FiChevronRight size={18} />}
+                    </span>
+                    <h5 className="fw-bold mb-0 text-dark">{b.name}</h5>
+                    <span className="badge bg-danger-subtle text-danger rounded-pill px-2.5 py-1 fw-bold" style={{ fontSize: '11px' }}>
+                      {branchCategories.length} {branchCategories.length === 1 ? 'Category' : 'Categories'}
+                    </span>
+                    <span className="badge bg-secondary-subtle text-secondary rounded-pill px-2.5 py-1 fw-semibold" style={{ fontSize: '11px' }}>
+                      {allBranchDishes.length} {allBranchDishes.length === 1 ? 'Dish' : 'Dishes'}
+                    </span>
+                  </div>
+                  <span className="small text-muted fw-semibold">
+                    {isExpanded ? 'Collapse ▲' : 'Expand ▼'}
+                  </span>
+                </div>
+
+                {isExpanded && (
+                  <div className="card-body p-3">
+                    {/* Branch-scoped toolbar for All Branches Mode */}
+                    <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-2 border-bottom" style={{ borderColor: '#F1F5F9' }}>
+                      <div className="d-flex align-items-center gap-2 flex-grow-1 flex-wrap" style={{ minWidth: '240px' }}>
+                        {/* Search Box */}
+                        <div className="position-relative" style={{ minWidth: '200px', maxWidth: '320px', flex: '1 1 200px' }}>
+                          <FiSearch className="position-absolute top-50 start-0 translate-middle-y ms-3 text-secondary" size={14} />
+                          <input
+                            type="text"
+                            className="form-control form-control-sm rounded-pill ps-5 bg-light border-light-subtle shadow-xs"
+                            style={{ height: '36px', fontSize: '12px' }}
+                            placeholder={`Search dishes in ${b.name}...`}
+                            value={branchSearch[b.id] || ''}
+                            onChange={(e) => setBranchSearch(prev => ({ ...prev, [b.id]: e.target.value }))}
+                          />
+                          {branchSearch[b.id] && (
+                            <button
+                              type="button"
+                              className="btn btn-sm position-absolute top-50 end-0 translate-middle-y me-2 text-secondary p-0"
+                              onClick={() => setBranchSearch(prev => ({ ...prev, [b.id]: '' }))}
+                            >
+                              <FiX size={14} />
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Food Type Buttons (Icon Only, Checkbox Toggle) */}
+                        <div className="d-inline-flex align-items-center gap-1.5 p-1 bg-light rounded-pill border border-light-subtle">
+                          <button
+                            type="button"
+                            onClick={() => setBranchFoodTypes(prev => ({ ...prev, [b.id]: [] }))}
+                            className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
+                              (!branchFoodTypes[b.id] || branchFoodTypes[b.id].length === 0) ? 'btn-danger text-white shadow-xs' : 'btn-light text-secondary'
+                            }`}
+                            style={{ width: '28px', height: '28px' }}
+                            title="All Food Types"
+                            aria-label="All Food Types"
+                          >
+                            <FiGrid size={13} />
+                          </button>
+
+                          {hasVegInBranch && (
+                            <button
+                              type="button"
+                              onClick={() => setBranchFoodTypes(prev => {
+                                const cur = prev[b.id] || [];
+                                return { ...prev, [b.id]: cur.includes('veg') ? cur.filter(t => t !== 'veg') : [...cur, 'veg'] };
+                              })}
+                              className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
+                                (branchFoodTypes[b.id] || []).includes('veg') ? 'btn-success text-white shadow-xs' : 'btn-light'
+                              }`}
+                              style={{ width: '28px', height: '28px' }}
+                              title="Vegetarian"
+                              aria-label="Vegetarian"
+                            >
+                              <span className="veg-badge" style={{ width: '13px', height: '13px' }}></span>
+                            </button>
+                          )}
+
+                          {hasNonVegInBranch && (
+                            <button
+                              type="button"
+                              onClick={() => setBranchFoodTypes(prev => {
+                                const cur = prev[b.id] || [];
+                                return { ...prev, [b.id]: cur.includes('non-veg') ? cur.filter(t => t !== 'non-veg') : [...cur, 'non-veg'] };
+                              })}
+                              className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
+                                (branchFoodTypes[b.id] || []).includes('non-veg') ? 'btn-danger text-white shadow-xs' : 'btn-light'
+                              }`}
+                              style={{ width: '28px', height: '28px' }}
+                              title="Non-Vegetarian"
+                              aria-label="Non-Vegetarian"
+                            >
+                              <span className="non-veg-badge" style={{ width: '13px', height: '13px' }}></span>
+                            </button>
+                          )}
+
+                          {hasVeganInBranch && (
+                            <button
+                              type="button"
+                              onClick={() => setBranchFoodTypes(prev => {
+                                const cur = prev[b.id] || [];
+                                return { ...prev, [b.id]: cur.includes('vegan') ? cur.filter(t => t !== 'vegan') : [...cur, 'vegan'] };
+                              })}
+                              className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
+                                (branchFoodTypes[b.id] || []).includes('vegan') ? 'btn-success text-white shadow-xs' : 'btn-light'
+                              }`}
+                              style={{ width: '28px', height: '28px' }}
+                              title="Vegan"
+                              aria-label="Vegan"
+                            >
+                              <span className="vegan-badge" style={{ width: '13px', height: '13px' }}></span>
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Status Dropdown */}
+                        <select
+                          aria-label="Filter dishes by stock status"
+                          className="form-select form-select-sm rounded-pill bg-light border-light-subtle fw-semibold shadow-xs"
+                          style={{ width: 'auto', minWidth: '120px', height: '36px', fontSize: '12px', cursor: 'pointer' }}
+                          value={branchStatusFilter[b.id] || 'all'}
+                          onChange={(e) => setBranchStatusFilter(prev => ({ ...prev, [b.id]: e.target.value }))}
+                        >
+                          <option value="all">All Status</option>
+                          <option value="in_stock">In Stock</option>
+                          <option value="low_stock">Low Stock</option>
+                          <option value="out_of_stock">Out of Stock</option>
+                        </select>
+
+                        {/* View Mode Toggle: Grid Icon (Card View) vs Table/List Icon (List View) */}
+                        <div className="btn-group p-1 bg-light rounded-pill border border-light-subtle shadow-xs" role="group" aria-label="Branch menu view mode">
+                          <button
+                            type="button"
+                            onClick={() => setViewMode('grid')}
+                            className={`btn btn-sm rounded-pill p-0 fw-bold transition-all border-0 d-inline-flex align-items-center justify-content-center ${
+                              viewMode === 'grid' ? 'btn-danger text-white shadow-xs' : 'text-secondary bg-transparent'
+                            }`}
+                            style={{ width: '30px', height: '28px' }}
+                            title="Grid View"
+                            aria-label="Grid View"
+                          >
+                            <FiGrid size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setViewMode('list')}
+                            className={`btn btn-sm rounded-pill p-0 fw-bold transition-all border-0 d-inline-flex align-items-center justify-content-center ${
+                              viewMode === 'list' ? 'btn-danger text-white shadow-xs' : 'text-secondary bg-transparent'
+                            }`}
+                            style={{ width: '30px', height: '28px' }}
+                            title="List View"
+                            aria-label="List View"
+                          >
+                            <FiList size={14} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {isAdmin && (
+                        <div className="d-flex align-items-center gap-2">
+                          <Button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedBranchForModal(b.id);
+                              setIsAddCategoryOpen(true);
+                            }}
+                            variant="primary"
+                            className="d-flex align-items-center gap-1.5 py-1 px-3 shadow-xs rounded-pill fw-bold"
+                            style={{ backgroundColor: 'var(--primary-color, #C8102E)', borderColor: 'var(--primary-color, #C8102E)', color: '#FFFFFF', fontSize: '12px' }}
+                          >
+                            <FiPlus size={14} /> Add Category
+                          </Button>
+                          <Button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedBranchForModal(b.id);
+                              setIsAddOpen(true);
+                              setComboMode(false);
+                            }}
+                            variant="primary"
+                            className="d-flex align-items-center gap-1.5 py-1 px-3 shadow-xs rounded-pill fw-bold"
+                            style={{ backgroundColor: 'var(--primary-color, #C8102E)', borderColor: 'var(--primary-color, #C8102E)', color: '#FFFFFF', fontSize: '12px' }}
+                          >
+                            <FiPlus size={14} /> Add Dish
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Horizontal Category Chips Bar */}
+                    {branchCategories.length > 0 && (
+                      <div 
+                        className="card rounded-3 border shadow-xs p-2.5 mb-3"
+                        style={{ backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }}
+                      >
+                        <div className="d-flex align-items-center gap-2 flex-wrap">
+                          <span className="small fw-bold me-1 text-secondary" style={{ fontSize: '12.5px' }}>
+                            Categories:
+                          </span>
+
+                          <div className="d-flex align-items-center gap-2 overflow-auto py-1 flex-wrap" style={{ scrollbarWidth: 'thin' }}>
+                            {/* All Categories Chip */}
+                            <button
+                              type="button"
+                              onClick={() => setBranchSelectedCategory(prev => ({ ...prev, [b.id]: 'ALL' }))}
+                              className={`btn btn-sm d-flex align-items-center gap-1.5 rounded-pill px-3 py-1 fw-bold transition-all border ${
+                                bSelectedCat === 'ALL'
+                                  ? 'bg-danger text-white border-danger shadow-xs'
+                                  : 'bg-white text-dark border-light-subtle shadow-xs'
+                              }`}
+                              style={{ fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}
+                            >
+                              <span>All Categories</span>
+                              <span
+                                className={`badge rounded-pill ms-1 ${
+                                  bSelectedCat === 'ALL' ? 'bg-white text-danger fw-bold' : 'bg-light text-secondary border'
+                                }`}
+                                style={{ fontSize: '10px', padding: '2px 6px' }}
+                              >
+                                {branchCategories.length}
+                              </span>
+                            </button>
+
+                            {/* Dynamic Category Chips */}
+                            {branchCategories.map((cat) => {
+                              const isSelected = bSelectedCat === cat.id || bSelectedCat === cat.name;
+                              const countInCat = allBranchDishes.filter(d => isDishInCategory(d, cat)).length;
+
+                              return (
+                                <button
+                                  key={cat.id || cat.name}
+                                  type="button"
+                                  onClick={() => setBranchSelectedCategory(prev => ({
+                                    ...prev,
+                                    [b.id]: isSelected ? 'ALL' : (cat.id || cat.name)
+                                  }))}
+                                  className={`btn btn-sm d-inline-flex align-items-center gap-1.5 rounded-pill px-3 py-1 fw-bold transition-all border ${
+                                    isSelected
+                                      ? 'bg-danger text-white border-danger shadow-xs'
+                                      : 'bg-white text-dark border-light-subtle shadow-xs'
+                                  }`}
+                                  style={{ fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}
+                                >
+                                  <span>{cat.name}</span>
+                                  <span
+                                    className={`badge rounded-pill ms-1 border ${
+                                      isSelected ? 'bg-white text-danger fw-bold' : 'bg-light text-secondary'
+                                    }`}
+                                    style={{ fontSize: '10px' }}
+                                  >
+                                    {countInCat}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Category Info / Action Banner */}
+                    {bSelectedCat !== 'ALL' && currentBranchCatObj && (
+                      <div className="card rounded-3 border shadow-xs p-2.5 mb-3 bg-white" style={{ borderColor: '#E2E8F0' }}>
+                        <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                          <div className="d-flex align-items-center gap-3 flex-wrap text-secondary" style={{ fontSize: '12.5px' }}>
+                            <span>Category: <strong className="text-dark">{currentBranchCatObj.name}</strong></span>
+                            <span>Branch: <strong className="text-dark">{b.name}</strong></span>
+                            <span>Dish count: <strong className="text-dark">{filteredBranchDishes.length}</strong></span>
+                            <span>Status: <strong className="text-dark">{currentBranchCatObj.status || 'Active'}</strong></span>
+                          </div>
+                          {isAdmin && (
+                            <div className="d-flex align-items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedBranchForModal(b.id);
+                                  setTargetCategoryToRename(currentBranchCatObj);
+                                  setIsRenameOpen(true);
+                                }}
+                                className="btn btn-sm btn-outline-danger d-flex align-items-center gap-1 py-1 px-2.5 rounded-pill fw-bold"
+                                style={{ fontSize: '11.5px' }}
+                              >
+                                <FiEdit2 size={12} /> Rename
+                              </button>
+                              <button
+                                type="button"
+                                disabled={allBranchDishes.some(d => isDishInCategory(d, currentBranchCatObj))}
+                                onClick={() => {
+                                  setSelectedBranchForModal(b.id);
+                                  setCategoryDeleteError('');
+                                  setDeletingCategory(currentBranchCatObj);
+                                }}
+                                className="btn btn-sm btn-outline-danger d-flex align-items-center gap-1 py-1 px-2.5 rounded-pill fw-bold"
+                                style={{ fontSize: '11.5px' }}
+                              >
+                                <FiTrash2 size={12} /> Delete
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Direct Responsive Grid or List of Dishes */}
+                    {filteredBranchDishes.length === 0 ? (
+                      <div className="p-4 text-center bg-light rounded-3 text-muted small">
+                        {allBranchDishes.length === 0
+                          ? 'No dishes configured for this branch.'
+                          : 'No dishes match the selected category or filters in this branch.'}
+                      </div>
+                    ) : viewMode === 'list' ? (
+                      <div className="card rounded-4 border shadow-sm overflow-hidden mb-3 bg-white" style={{ borderColor: '#E2E8F0' }}>
+                        <div className="table-responsive">
+                          <table className="table align-middle mb-0">
+                            <thead>
+                              <tr className="small fw-semibold text-secondary" style={{ fontSize: '12px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                                <th className="ps-3 py-3" style={{ width: '32%', minWidth: '160px' }}>Dish Name</th>
+                                <th className="py-3" style={{ width: '14%' }}>Category</th>
+                                <th className="py-3" style={{ width: '13%' }}>Price</th>
+                                <th className="py-3" style={{ width: '13%' }}>Final Price</th>
+                                <th className="py-3" style={{ width: '14%' }}>Status</th>
+                                <th className="text-end pe-3 py-3" style={{ width: '14%' }}>Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {filteredBranchDishes.map((dish) => renderMenuDishRow(dish, b.name, b.id))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="row g-3">
+                        {filteredBranchDishes.map((dish) => (
+                          <div key={dish.id} className="col-12 col-sm-6 col-md-4 col-lg-3">
+                            <DishCard
+                              dish={{
+                                ...dish,
+                                branch_name: b.name
+                              }}
+                              onEdit={() => {
+                                setSelectedBranchForModal(b.id);
+                                setEditingDish(dish);
+                              }}
+                              onDelete={() => {
+                                setSelectedBranchForModal(b.id);
+                                setDishDeleteError('');
+                                setDeletingDishId(dish.id);
+                              }}
+                              isAdmin={isAdmin}
+                              onRestock={handleRestock}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <>
+          {/* Categories Selector Bar: Only Text, Highlighted When Active */}
+          {hasCategories && (
         <div 
           className="card rounded-4 border shadow-sm p-3 mb-4"
           style={{ backgroundColor: 'var(--surface-color)', borderColor: 'var(--border-color)' }}
@@ -624,6 +1295,9 @@ export const MenuEditor = () => {
             <div>
               <div className="d-flex align-items-center gap-3 flex-wrap text-secondary" style={{ fontSize: '13px' }}>
                 <span>Category: <strong className="text-dark">{currentCategoryName}</strong></span>
+                {activeBranchObj && (
+                  <span>Branch: <strong className="text-dark">{activeBranchObj.name}</strong></span>
+                )}
                 <span>Dish count: <strong className="text-dark">{menuDishes.length}</strong></span>
                 <span>Status: <strong className="text-dark">{menu?.status || currentCategoryObj?.status || 'Active'}</strong></span>
               </div>
@@ -692,6 +1366,34 @@ export const MenuEditor = () => {
           }
           icon={!hasCategories ? "bi-tags" : "bi-journal-x"}
         />
+      ) : viewMode === 'list' ? (
+        <>
+          <div className="card rounded-4 border shadow-sm overflow-hidden mb-4 bg-white" style={{ borderColor: '#E2E8F0' }}>
+            <div className="table-responsive">
+              <table className="table align-middle mb-0">
+                <thead>
+                  <tr className="small fw-semibold text-secondary" style={{ fontSize: '12px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                    <th className="ps-3 py-3" style={{ width: '32%', minWidth: '160px' }}>Dish Name</th>
+                    <th className="py-3" style={{ width: '14%' }}>Category</th>
+                    <th className="py-3" style={{ width: '13%' }}>Price</th>
+                    <th className="py-3" style={{ width: '13%' }}>Final Price</th>
+                    <th className="py-3" style={{ width: '14%' }}>Status</th>
+                    <th className="text-end pe-3 py-3" style={{ width: '14%' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedDishes.map((dish) => renderMenuDishRow(dish, activeBranchObj?.name, activeBranchObj?.id))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+          />
+        </>
       ) : (
         <>
           <div className="row g-4">
@@ -702,16 +1404,7 @@ export const MenuEditor = () => {
                   onEdit={() => setEditingDish(dish)}
                   onDelete={() => { setDishDeleteError(''); setDeletingDishId(dish.id); }}
                   isAdmin={isAdmin}
-                  onRestock={async (item, qty) => {
-                    const { restockFood, explain } = await import('../../services/adminApi');
-                    try {
-                      await restockFood(item.id, qty);
-                    } catch (err) {
-                      throw new Error(explain(err));
-                    }
-                    clearStaticProductCache();
-                    await fetchDetailsSilently();
-                  }}
+                  onRestock={handleRestock}
                 />
               </div>
             ))}
@@ -724,12 +1417,17 @@ export const MenuEditor = () => {
           />
         </>
       )}
+        </>
+      )}
 
       {/* Add Category Modal */}
       {isAdmin && isAddCategoryOpen && (
         <AddCategoryModal
           isOpen={isAddCategoryOpen}
-          onClose={() => setIsAddCategoryOpen(false)}
+          onClose={() => {
+            setIsAddCategoryOpen(false);
+            setSelectedBranchForModal(null);
+          }}
           onAdd={handleAddCategory}
         />
       )}
@@ -738,8 +1436,12 @@ export const MenuEditor = () => {
       {isAdmin && isAddOpen && (
         <AddDishModal
           isOpen={isAddOpen}
+          branchId={selectedBranchForModal || (selectedBranch !== 'ALL' ? selectedBranch : null)}
           defaultCategory={comboMode ? 'Combo Offer' : (selectedCategoryObjs.length === 1 ? selectedCategoryObjs[0].name : '')}
-          onClose={() => setIsAddOpen(false)}
+          onClose={() => {
+            setIsAddOpen(false);
+            setSelectedBranchForModal(null);
+          }}
           onAdd={handleAddDish}
         />
       )}

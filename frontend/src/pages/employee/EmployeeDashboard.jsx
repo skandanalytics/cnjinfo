@@ -165,7 +165,7 @@ export const EmployeeDashboard = () => {
               className="btn btn-sm btn-danger text-white rounded-pill px-3 py-1.5 fw-bold d-flex align-items-center gap-1.5 shadow-sm"
               style={{ backgroundColor: 'var(--primary-color, #dc3545)', borderColor: 'var(--primary-color, #dc3545)' }}
             >
-              <span>+ Take Order (POS)</span>
+              <span>+ Take Order</span>
             </button>
             <span className="small text-secondary fw-semibold ms-2">Filter Date:</span>
             <div className="position-relative d-inline-block" style={{ width: '160px' }}>

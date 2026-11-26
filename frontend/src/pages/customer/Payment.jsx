@@ -47,7 +47,7 @@ const METHOD_INFO = {
   },
   RAZORPAY_CARD: { 
     icon: FiCreditCard, 
-    title: 'Razorpay Card', 
+    title: 'Card', 
     hint: 'Visa, Mastercard, RuPay, Amex',
     badge: null
   },
@@ -227,6 +227,8 @@ export const Payment = () => {
 
       if (paymentResult?.status === 'PAID') {
         setIsOrderPaid(true);
+        sessionStorage.removeItem('foodie_parent_order_id');
+        localStorage.removeItem('foodie_parent_order_id');
         navigate(`/customer/order-confirmation?order=${existingOrderId}`, {
           replace: true,
           state: { orderId: existingOrderId, paymentResult },
@@ -316,6 +318,8 @@ export const Payment = () => {
     setLoading(false);
     submitted.current = false;
     setIsOrderPaid(true);
+    sessionStorage.removeItem('foodie_parent_order_id');
+    localStorage.removeItem('foodie_parent_order_id');
     navigate(`/customer/order-confirmation?order=${placedOrder.id}`, {
       replace: true,
       state: { orderId: placedOrder.id, paymentResult },

@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import Loader from '../common/Loader';
-import { FiPrinter, FiToggleLeft, FiToggleRight, FiAlertTriangle, FiGlobe } from 'react-icons/fi';
+import { FiPrinter, FiToggleLeft, FiToggleRight, FiAlertTriangle, FiGlobe, FiDownload } from 'react-icons/fi';
 import { buildTableQrUrl, getQrBaseHost } from '../../utils/qrUrl';
 
 export const QRDisplayModal = ({
@@ -135,6 +135,16 @@ export const QRDisplayModal = ({
     }
   };
 
+  const handleDownload = () => {
+    if (!qrImageUrl) return;
+    const link = document.createElement('a');
+    link.href = qrImageUrl;
+    link.download = `Table-${table?.number || table?.id}-QR.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   const handlePrint = () => {
     const printWindow = window.open('', '_blank', 'width=600,height=700');
     if (!printWindow) return;
@@ -212,6 +222,9 @@ export const QRDisplayModal = ({
       )}
       {isActive && qrCode && (
         <div className="d-flex align-items-center gap-2 ms-auto">
+          <Button variant="outline" onClick={handleDownload} className="d-flex align-items-center gap-1.5 rounded-pill px-3">
+            <FiDownload /> Download QR
+          </Button>
           <Button variant="primary" onClick={handlePrint} className="d-flex align-items-center gap-1.5 rounded-pill px-4">
             <FiPrinter /> Print Card
           </Button>

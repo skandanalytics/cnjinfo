@@ -16,12 +16,46 @@ export const CustomerLogin = () => {
   const { cartItems, setTable } = useCart();
 
   // Step 1: Login, Step 2: OTP, Step 3: Dining Option
-  const [countryCode, setCountryCode] = useState('+91');
-  const [phone, setPhone] = useState('');
+  // Sprint K.4: Restore persisted OTP session state across app switching (e.g. switching to WhatsApp)
+  const loadPersistedOtpState = () => {
+    try {
+      const raw = sessionStorage.getItem('foodie_otp_state') || localStorage.getItem('foodie_otp_state');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        // Expire after 15 minutes
+        if (parsed && (!parsed.savedAt || Date.now() - parsed.savedAt < 15 * 60 * 1000)) {
+          return parsed;
+        }
+      }
+    } catch (e) {}
+    return {};
+  };
+  const persistedOtp = loadPersistedOtpState();
+
+  const [countryCode, setCountryCode] = useState(() => persistedOtp.countryCode || '+91');
+  const [phone, setPhone] = useState(() => persistedOtp.phone || '');
   const [isPhoneFocused, setIsPhoneFocused] = useState(false);
   const [otpArray, setOtpArray] = useState(['', '', '', '', '', '']);
-  const [otpSent, setOtpSent] = useState(false);
+  const [otpSent, setOtpSent] = useState(() => Boolean(persistedOtp.otpSent && persistedOtp.phone));
   const [otpLoading, setOtpLoading] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (phone || otpSent) {
+        const payload = JSON.stringify({
+          countryCode,
+          phone,
+          otpSent,
+          savedAt: Date.now(),
+        });
+        sessionStorage.setItem('foodie_otp_state', payload);
+        localStorage.setItem('foodie_otp_state', payload);
+      } else {
+        sessionStorage.removeItem('foodie_otp_state');
+        localStorage.removeItem('foodie_otp_state');
+      }
+    } catch (e) {}
+  }, [countryCode, phone, otpSent]);
   const [showDiningOption, setShowDiningOption] = useState(Boolean(location.state?.chooseDining));
   const [selectedDining, setSelectedDining] = useState(() => getOrderType() || 'DINE_IN');
   const isQrSession = typeof window !== 'undefined' && Boolean(
@@ -290,6 +324,8 @@ export const CustomerLogin = () => {
       // Isolate customer session: clear any previous order continuation from old sessions
       sessionStorage.removeItem('foodie_parent_order_id');
       localStorage.removeItem('foodie_parent_order_id');
+      sessionStorage.removeItem('foodie_otp_state');
+      localStorage.removeItem('foodie_otp_state');
 
       // Check if a valid dining option already exists from previous selection
       const existingDining = getExistingValidDiningOption();

@@ -62,7 +62,7 @@ let branchMemo = null;
 
 let branchesCache = null;
 let branchesCacheTimestamp = 0;
-const BRANCHES_CACHE_TTL = 3000;
+const BRANCHES_CACHE_TTL = 30000;
 let inFlightBranchesPromise = null;
 
 export function invalidateBranchesCache() {
@@ -323,7 +323,7 @@ export async function listBranches(options = {}) {
   if (!force && branchesCache && (now - branchesCacheTimestamp < BRANCHES_CACHE_TTL)) {
     return branchesCache;
   }
-  if (!force && inFlightBranchesPromise) {
+  if (inFlightBranchesPromise) {
     return inFlightBranchesPromise;
   }
 
@@ -607,7 +607,7 @@ export async function listCategories(branchId = null) {
 }
 
 export async function createCategory(data) {
-  const branch = await currentBranchId();
+  const branch = data?.branch ? cleanBranchParam(data.branch) : await currentBranchId();
   const created = await staffJson('/categories/', {
     method: 'POST',
     body: JSON.stringify({
@@ -721,7 +721,7 @@ async function categoryIdByName(name, branchId, { create = true } = {}) {
   const found = categories.find((c) => String(c.name).trim().toLowerCase() === wanted);
   if (found) return found.id;
   if (!create) throw new Error(`Category "${name}" was not found in this dish's branch. Choose an existing category.`);
-  const created = await createCategory({ name, description: '', status: 'Active' });
+  const created = await createCategory({ branch: clean, name, description: '', status: 'Active' });
   return created.id;
 }
 
@@ -831,7 +831,7 @@ async function syncCustomizations(foodId, toppings) {
 }
 
 export async function createFood(data) {
-  const branch = await currentBranchId();
+  const branch = data?.branch ? cleanBranchParam(data.branch) : await currentBranchId();
   const category = await categoryIdByName(data.category, branch);
   const initialStock = data.stock !== undefined && data.stock !== null && data.stock !== '' ? Number(data.stock) : 20;
   const body = {
@@ -1046,7 +1046,7 @@ export async function listCoupons(branchId = null, options = {}) {
 
 export async function createCoupon(couponData) {
   invalidateCouponsCache();
-  const branch = await currentBranchId();
+  const branch = couponData?.branch ? cleanBranchParam(couponData.branch) : await currentBranchId();
   const from = new Date();
   let to;
   const disc = parseFloat(couponData.discount ?? couponData.discount_value ?? 0);
@@ -1204,7 +1204,7 @@ export async function saveEmployee(form, existing) {
   };
   if (form.status) body.status = form.status;
   if (form.password && form.password.trim()) body.password = form.password.trim();
-  if (form.branch === 'ALL') body.branch = null;
+  if (role === 'SUPER_ADMIN' || form.branch === 'ALL') body.branch = null;
   else if (form.branch) body.branch = Number(form.branch);
   else if (!existing) body.branch = await currentBranchId();
   const data = existing
@@ -1367,6 +1367,9 @@ export function mapOrder(o) {
     table_id: o.table?.id || o.table_id || null,
     tableNumber: o.table_number || o.table?.label || tableLabel,
     table_number: o.table_number || o.table?.label || tableLabel,
+    tableStatus: o.table_status || o.table_current_status || (typeof o.table === 'object' ? o.table?.status : null) || null,
+    table_status: o.table_status || o.table_current_status || (typeof o.table === 'object' ? o.table?.status : null) || null,
+    table_current_status: o.table_current_status || o.table_status || (typeof o.table === 'object' ? o.table?.status : null) || null,
     order_type: o.order_type,
     placedById: o.placed_by || null,
     placedByName: o.placed_by_name || '',
@@ -1399,8 +1402,9 @@ export async function listOrdersForUi(options = {}) {
       loggedInUser = parsed?.user || parsed;
     }
   } catch {}
-  const isEmployee = loggedInUser?.role === 'employee' || ['STAFF', 'CHEF', 'CASHIER'].includes(loggedInUser?.backendRole || loggedInUser?.role);
-  if (isEmployee) {
+  const isChef = loggedInUser?.backendRole === 'CHEF' || /chef|cook/i.test(loggedInUser?.jobTitle || '') || /kitchen/i.test(loggedInUser?.department || '');
+  const isEmployee = !isChef && (loggedInUser?.role === 'employee' || ['STAFF', 'CASHIER'].includes(loggedInUser?.backendRole || loggedInUser?.role));
+  if (isEmployee && options?.mine !== false) {
     isMine = true;
   }
   let targetBranch = cleanBranchParam(options?.branchId);

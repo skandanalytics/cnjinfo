@@ -71,7 +71,7 @@ export const StatCard = ({
             {title}
           </span>
           <div className="fw-bold mt-1" style={{ fontSize: '26px', letterSpacing: '-0.5px', color: 'var(--text-primary, #101828)' }}>
-            {value}
+            {(value !== null && value !== undefined && value !== '') ? value : 0}
           </div>
           {effectivePill && (
             <div 

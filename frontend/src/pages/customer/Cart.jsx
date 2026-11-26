@@ -465,11 +465,17 @@ export const Cart = () => {
             ) : null}
 
 
-            {/* Promo Code Card */}
-            <div className="card rounded-3 border-0 shadow-sm p-3 bg-white mb-4">
-              <span className="small fw-semibold text-secondary mb-2 d-block">
-                {isFirstTime ? '🎁 First-Time Customer Offer (Apply Up To 2 Coupons)' : 'Have a Promo Coupon?'}
-              </span>
+            {/* Promo Code Card - Gated strictly on 10-digit customer phone */}
+            {(() => {
+              const custPhone = user?.phone || localStorage.getItem('customer_phone') || sessionStorage.getItem('customer_phone') || '';
+              const hasValidPhone = String(custPhone).replace(/\D/g, '').length >= 10;
+              if (!hasValidPhone) return null;
+
+              return (
+                <div className="card rounded-3 border-0 shadow-sm p-3 bg-white mb-4">
+                  <span className="small fw-semibold text-secondary mb-2 d-block">
+                    {isFirstTime ? '🎁 First-Time Customer Offer (Apply Up To 2 Coupons)' : 'Have a Promo Coupon?'}
+                  </span>
 
               {(() => {
                 const totalDiscountVal = Number(serverCart?.pricing?.coupon_discount_total || getDiscount() || 0);
@@ -737,6 +743,8 @@ export const Cart = () => {
                 </div>
               </div>
             </div>
+              );
+            })()}
           </div>
 
           {/* Right Column: Invoice Details */}

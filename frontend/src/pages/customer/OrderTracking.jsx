@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import CustomerLayout from '../../components/layout/CustomerLayout';
 import { orderService, getCustomerPhone } from '../../services/orderService';
@@ -110,11 +110,16 @@ export const OrderTracking = () => {
         if (isMounted) {
           const list = Array.isArray(allOrders) ? allOrders : [];
           const consolidated = consolidateCustomerOrders(list);
-          if (consolidated.length > 0) {
-            const latest = consolidated[0];
+          // Show ONLY latest active order on Track Order (Requirement: Bug 8)
+          const activeOnly = consolidated.filter(o => !['COMPLETED', 'DELIVERED', 'DONE', 'SETTLED', 'CANCELLED', 'REJECTED'].includes(
+            String(o.backendStatus || o.status || '').toUpperCase()
+          ));
+          if (activeOnly.length > 0) {
+            const latest = activeOnly[0];
             setResolvedOrderId(latest.id);
             setOrder(latest);
           } else {
+            setResolvedOrderId(null);
             setOrder(null);
           }
         }
@@ -182,10 +187,6 @@ export const OrderTracking = () => {
 
     fetchTrackingData(!order);
 
-    const interval = setInterval(() => {
-      fetchTrackingData(false);
-    }, 3000);
-
     const handleSync = () => {
       fetchTrackingData(false);
     };
@@ -199,13 +200,25 @@ export const OrderTracking = () => {
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
-      clearInterval(interval);
       window.removeEventListener('foodie_orders_updated', handleSync);
       window.removeEventListener('focus', handleSync);
       window.removeEventListener('online', handleSync);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [resolvedOrderId]);
+
+  const isPaid = Boolean(
+    order?.is_paid ||
+    order?.isPaid ||
+    String(order?.payment_status || order?.paymentStatus || '').toUpperCase() === 'PAID'
+  );
+
+  useEffect(() => {
+    if (order && (isPaid || String(order?.status || '').toLowerCase() === 'completed')) {
+      sessionStorage.removeItem('foodie_parent_order_id');
+      localStorage.removeItem('foodie_parent_order_id');
+    }
+  }, [order, isPaid, order?.status]);
 
   if (loading && !order) {
     return (
@@ -259,12 +272,6 @@ export const OrderTracking = () => {
     order.order_type === 'TAKEAWAY' ||
     order.table === 'Takeaway' ||
     String(order.table || '').toLowerCase() === 'takeaway';
-
-  const isPaid = Boolean(
-    order.is_paid ||
-    order.isPaid ||
-    String(order.payment_status || order.paymentStatus || '').toUpperCase() === 'PAID'
-  );
 
   // Pipeline order stages mapping (Takeaway orders omit the Dine-in only Serving stage)
   const stages = isTakeawayOrder ? [
@@ -544,10 +551,10 @@ export const OrderTracking = () => {
                     }
                     setShowReceiptModal(true);
                   }}
-                  className="btn btn-outline-danger w-100 py-2.5 fw-bold rounded-pill"
+                  className="btn btn-outline-danger w-100 py-2.5 fw-bold rounded-pill d-flex align-items-center justify-content-center gap-2"
                   style={{ borderColor: '#F20D2D', color: '#F20D2D', fontSize: '13px', backgroundColor: '#FFFFFF' }}
                 >
-                  <FiFileText size={16} className="me-1.5" />
+                  <FiFileText size={16} />
                   <span>View E-Bill</span>
                 </button>
 
@@ -563,7 +570,7 @@ export const OrderTracking = () => {
                       className="btn btn-danger w-100 py-2.5 fw-bold rounded-pill shadow-xs d-flex align-items-center justify-content-center gap-2 text-white"
                       style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D', fontSize: '13px' }}
                     >
-                      <span>View Bill</span>
+                      <span>Proceed to Pay</span>
                     </button>
 
                     <button

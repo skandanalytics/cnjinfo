@@ -142,15 +142,13 @@ export const FoodCard = ({ dish }) => {
           </div>
         )}
 
-        {/* Veg/Non-veg overlay badge (top-right) */}
+        {/* Veg/Non-veg icon-only badge (top-right) */}
         <div
-          className="position-absolute top-0 end-0 m-2 bg-white rounded-3 shadow-sm food-type-badge-container d-flex align-items-center justify-content-center"
-          style={{ zIndex: 2 }}
+          className="position-absolute top-0 end-0 m-2 d-flex align-items-center justify-content-center"
+          style={{ zIndex: 2, width: '20px', height: '20px' }}
           title={foodType === 'veg' ? 'Vegetarian' : foodType === 'vegan' ? 'Vegan' : 'Non-Vegetarian'}
         >
-          <span className="food-type-icon-wrapper">
-            <span className={foodType === 'veg' ? 'veg-badge' : foodType === 'vegan' ? 'vegan-badge' : 'non-veg-badge'}></span>
-          </span>
+          <span className={foodType === 'veg' ? 'veg-badge' : foodType === 'vegan' ? 'vegan-badge' : 'non-veg-badge'}></span>
         </div>
       </div>
 

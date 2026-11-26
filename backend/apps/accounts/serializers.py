@@ -13,10 +13,16 @@ from .scoping import allowed_branch_id
 
 class PhoneField(serializers.CharField):
     def to_internal_value(self, data):
+        if not data and not self.required:
+            return ""
         value = super().to_internal_value(data)
+        if not value and not self.required:
+            return ""
         try:
             return normalize_phone(value)
         except ValueError as exc:
+            if not self.required and not value:
+                return ""
             raise serializers.ValidationError(str(exc))
 
 
@@ -41,7 +47,8 @@ class LogoutSerializer(serializers.Serializer):
 
 def user_payload(user):
     """Identity and permissions as the server sees them. Clients must use this, never stored roles."""
-    data = {"id": user.id, "name": user.name, "phone": user.phone, "email": user.email,
+    phone_val = "" if (not user.phone or str(user.phone).startswith("NOPHONE")) else user.phone
+    data = {"id": user.id, "name": user.name, "phone": phone_val, "email": user.email,
             "user_type": user.user_type, "employee": None}
     emp = get_active_employee(user)
     if emp:
@@ -59,7 +66,7 @@ def user_payload(user):
 
 class EmployeeSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source="user.name", max_length=255)
-    phone = PhoneField(source="user.phone")
+    phone = PhoneField(source="user.phone", required=False, allow_null=True, allow_blank=True)
     email = serializers.EmailField(source="user.email", required=False, allow_null=True, allow_blank=True)
     password = serializers.CharField(write_only=True, required=False, trim_whitespace=False)
     branch_name = serializers.CharField(source="branch.name", read_only=True, default=None)
@@ -70,6 +77,12 @@ class EmployeeSerializer(serializers.ModelSerializer):
         fields = ["id", "user_id", "employee_code", "name", "phone", "email", "password", "branch", "branch_name", "role",
                   "department", "job_title", "bill_access", "status", "created_at"]
         read_only_fields = ["id", "employee_code", "created_at"]
+
+    def to_representation(self, instance):
+        ret = super().to_representation(instance)
+        if ret.get("phone") and str(ret["phone"]).startswith("NOPHONE"):
+            ret["phone"] = ""
+        return ret
 
     # --- validation -------------------------------------------------------------------------------------------
     def validate_password(self, value):
@@ -184,8 +197,9 @@ class EmployeeSerializer(serializers.ModelSerializer):
     def create(self, validated):
         user_data = validated.pop("user")
         password = validated.pop("password")
+        phone = user_data.get("phone") or None
         user = User.objects.create_user(
-            phone=user_data["phone"], password=password, name=user_data["name"],
+            phone=phone, password=password, name=user_data.get("name", ""),
             email=user_data.get("email") or None, user_type=User.UserType.EMPLOYEE)
         status = validated.get("status", Employee.Status.ACTIVE)
         user.is_active = status == Employee.Status.ACTIVE
@@ -202,7 +216,10 @@ class EmployeeSerializer(serializers.ModelSerializer):
         user = inst.user
         for field in ("name", "phone", "email"):
             if field in user_data:
-                setattr(user, field, user_data[field] or None if field == "email" else user_data[field])
+                val = user_data[field]
+                if field == "phone" and not val:
+                    continue
+                setattr(user, field, val or None if field == "email" else val)
         if password:
             user.set_password(password)
         for field, value in validated.items():

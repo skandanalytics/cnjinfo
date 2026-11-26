@@ -267,10 +267,68 @@ class QRResolveView(APIView):
 
         if not table or not (table.is_active and table.qr_is_active and table.branch.is_active):
             return invalid
+
+        # Sprint K.2: Occupied table & session ownership resolution
+        active_orders = list(
+            Order.objects.filter(table=table, status__in=Order.ACTIVE_STATUSES)
+            .order_by("-id")
+        )
+        is_occupied = table.status == DiningTable.Status.OCCUPIED or len(active_orders) > 0
+        is_session_owner = False
+        occupied_by_other = False
+
+        if is_occupied:
+            # Determine requester identity (optional JWT or guest_token)
+            req_user = None
+            auth_header = request.META.get("HTTP_AUTHORIZATION", "")
+            if auth_header.startswith("Bearer "):
+                try:
+                    from rest_framework_simplejwt.authentication import JWTAuthentication
+                    validated = JWTAuthentication().authenticate(request)
+                    if validated:
+                        req_user = validated[0]
+                except Exception:
+                    req_user = None
+            guest_token = (
+                request.META.get("HTTP_X_GUEST_TOKEN")
+                or request.query_params.get("guest_token")
+                or ""
+            ).strip()
+
+            if active_orders:
+                for ao in active_orders:
+                    if guest_token and getattr(ao, "guest_token", None) and str(ao.guest_token) == guest_token:
+                        is_session_owner = True
+                        break
+                    if req_user and getattr(req_user, "is_authenticated", False):
+                        if ao.customer_id and ao.customer_id == req_user.id:
+                            is_session_owner = True
+                            break
+                        u_phone = str(getattr(req_user, "phone", "") or "").replace("+91", "").strip()
+                        o_phone = str(ao.customer_phone or "").replace("+91", "").strip()
+                        if u_phone and not u_phone.upper().startswith("NOPHONE") and o_phone and u_phone == o_phone:
+                            is_session_owner = True
+                            break
+                        if getattr(req_user, "user_type", None) != "CUSTOMER" or getattr(req_user, "is_superuser", False):
+                            is_session_owner = True
+                            break
+                occupied_by_other = not is_session_owner
+            else:
+                # Table manually marked OCCUPIED by staff with no active order yet
+                occupied_by_other = True
+
         return Response({
             "branch": {"id": table.branch_id, "name": table.branch.name},
-            "table": {"id": table.id, "table_number": table.table_number, "location": table.location,
-                      "capacity": table.capacity},
+            "table": {
+                "id": table.id,
+                "table_number": table.table_number,
+                "location": table.location,
+                "capacity": table.capacity,
+                "status": table.status,
+                "is_occupied": is_occupied,
+                "is_session_owner": is_session_owner,
+                "occupied_by_other": occupied_by_other,
+            },
         })
 
 

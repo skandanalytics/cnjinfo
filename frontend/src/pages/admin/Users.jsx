@@ -5,7 +5,6 @@ import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
 import BranchRequiredState from '../../components/common/BranchRequiredState';
 import SearchBar from '../../components/common/SearchBar';
-import { useBranches } from '../../hooks/useBranches';
 import { useBranch } from '../../context/BranchContext';
 import api from '../../services/api';
 import extractApiErrorMessage from '../../utils/errorUtils';
@@ -35,7 +34,7 @@ import {
 
 export const Users = () => {
   const { user: currentUser } = useAuth();
-  const { branches: loadedBranches, hasBranches } = useBranches();
+  const { selectedBranch, setSelectedBranch, branches: loadedBranches, hasBranches } = useBranch();
   const [employees, setEmployees] = useState([]);
   const [createdName, setCreatedName] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -52,15 +51,7 @@ export const Users = () => {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [branches, setBranches] = useState([]);
-  const { selectedBranch: globalBranch, setSelectedBranch: setGlobalBranch } = useBranch();
-  const [selectedBranch, setSelectedBranch] = useState(globalBranch || 'ALL');
   const actorBranchId = currentUser?.branchId || null;
-
-  useEffect(() => {
-    if (globalBranch) {
-      setSelectedBranch(globalBranch);
-    }
-  }, [globalBranch]);
 
   const emptyForm = () => ({
     name: '',
@@ -146,7 +137,7 @@ export const Users = () => {
   const branchEmployees = useMemo(() => {
     if (!selectedBranch || selectedBranch === 'ALL') return employees;
     return employees.filter(u => {
-      const bId = u.branch?.id !== undefined ? u.branch.id : (u.branchId !== undefined ? u.branchId : u.branch);
+      const bId = u.branch?.id !== undefined ? u.branch.id : (u.branchId !== undefined ? u.branchId : (u.branch_id !== undefined ? u.branch_id : u.branch));
       return String(bId) === String(selectedBranch);
     });
   }, [employees, selectedBranch]);
@@ -216,10 +207,14 @@ export const Users = () => {
       return;
     }
 
-    const cleanPhone = String(formData.phone || '').replace(/\D/g, '').slice(-10);
-    if (!cleanPhone || cleanPhone.length !== 10) {
-      setFormError('Enter a valid 10-digit phone number.');
-      return;
+    const rawPhone = String(formData.phone || '').trim();
+    let cleanPhone = '';
+    if (rawPhone) {
+      cleanPhone = rawPhone.replace(/\D/g, '').slice(-10);
+      if (cleanPhone.length !== 10) {
+        setFormError('Enter a valid 10-digit phone number or leave blank.');
+        return;
+      }
     }
     if (formData.role === 'CASHIER' && !(formData.billAccess || '').split(',').filter(Boolean).length) {
       setFormError('Select at least one bill option for a cashier.');
@@ -300,11 +295,14 @@ export const Users = () => {
   };
 
   const applyRole = (role) => {
-    const titles = designationsFor(formData.department, role);
+    const nextDept = departmentForRole(formData.department, role);
+    const titles = designationsFor(nextDept, role);
     setFormData((prev) => ({
       ...prev,
       role,
+      department: nextDept,
       designation: titles.includes(prev.designation) ? prev.designation : (titles[0] || ''),
+      branch: role === 'SUPER_ADMIN' ? 'ALL' : (prev.branch === 'ALL' ? '' : prev.branch),
       billAccess: role === 'CASHIER' ? (prev.billAccess || 'counter_payment,print_bill') : '',
     }));
   };
@@ -371,7 +369,6 @@ export const Users = () => {
                   value={selectedBranch}
                   onChange={(e) => {
                     setSelectedBranch(e.target.value);
-                    setGlobalBranch(e.target.value);
                   }}
                 >
                   <option value="ALL">All Branches</option>
@@ -384,6 +381,7 @@ export const Users = () => {
               )}
 
               <button
+                id="add-employee-btn"
                 className="btn btn-danger btn-sm rounded-pill px-3.5 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 shadow-sm text-nowrap"
                 style={{ height: '38px', fontSize: '13px', backgroundColor: 'var(--primary-color, #C8102E)', borderColor: 'var(--primary-color, #C8102E)', color: '#FFFFFF' }}
                 onClick={handleOpenAddModal}
@@ -535,7 +533,7 @@ export const Users = () => {
                               </div>
                               <div className="text-muted small d-flex align-items-center gap-2" style={{ fontSize: '11.5px' }}>
                                 <FiPhone size={13} className="text-secondary flex-shrink-0" />
-                                <span>{u.phone}</span>
+                                <span>{u.phone && !String(u.phone).startsWith('NOPHONE') ? u.phone : '—'}</span>
                               </div>
                             </div>
                           </td>
@@ -633,7 +631,7 @@ export const Users = () => {
                     </div>
                     <div className="col-6">
                       <span className="text-secondary d-block">Phone Number</span>
-                      <strong className="text-dark">{viewingUser.phone}</strong>
+                      <strong className="text-dark">{viewingUser.phone && !String(viewingUser.phone).startsWith('NOPHONE') ? viewingUser.phone : '—'}</strong>
                     </div>
                     <div className="col-6">
                       <span className="text-secondary d-block">Joined Date</span>
@@ -735,15 +733,14 @@ export const Users = () => {
                     )}
 
                     <div className="col-12 col-md-6">
-                      <label className="form-label small fw-bold text-secondary">Phone Number *</label>
+                      <label className="form-label small fw-bold text-secondary">Phone Number (Optional)</label>
                       <input
                         type="tel"
                         inputMode="numeric"
                         maxLength={10}
                         pattern="[0-9]{10}"
-                        required
                         className="form-control rounded-3"
-                        placeholder="e.g. 9876543210"
+                        placeholder="e.g. 9876543210 (Optional)"
                         value={formData.phone}
                         onKeyDown={(e) => {
                           if (['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Enter'].includes(e.key) || e.ctrlKey || e.metaKey) {
@@ -766,62 +763,63 @@ export const Users = () => {
                       />
                     </div>
 
-                    {!(editingUser && (editingUser.role === 'SUPER_ADMIN' || formData.role === 'SUPER_ADMIN')) && (
-                      <>
-                        <div className="col-12 col-md-4">
-                          <label className="form-label small fw-bold text-secondary">Department *</label>
-                          <select
-                            className="form-select rounded-3"
-                            required
-                            value={formData.department}
-                            onChange={(e) => applyDepartment(e.target.value)}
-                          >
-                            {DEPARTMENT_OPTIONS.map((department) => (
-                              <option key={department} value={department}>{department}</option>
-                            ))}
-                          </select>
-                        </div>
+                    <div className="col-12 col-md-4">
+                      <label className="form-label small fw-bold text-secondary">Department *</label>
+                      <select
+                        className="form-select rounded-3"
+                        required
+                        value={formData.department}
+                        onChange={(e) => applyDepartment(e.target.value)}
+                      >
+                        {DEPARTMENT_OPTIONS.map((department) => (
+                          <option key={department} value={department}>{department}</option>
+                        ))}
+                      </select>
+                    </div>
 
-                        <div className="col-12 col-md-4">
-                          <label className="form-label small fw-bold text-secondary">Role Access *</label>
-                          <select
-                            className="form-select rounded-3"
-                            required
-                            value={formData.role}
-                            onChange={(e) => applyRole(e.target.value)}
-                          >
-                            {(() => {
-                              const roles = rolesForDepartment(formData.department);
-                              const options = roles.some((r) => r.value === formData.role)
-                                ? roles
-                                : [{ value: formData.role, label: formData.role === 'SUPER_ADMIN' ? 'Super Admin' : formData.role }, ...roles];
-                              return options.map((role) => (
-                                <option key={role.value} value={role.value}>{role.label}</option>
-                              ));
-                            })()}
-                          </select>
-                        </div>
+                    <div className="col-12 col-md-4">
+                      <label className="form-label small fw-bold text-secondary">Role Access *</label>
+                      <select
+                        id="employee-role-select"
+                        className="form-select rounded-3"
+                        required
+                        value={formData.role}
+                        onChange={(e) => applyRole(e.target.value)}
+                      >
+                        {(() => {
+                          const standardRoles = [
+                            { value: 'SUPER_ADMIN', label: 'Owner' },
+                            { value: 'ADMIN', label: 'Admin' },
+                            { value: 'MANAGER', label: 'Manager' },
+                            { value: 'CASHIER', label: 'Cashier' },
+                            { value: 'CHEF', label: 'Chef' },
+                            { value: 'STAFF', label: 'Staff' }
+                          ];
+                          return standardRoles.map((role) => (
+                            <option key={role.value} value={role.value}>{role.label}</option>
+                          ));
+                        })()}
+                      </select>
+                    </div>
 
-                        <div className="col-12 col-md-4">
-                          <label className="form-label small fw-bold text-secondary">Designation *</label>
-                          <select
-                            className="form-select rounded-3"
-                            required
-                            value={formData.designation}
-                            onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
-                          >
-                            {(() => {
-                              const titles = designationsFor(formData.department, formData.role);
-                              const current = formData.designation;
-                              const options = current && !titles.includes(current) ? [current, ...titles] : titles;
-                              return options.map((title) => (
-                                <option key={title} value={title}>{displayJobTitle(title)}</option>
-                              ));
-                            })()}
-                          </select>
-                        </div>
-                      </>
-                    )}
+                    <div className="col-12 col-md-4">
+                      <label className="form-label small fw-bold text-secondary">Designation *</label>
+                      <select
+                        className="form-select rounded-3"
+                        required
+                        value={formData.designation}
+                        onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
+                      >
+                        {(() => {
+                          const titles = designationsFor(formData.department, formData.role);
+                          const current = formData.designation;
+                          const options = current && !titles.includes(current) ? [current, ...titles] : titles;
+                          return options.map((title) => (
+                            <option key={title} value={title}>{displayJobTitle(title)}</option>
+                          ));
+                        })()}
+                      </select>
+                    </div>
 
                     <div className="col-12 col-md-6">
                       <label className="form-label small fw-bold text-secondary">Branch *</label>
@@ -831,13 +829,9 @@ export const Users = () => {
                         disabled={Boolean(actorBranchId)}
                         onChange={(e) => setFormData({ ...formData, branch: e.target.value })}
                       >
-                        {!editingUser && (
-                          <>
-                            <option value="">Choose a branch</option>
-                            {['ADMIN', 'SUPER_ADMIN'].includes(formData.role) && !actorBranchId && (
-                              <option value="ALL">All branches (owner-level administrator)</option>
-                            )}
-                          </>
+                        <option value="">Choose a branch</option>
+                        {['ADMIN', 'SUPER_ADMIN'].includes(formData.role) && !actorBranchId && (
+                          <option value="ALL">All branches (owner-level administrator)</option>
                         )}
                         {branches.filter((b) => b.status === 'Active' || String(b.id) === String(formData.branch)).map((b) => (
                           <option key={b.id} value={b.id}>{b.name}{b.isMainBranch ? ' (primary)' : ''}</option>

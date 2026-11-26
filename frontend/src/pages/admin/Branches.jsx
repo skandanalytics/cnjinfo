@@ -26,6 +26,7 @@ import {
 } from 'react-icons/fi';
 import { branchService } from '../../services/branchService';
 import { useAuth } from '../../hooks/useAuth';
+import { useBranch } from '../../context/BranchContext';
 
 // Helper: Generate 15-minute interval options in 12-hour format (e.g. "10:00 AM")
 const TIME_OPTIONS = (() => {
@@ -46,25 +47,15 @@ export const Branches = () => {
   const isAdmin = user?.role === 'admin';
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [branches, setBranches] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'Active' | 'Inactive' | 'Under Renovation'
-  const [selectedBranchId, setSelectedBranchId] = useState(() => {
-    return localStorage.getItem('foodie_admin_selected_branch') || 'ALL';
-  });
+  const {
+    branches,
+    branchesLoading: loading,
+    selectedBranch: selectedBranchId,
+    setSelectedBranch,
+    refreshBranches,
+  } = useBranch();
 
-  useEffect(() => {
-    const handleSync = (e) => {
-      if (e?.detail?.branchId) {
-        setSelectedBranchId(String(e.detail.branchId));
-      } else {
-        setSelectedBranchId(localStorage.getItem('foodie_admin_selected_branch') || 'ALL');
-      }
-    };
-    window.addEventListener('foodie_branch_selected', handleSync);
-    return () => window.removeEventListener('foodie_branch_selected', handleSync);
-  }, []);
+  const [search, setSearch] = useState('');
 
   const navigate = useNavigate();
   const isSuperAdmin = Boolean(
@@ -78,24 +69,9 @@ export const Branches = () => {
     if (!isSuperAdmin) return;
     const isCurrentSelected = String(selectedBranchId) === String(branch.id);
     if (isCurrentSelected) {
-      setSelectedBranchId('ALL');
-      localStorage.setItem('foodie_admin_selected_branch', 'ALL');
-      window.dispatchEvent(new CustomEvent('foodie_branch_selected', { detail: { branchId: 'ALL' } }));
-      window.dispatchEvent(new CustomEvent('foodie_tables_updated'));
-      window.dispatchEvent(new CustomEvent('foodie_products_updated'));
-      window.dispatchEvent(new CustomEvent('foodie_inventory_updated'));
-      window.dispatchEvent(new CustomEvent('foodie_offers_updated'));
-      window.dispatchEvent(new CustomEvent('foodie_orders_updated'));
+      setSelectedBranch('ALL');
     } else {
-      const nextId = String(branch.id);
-      setSelectedBranchId(nextId);
-      localStorage.setItem('foodie_admin_selected_branch', nextId);
-      window.dispatchEvent(new CustomEvent('foodie_branch_selected', { detail: { branchId: nextId } }));
-      window.dispatchEvent(new CustomEvent('foodie_tables_updated'));
-      window.dispatchEvent(new CustomEvent('foodie_products_updated'));
-      window.dispatchEvent(new CustomEvent('foodie_inventory_updated'));
-      window.dispatchEvent(new CustomEvent('foodie_offers_updated'));
-      window.dispatchEvent(new CustomEvent('foodie_orders_updated'));
+      setSelectedBranch(String(branch.id));
       navigate('/admin/dashboard');
     }
   };
@@ -127,30 +103,6 @@ export const Branches = () => {
     isMainBranch: false,
     image: ''
   });
-
-  const fetchBranches = async (showLoading = true) => {
-    if (showLoading) setLoading(true);
-    try {
-      const data = await branchService.getBranches();
-      setBranches(data || []);
-    } catch (e) {
-      console.error("Error fetching branches:", e);
-    }
-    if (showLoading) setLoading(false);
-  };
-
-  useEffect(() => {
-    fetchBranches();
-
-    const handleUpdate = () => {
-      fetchBranches(false);
-    };
-
-    window.addEventListener('foodie_branches_updated', handleUpdate);
-    return () => {
-      window.removeEventListener('foodie_branches_updated', handleUpdate);
-    };
-  }, []);
 
   const handleOpenAdd = () => {
     setEditingBranch(null);
@@ -283,7 +235,7 @@ export const Branches = () => {
       }
       setIsModalOpen(false);
       setEditingBranch(null);
-      fetchBranches(false);
+      refreshBranches();
     } catch (err) {
       setErrorMessage(err.message || 'Failed to save branch.');
     } finally {
@@ -309,7 +261,7 @@ export const Branches = () => {
     try {
       await branchService.deleteBranch(deletingBranch.id);
       setDeletingBranch(null);
-      await fetchBranches(false);
+      await refreshBranches();
     } catch (err) {
       setDeleteError(err.message || 'The branch could not be deleted.');
     } finally {
@@ -319,6 +271,13 @@ export const Branches = () => {
 
   // Filtered branches
   const filteredBranches = branches.filter(branch => {
+    // When a specific branch is selected in global branch selector, only show that branch
+    if (selectedBranchId && selectedBranchId !== 'ALL') {
+      if (String(branch.id) !== String(selectedBranchId)) {
+        return false;
+      }
+    }
+
     const term = search.trim().toLowerCase();
     const matchesSearch = !term ||
       branch.name.toLowerCase().includes(term) ||
@@ -329,9 +288,7 @@ export const Branches = () => {
       (branch.phone && branch.phone.toLowerCase().includes(term)) ||
       (branch.address && branch.address.toLowerCase().includes(term));
 
-    const matchesStatus = statusFilter === 'All' || branch.status === statusFilter;
-
-    return matchesSearch && matchesStatus;
+    return matchesSearch;
   });
 
   const getStatusBadge = (status) => {
@@ -397,7 +354,7 @@ export const Branches = () => {
         title={editingBranch ? `Edit Branch: ${editingBranch.name}` : "Add New Branch"}
         onClose={() => setIsModalOpen(false)}
         footerActions={modalFooter}
-        size="md"
+        size="lg"
       >
         <form onSubmit={handleSubmit}>
           {errorMessage && (
@@ -714,18 +671,6 @@ export const Branches = () => {
                   }))}
                   style={{ width: '360px', height: '38px' }}
                 />
-
-                <select 
-                  className="form-select form-select-sm rounded-pill px-3 py-1.5 fw-semibold border-light-subtle shadow-xs bg-light text-dark"
-                  style={{ width: 'auto', minWidth: '170px', height: '38px', fontSize: '13px' }}
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                >
-                  <option value="All">All Statuses</option>
-                  <option value="Active">Open (Active)</option>
-                  <option value="Inactive">Closed (Inactive)</option>
-                  <option value="Under Renovation">Under Renovation</option>
-                </select>
               </>
             )}
 
@@ -967,7 +912,7 @@ export const Branches = () => {
           isOpen={!!createdSuccessBranch}
           title=""
           onClose={() => setCreatedSuccessBranch(null)}
-          size="md"
+          size="lg"
           footerActions={
             <Button variant="primary" onClick={() => setCreatedSuccessBranch(null)} className="rounded-pill px-4 fw-bold">
               Done
@@ -1025,7 +970,7 @@ export const Branches = () => {
           isOpen={Boolean(deletingBranch)}
           title={`Delete Branch: ${deletingBranch.name}`}
           onClose={closeDelete}
-          size="md"
+          size="lg"
           footerActions={
             <div className="d-flex justify-content-end gap-2">
               <Button variant="light" onClick={closeDelete} disabled={deleteLoading}>

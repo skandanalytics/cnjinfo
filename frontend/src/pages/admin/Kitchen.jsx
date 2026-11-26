@@ -20,6 +20,7 @@ export const Kitchen = () => {
   const { user } = useContext(AuthContext);
   const [updatingId, setUpdatingId] = useState(null);
   const [updatingAction, setUpdatingAction] = useState(null);
+  const updatingIdRef = useRef(null);
   const [actionError, setActionError] = useState('');
   const [eBillOrder, setEBillOrder] = useState(null);
   const [branches, setBranches] = useState([]);
@@ -184,12 +185,7 @@ export const Kitchen = () => {
   const userAssignedBranch = user?.branchId || user?.restaurant || user?.restaurant_id || null;
   const isBranchRestricted = Boolean(user?.role === 'employee' && userAssignedBranch);
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin' || user?.role === 'owner';
-  const { selectedBranch: globalBranch, setSelectedBranch: setGlobalBranch } = useBranch();
-  const [selectedBranch, setSelectedBranch] = useState(globalBranch || 'ALL');
-
-  useEffect(() => {
-    if (globalBranch) setSelectedBranch(globalBranch);
-  }, [globalBranch]);
+  const { selectedBranch } = useBranch();
 
   const isBranchUnderConstruction = (b) => {
     if (!b) return false;
@@ -202,14 +198,13 @@ export const Kitchen = () => {
 
   useEffect(() => {
     fetchOrders(false);
-    const handleSync = () => fetchOrders(false);
-    const handleBranchSync = (e) => {
-      if (e?.detail?.branchId) {
-        setSelectedBranch(String(e.detail.branchId));
-      } else {
-        const stored = localStorage.getItem('foodie_admin_selected_branch');
-        if (stored) setSelectedBranch(stored);
+    const handleSync = (e) => {
+      if (e?.detail?.orderId && String(e.detail.orderId) === String(updatingIdRef.current)) {
+        return;
       }
+      fetchOrders(false);
+    };
+    const handleBranchSync = () => {
       fetchOrders(false);
     };
     window.addEventListener('foodie_branch_selected', handleBranchSync);
@@ -235,20 +230,6 @@ export const Kitchen = () => {
         const data = await branchService.getBranches();
         const branchList = Array.isArray(data) ? data : [];
         setBranches(branchList);
-        if (user?.role === 'employee' && user?.branchId) {
-          setSelectedBranch(String(user.branchId));
-          return;
-        }
-        const activeMainBranch = branchList.find(b => b.isMainBranch && !isBranchUnderConstruction(b)) || branchList.find(b => !isBranchUnderConstruction(b)) || branchList[0];
-        if (activeMainBranch) {
-          setSelectedBranch(prev => {
-            const currentObj = branchList.find(b => String(b.id) === String(prev));
-            if (currentObj && !isBranchUnderConstruction(currentObj)) {
-              return prev;
-            }
-            return String(activeMainBranch.id);
-          });
-        }
       } catch (e) {
         console.error("Error loading branches in Kitchen:", e);
       }
@@ -268,6 +249,8 @@ export const Kitchen = () => {
 
   const handleAction = async (id, status) => {
     if (updatingId != null && String(updatingId) === String(id)) return;
+    if (updatingIdRef.current === String(id)) return;
+    updatingIdRef.current = String(id);
     setUpdatingId(id);
     setUpdatingAction(status);
     setActionError('');
@@ -276,6 +259,11 @@ export const Kitchen = () => {
     } catch (e) {
       setActionError(e.message || 'This status change is no longer valid. The queue was refreshed.');
     } finally {
+      setTimeout(() => {
+        if (updatingIdRef.current === String(id)) {
+          updatingIdRef.current = null;
+        }
+      }, 500);
       setUpdatingId(null);
       setUpdatingAction(null);
     }
@@ -310,6 +298,12 @@ export const Kitchen = () => {
   const isAccepting = (orderId) => String(updatingId) === String(orderId) && updatingAction === 'Preparing';
   const isRejecting = (orderId) => String(updatingId) === String(orderId) && updatingAction === 'reject';
   const isUpdatingStatus = (orderId, status) => String(updatingId) === String(orderId) && updatingAction === status;
+
+  const getBranchLabel = (ord) => {
+    const bId = ord.branchId ?? ord.branch_id ?? ord.branch;
+    const found = (branches || []).find(b => String(b.id) === String(bId));
+    return found?.name || ord.branchName || ord.branch_name || (bId ? `Branch #${bId}` : 'Branch C');
+  };
 
   // Kitchen queue order (FIFO line-up per stage):
   // 1. New Tickets: in the line of when the order was taken/placed (first taken = top of line)
@@ -491,27 +485,22 @@ export const Kitchen = () => {
   const activeBranchFilteredOrders = allKitchenOrders.filter((ord) => {
     if (!ord || (!ord.id && !ord.order_id)) return false;
 
-    // Branch filtering. A branch employee already receives only their branch from the API.
-    const staffUser = (() => {
-      try { return JSON.parse(sessionStorage.getItem('foodie_auth_admin') || '{}').user; } catch { return null; }
-    })();
-    const branchEmployee = staffUser?.role === 'employee' && staffUser?.branchId;
-    const primaryBranch = branches.find(b => (b.is_primary || b.isMainBranch) && b.is_active) ||
-                          branches.find(b => b.is_primary || b.isMainBranch) ||
-                          branches.find(b => b.is_active) ||
-                          branches[0];
-    const effectiveBranchId = (!branchEmployee && selectedBranch === 'ALL')
-      ? (primaryBranch?.id ? String(primaryBranch.id) : null)
-      : selectedBranch;
-
-    if (!branchEmployee && effectiveBranchId) {
+    // A branch-restricted employee only sees their branch
+    if (isBranchRestricted && userAssignedBranch) {
       const rawBranch = ord.branchId || ord.branch_id || ord.branch || ord.restaurant || ord.restaurant_id || ord.restaurantId;
       const orderBranch = (rawBranch && typeof rawBranch === 'object') ? (rawBranch.id || rawBranch.code || rawBranch.name) : rawBranch;
-      const selectedBranchObj = branches.find(b => String(b.id) === String(effectiveBranchId));
+      return String(orderBranch) === String(userAssignedBranch);
+    }
+
+    // When a specific branch is selected, strictly show orders for that branch:
+    if (selectedBranch && selectedBranch !== 'ALL') {
+      const rawBranch = ord.branchId || ord.branch_id || ord.branch || ord.restaurant || ord.restaurant_id || ord.restaurantId;
+      const orderBranch = (rawBranch && typeof rawBranch === 'object') ? (rawBranch.id || rawBranch.code || rawBranch.name) : rawBranch;
+      const selectedBranchObj = branches.find(b => String(b.id) === String(selectedBranch));
 
       if (!orderBranch) return false;
       const isMatch =
-        String(orderBranch) === String(effectiveBranchId) ||
+        String(orderBranch) === String(selectedBranch) ||
         (selectedBranchObj && (
           String(orderBranch) === String(selectedBranchObj.code) ||
           String(orderBranch).toLowerCase() === String(selectedBranchObj.name || '').toLowerCase()
@@ -520,6 +509,7 @@ export const Kitchen = () => {
       if (!isMatch) return false;
     }
 
+    // ALL means ALL: when All Branches is selected, all kitchen tickets are visible!
     return true;
   });
 
@@ -590,7 +580,7 @@ export const Kitchen = () => {
         {/* 4 Kanban Columns with Solid Color Headers (Matches Reference Screenshot 3) */}
         {loading ? (
           <Loader />
-        ) : !hasAnyActiveTickets && activeBranchFilteredOrders.length === 0 ? (
+        ) : !hasAnyActiveTickets ? (
           <div className="card border-0 rounded-4 shadow-xs bg-white p-5 text-center my-4">
             <div className="rounded-circle d-inline-flex align-items-center justify-content-center mx-auto mb-3" style={{ width: '64px', height: '64px', backgroundColor: '#F8FAFC', color: '#94A3B8' }}>
               <FiShoppingBag size={28} />
@@ -691,8 +681,13 @@ export const Kitchen = () => {
 
                       return (
                         <div key={ord.id} className="card border rounded-3 p-3 bg-white shadow-2xs text-start" style={{ borderColor: '#E2E8F0' }}>
-                          <div className="d-flex align-items-center justify-content-between mb-2">
-                            <span className="fw-bold text-dark fs-6">#{formatOrderDisplayNumber(ord, ord.id)}</span>
+                          <div className="d-flex align-items-start justify-content-between mb-2">
+                            <div>
+                              <span className="fw-bold text-dark fs-6">#{formatOrderDisplayNumber(ord, ord.id)}</span>
+                              <div className="text-muted small" style={{ fontSize: '11px' }}>
+                                Branch: {getBranchLabel(ord)}
+                              </div>
+                            </div>
                             <span className="text-muted small" style={{ fontSize: '11px' }}>{ord.time || '2 mins ago'}</span>
                           </div>
 
@@ -765,23 +760,11 @@ export const Kitchen = () => {
 
                           {/* Action Buttons */}
                           <div className="d-flex align-items-center justify-content-between gap-2 pt-3 mt-1">
-                            {isAdmin && (
-                              <button
-                                type="button"
-                                onClick={() => handleOpenRejectModal(ord)}
-                                disabled={rejectionLoading}
-                                className="btn btn-sm bg-white rounded-pill px-3 py-1.5 fw-bold flex-grow-1 shadow-2xs"
-                                style={{ borderColor: '#F20D2D', color: '#F20D2D', border: '1px solid #F20D2D', fontSize: '12px' }}
-                              >
-                                Reject
-                              </button>
-                            )}
-
                             <button
                               type="button"
                               onClick={() => handleAction(ord.id, 'Preparing')}
-                              disabled={isAccepting(ord.id)}
-                              className="btn btn-sm btn-danger rounded-pill px-3 py-1.5 fw-bold flex-grow-1 shadow-2xs text-white"
+                              disabled={isAccepting(ord.id) || updatingIdRef.current === String(ord.id)}
+                              className="btn btn-sm btn-danger rounded-pill px-3 py-1.5 fw-bold w-100 shadow-2xs text-white"
                               style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D', fontSize: '12px' }}
                             >
                               Start Preparing
@@ -827,8 +810,13 @@ export const Kitchen = () => {
 
                       return (
                         <div key={ord.id} className="card border rounded-3 p-3 bg-white shadow-2xs text-start" style={{ borderColor: '#E2E8F0' }}>
-                          <div className="d-flex align-items-center justify-content-between mb-2">
-                            <span className="fw-bold text-dark fs-6">#{formatOrderDisplayNumber(ord, ord.id)}</span>
+                          <div className="d-flex align-items-start justify-content-between mb-2">
+                            <div>
+                              <span className="fw-bold text-dark fs-6">#{formatOrderDisplayNumber(ord, ord.id)}</span>
+                              <div className="text-muted small" style={{ fontSize: '11px' }}>
+                                Branch: {getBranchLabel(ord)}
+                              </div>
+                            </div>
                             <span className="text-muted small" style={{ fontSize: '11px' }}>{ord.time || '5 mins ago'}</span>
                           </div>
 
@@ -948,8 +936,13 @@ export const Kitchen = () => {
 
                       return (
                         <div key={ord.id} className="card border rounded-3 p-3 bg-white shadow-2xs text-start" style={{ borderColor: '#E2E8F0' }}>
-                          <div className="d-flex align-items-center justify-content-between mb-2">
-                            <span className="fw-bold text-dark fs-6">#{formatOrderDisplayNumber(ord, ord.id)}</span>
+                          <div className="d-flex align-items-start justify-content-between mb-2">
+                            <div>
+                              <span className="fw-bold text-dark fs-6">#{formatOrderDisplayNumber(ord, ord.id)}</span>
+                              <div className="text-muted small" style={{ fontSize: '11px' }}>
+                                Branch: {getBranchLabel(ord)}
+                              </div>
+                            </div>
                             <span className="text-muted small" style={{ fontSize: '11px' }}>{ord.time || '2 mins ago'}</span>
                           </div>
 
@@ -1069,8 +1062,13 @@ export const Kitchen = () => {
 
                       return (
                         <div key={ord.id} className="card border rounded-3 p-3 bg-white shadow-2xs text-start" style={{ borderColor: '#E2E8F0' }}>
-                          <div className="d-flex align-items-center justify-content-between mb-2">
-                            <span className="fw-bold text-dark fs-6">#{formatOrderDisplayNumber(ord, ord.id)}</span>
+                          <div className="d-flex align-items-start justify-content-between mb-2">
+                            <div>
+                              <span className="fw-bold text-dark fs-6">#{formatOrderDisplayNumber(ord, ord.id)}</span>
+                              <div className="text-muted small" style={{ fontSize: '11px' }}>
+                                Branch: {getBranchLabel(ord)}
+                              </div>
+                            </div>
                             <span className="badge rounded-pill px-2.5 py-0.5 fw-semibold" style={{ backgroundColor: '#DCFCE7', color: '#16A34A', fontSize: '10.5px' }}>
                               Completed
                             </span>
@@ -1139,18 +1137,6 @@ export const Kitchen = () => {
                             <span className="fw-bold fs-6" style={{ color: '#16A34A' }}>
                               ₹{(Number(ord.total_amount || ord.total || 0)).toFixed(2)}
                             </span>
-                          </div>
-
-                          <div className="d-flex align-items-center justify-content-end gap-2 pt-2 mt-2 border-top" style={{ borderColor: '#F1F5F9' }}>
-                            <button
-                              type="button"
-                              onClick={() => setEBillOrder(ord)}
-                              className="btn btn-sm bg-white rounded-pill px-3 py-1.5 fw-bold w-100 shadow-2xs"
-                              style={{ border: '1px solid #16A34A', color: '#16A34A', fontSize: '12px' }}
-                            >
-                              <FiFileText size={13} className="me-1" />
-                              View Bill
-                            </button>
                           </div>
                         </div>
                       );

@@ -59,6 +59,7 @@ export const OrderProvider = ({ children }) => {
     const now = Date.now();
     // In-flight & rapid duplicate protection: if identical branch/user fetched in last 600ms without explicit showLoading, skip
     if (!showLoading && fetchKey === lastFetchParamsRef.current && (now - lastFetchTimeRef.current < 600)) {
+      setLoading(false);
       return;
     }
 
@@ -75,7 +76,8 @@ export const OrderProvider = ({ children }) => {
           if (stored) currentUser = JSON.parse(stored);
         } catch {}
       }
-      const isEmployee = currentUser?.role === 'employee' || ['STAFF', 'CHEF', 'CASHIER'].includes(currentUser?.backendRole || currentUser?.role);
+      const isChef = currentUser?.backendRole === 'CHEF' || /chef|cook/i.test(currentUser?.jobTitle || '') || /kitchen/i.test(currentUser?.department || '');
+      const isEmployee = !isChef && (currentUser?.role === 'employee' || ['STAFF', 'CASHIER'].includes(currentUser?.backendRole || currentUser?.role));
       const data = await listOrdersForUi({
         ...(isEmployee ? { mine: true } : {}),
         branchId: currentBranch || undefined,
@@ -187,13 +189,41 @@ export const OrderProvider = ({ children }) => {
     }
     try {
       return startOrderEvents((type) => {
-        if (type === 'open' && staffHasSession()) loadStaffOrdersRef.current(false);
+        if (type === 'open' && staffHasSession()) {
+          try {
+            loadStaffOrdersRef.current(false).catch((err) => {
+              console.warn('Socket order refresh error (handled):', err);
+            });
+          } catch (err) {
+            console.warn('Socket trigger error (handled):', err);
+          }
+        }
       });
     } catch (err) {
       console.warn('Failed to start order events socket:', err);
       return undefined;
     }
   }, [isAuthenticated, user?.id]);
+
+  // Background polling to ensure latest persisted DB state across all operational workflows
+  useEffect(() => {
+    if (!staffHasSession()) return undefined;
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadStaffOrdersRef.current(false).catch(() => {});
+      }
+    }, 6000);
+    const handleFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadStaffOrdersRef.current(false).catch(() => {});
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [loadStaffOrders]);
 
   const updateStatus = async (id, status, reason) => {
     const key = String(id);

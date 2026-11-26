@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import AdminLayout from '../../components/layout/AdminLayout';
 import Loader from '../../components/common/Loader';
@@ -13,6 +13,7 @@ import { productService } from '../../services/productService';
 import { menuService } from '../../services/menuService';
 import { couponService } from '../../services/couponService';
 import { branchService } from '../../services/branchService';
+import { useBranch } from '../../context/BranchContext';
 import { currentBranchId, createAssistedOrder, getPricingQuote, staffJson } from '../../services/adminApi';
 import { orderService } from '../../services/orderService';
 import { notifyOrderCreated } from '../../services/notificationService';
@@ -28,7 +29,8 @@ import {
   FiSearch, FiX, FiPlus, FiMinus, FiTrash2, FiShoppingBag, 
   FiLayers, FiTag, FiCheck, FiDollarSign, FiClock, FiPercent,
   FiPrinter, FiUser, FiPhone, FiAlertCircle, FiRefreshCw, FiChevronLeft,
-  FiCreditCard, FiGrid, FiList, FiSave, FiShoppingCart, FiEdit2, FiCoffee
+  FiCreditCard, FiGrid, FiList, FiSave, FiShoppingCart, FiEdit2, FiCoffee,
+  FiChevronDown, FiChevronRight
 } from 'react-icons/fi';
 import { getShortTableNumber } from '../../components/tables/TableCard';
 
@@ -41,6 +43,7 @@ export const Pos = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { selectedBranch: globalBranch, branches: contextBranches } = useBranch();
   const isAdmin = user?.role === 'admin';
 
   // Loading & Data State
@@ -48,6 +51,13 @@ export const Pos = () => {
   const [branches, setBranches] = useState([]);
   const [selectedBranchId, setSelectedBranchId] = useState(null);
   const [tables, setTables] = useState([]);
+
+  const currentGlobalBranchName = useMemo(() => {
+    if (!globalBranch || globalBranch === 'ALL') return 'All Branches';
+    const allBranchesList = (contextBranches && contextBranches.length > 0) ? contextBranches : branches;
+    const match = (allBranchesList || []).find(b => String(b.id) === String(globalBranch));
+    return match?.name || `Branch #${globalBranch}`;
+  }, [globalBranch, contextBranches, branches]);
   const [tablesLoading, setTablesLoading] = useState(false);
   const [tablesError, setTablesError] = useState(null);
   const [dishes, setDishes] = useState([]);
@@ -67,92 +77,88 @@ export const Pos = () => {
   const [availabilityFilter, setAvailabilityFilter] = useState('ALL'); // 'ALL' | 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK'
   const [posViewMode, setPosViewMode] = useState('grid');
 
-  // POS Order State
+  // POS Order State & Sprint I.4 Employee Scoped Draft Resolution
   const typeParam = (searchParams.get('type') || '').toLowerCase();
   const initialType = typeParam === 'takeaway' ? 'TAKEAWAY' : (typeParam === 'self_service' || typeParam === 'selfservice') ? 'SELF_SERVICE' : 'DINE_IN';
-  const [orderType, setOrderType] = useState(() => {
+
+  const loadEmployeeDraft = useCallback(() => {
+    let empId = user?.id;
+    if (!empId) {
+      try {
+        const authData = localStorage.getItem('foodie_auth_admin') || sessionStorage.getItem('foodie_auth_admin');
+        if (authData) empId = JSON.parse(authData)?.user?.id;
+      } catch (e) {}
+    }
+    if (!empId) return null;
+    const bId = selectedBranchId || globalBranch || (typeof window !== 'undefined' ? localStorage.getItem('foodie_admin_selected_branch') : null) || 'ALL';
+    const key = `foodie_pos_draft_${empId}_${bId}`;
     try {
-      const stored = sessionStorage.getItem('foodie_pos_cart');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed?.orderType) return parsed.orderType;
+      const raw = localStorage.getItem(key) || sessionStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (String(parsed?.employeeId) === String(empId)) {
+          return parsed;
+        }
       }
     } catch (e) {}
+    return null;
+  }, [user?.id, selectedBranchId, globalBranch]);
+
+  const initialDraft = useMemo(() => loadEmployeeDraft(), [loadEmployeeDraft]);
+
+  const [orderType, setOrderType] = useState(() => {
+    if (initialDraft?.orderType) return initialDraft.orderType;
     return initialType;
   });
+
   const [selectedTable, setSelectedTable] = useState(() => {
-    try {
-      const stored = sessionStorage.getItem('foodie_pos_cart');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed?.table) return parsed.table;
-      }
-    } catch (e) {}
+    if (initialDraft?.table) return initialDraft.table;
     return null;
   });
+
   const [customerPhone, setCustomerPhone] = useState(() => {
-    try {
-      const stored = sessionStorage.getItem('foodie_pos_cart');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed?.customerPhone) return parsed.customerPhone;
-      }
-    } catch (e) {}
-    return '';
+    return initialDraft?.customerPhone || '';
   });
+
   const [customerName, setCustomerName] = useState(() => {
-    try {
-      const stored = sessionStorage.getItem('foodie_pos_cart');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed?.customerName) return parsed.customerName;
-      }
-    } catch (e) {}
-    return '';
+    return initialDraft?.customerName || '';
   });
+
   const [cartItems, setCartItems] = useState(() => {
-    try {
-      const stored = sessionStorage.getItem('foodie_pos_cart');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed?.items)) return parsed.items;
-      }
-    } catch (e) {
-      console.warn('Failed to parse cached POS cart:', e);
-    }
+    if (Array.isArray(initialDraft?.items)) return initialDraft.items;
     return [];
   });
+
   const [appliedCoupon, setAppliedCoupon] = useState(() => {
-    try {
-      const stored = sessionStorage.getItem('foodie_pos_cart');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed?.coupon) return parsed.coupon;
-      }
-    } catch (e) {
-      console.warn('Failed to parse cached POS coupon:', e);
-    }
-    return null;
+    return initialDraft?.coupon || null;
   });
+
   const [couponCodeInput, setCouponCodeInput] = useState('');
   const [couponError, setCouponError] = useState('');
   const userDismissedCouponRef = useRef(false);
   const [hasSavedCart, setHasSavedCart] = useState(() => {
-    try {
-      const stored = sessionStorage.getItem('foodie_pos_cart');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        return Array.isArray(parsed?.items) && parsed.items.length > 0;
-      }
-    } catch (e) { }
-    return false;
+    return Boolean(initialDraft?.items && initialDraft.items.length > 0);
   });
 
-  // Sync cart state automatically to sessionStorage
+  // Sprint I.4: Automatically sync employee-scoped draft
   useEffect(() => {
+    let empId = user?.id;
+    if (!empId) {
+      try {
+        const authData = localStorage.getItem('foodie_auth_admin') || sessionStorage.getItem('foodie_auth_admin');
+        if (authData) empId = JSON.parse(authData)?.user?.id;
+      } catch (e) {}
+    }
+    if (!empId) return;
+
+    const currentBranch = selectedBranchId || globalBranch || 'ALL';
+    const key = `foodie_pos_draft_${empId}_${currentBranch}`;
+
     try {
-      if (cartItems.length > 0) {
+      if (cartItems.length > 0 || (orderType === 'DINE_IN' && selectedTable)) {
         const payload = {
+          employeeId: empId,
+          branchId: currentBranch,
           items: cartItems,
           orderType,
           coupon: appliedCoupon,
@@ -160,40 +166,57 @@ export const Pos = () => {
           table: selectedTable || null,
           customerPhone,
           customerName,
-          branchId: selectedBranchId,
           timestamp: Date.now(),
         };
-        sessionStorage.setItem('foodie_pos_cart', JSON.stringify(payload));
+        localStorage.setItem(key, JSON.stringify(payload));
+        sessionStorage.setItem(key, JSON.stringify(payload));
         setHasSavedCart(true);
       } else {
-        sessionStorage.removeItem('foodie_pos_cart');
+        localStorage.removeItem(key);
+        sessionStorage.removeItem(key);
         setHasSavedCart(false);
       }
     } catch (e) {
-      console.warn('Failed to save POS cart to sessionStorage:', e);
+      console.warn('Failed to save POS draft:', e);
     }
-  }, [cartItems, orderType, appliedCoupon, selectedTable, customerPhone, customerName, selectedBranchId]);
+  }, [user?.id, selectedBranchId, globalBranch, cartItems, orderType, appliedCoupon, selectedTable, customerPhone, customerName]);
+
+  // Sprint I.9: Purge draft when order is confirmed, completed, cancelled, or paid
+  const purgeDraft = useCallback(() => {
+    let empId = user?.id;
+    if (!empId) {
+      try {
+        const authData = localStorage.getItem('foodie_auth_admin') || sessionStorage.getItem('foodie_auth_admin');
+        if (authData) empId = JSON.parse(authData)?.user?.id;
+      } catch (e) {}
+    }
+    const currentBranch = selectedBranchId || globalBranch || 'ALL';
+    if (empId) {
+      const key = `foodie_pos_draft_${empId}_${currentBranch}`;
+      try {
+        localStorage.removeItem(key);
+        sessionStorage.removeItem(key);
+      } catch (e) {}
+    }
+    try {
+      sessionStorage.removeItem('foodie_pos_cart');
+    } catch (e) {}
+    setHasSavedCart(false);
+  }, [user?.id, selectedBranchId, globalBranch]);
 
   const handleContinueSavedCart = () => {
-    try {
-      const stored = sessionStorage.getItem('foodie_pos_cart');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed?.items) && parsed.items.length > 0) {
-          setCartItems(parsed.items);
-          if (parsed.orderType) setOrderType(parsed.orderType);
-          if (parsed.coupon) setAppliedCoupon(parsed.coupon);
-          if (parsed.customerPhone) setCustomerPhone(parsed.customerPhone);
-          if (parsed.customerName) setCustomerName(parsed.customerName);
-          if (parsed.tableId && tables && tables.length > 0) {
-            const tbl = tables.find(t => String(t.id) === String(parsed.tableId));
-            if (tbl) setSelectedTable(tbl);
-          }
-          setToast({ show: true, message: 'Saved cart restored successfully.', type: 'info' });
-        }
+    const draft = loadEmployeeDraft();
+    if (draft && Array.isArray(draft.items) && draft.items.length > 0) {
+      setCartItems(draft.items);
+      if (draft.orderType) setOrderType(draft.orderType);
+      if (draft.coupon) setAppliedCoupon(draft.coupon);
+      if (draft.customerPhone) setCustomerPhone(draft.customerPhone);
+      if (draft.customerName) setCustomerName(draft.customerName);
+      if (draft.tableId && tables && tables.length > 0) {
+        const tbl = tables.find(t => String(t.id) === String(draft.tableId));
+        if (tbl) setSelectedTable(tbl);
       }
-    } catch (e) {
-      console.warn('Failed to restore saved cart:', e);
+      setToast({ show: true, message: 'Saved draft restored successfully.', type: 'info' });
     }
   };
 
@@ -228,6 +251,15 @@ export const Pos = () => {
   const [orderError, setOrderError] = useState('');
   const [toast, setToast] = useState({ show: false, message: '', type: 'remove' });
   const [placedOrder, setPlacedOrder] = useState(null);
+
+  // Auto-dismiss placed order notification after 5 seconds
+  useEffect(() => {
+    if (!placedOrder) return;
+    const timer = setTimeout(() => {
+      setPlacedOrder(null);
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [placedOrder]);
   const [viewingEBill, setViewingEBill] = useState(null);
   const [mobilePosTab, setMobilePosTab] = useState('menu'); // 'menu' | 'order'
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' ? window.innerWidth < 992 : false);
@@ -257,13 +289,10 @@ export const Pos = () => {
         if (user?.role === 'employee' && user?.branchId) {
           branchId = Number(user.branchId);
         } else {
-          try {
-            branchId = await currentBranchId();
-          } catch {
-            branchId = branchList[0]?.id || 1;
-          }
+          const currentGlobal = globalBranch || (typeof window !== 'undefined' ? localStorage.getItem('foodie_admin_selected_branch') : null) || 'ALL';
+          branchId = currentGlobal === 'ALL' ? 'ALL' : Number(currentGlobal);
         }
-        setSelectedBranchId(Number(branchId));
+        setSelectedBranchId(branchId);
       } catch (err) {
         console.error('Failed to init branches in POS:', err);
       }
@@ -274,22 +303,22 @@ export const Pos = () => {
 
   // Synchronize POS working branch when Super Admin switches global branch context
   useEffect(() => {
+    if (user?.role === 'employee' && user?.branchId) return;
+    if (globalBranch) {
+      const nextVal = globalBranch === 'ALL' ? 'ALL' : Number(globalBranch);
+      if (nextVal !== selectedBranchId) {
+        setSelectedBranchId(nextVal);
+      }
+    }
+  }, [globalBranch, user?.role, user?.branchId, selectedBranchId]);
+
+  useEffect(() => {
     const handleBranchSync = async (e) => {
       if (user?.role === 'employee' && user?.branchId) return;
       const rawBranch = e?.detail?.branchId;
-      let targetId = null;
-      if (!rawBranch || rawBranch === 'ALL') {
-        try {
-          const { currentBranchId } = await import('../../services/adminApi');
-          targetId = await currentBranchId();
-        } catch {
-          targetId = branches[0]?.id || 1;
-        }
-      } else {
-        targetId = Number(rawBranch);
-      }
-      if (targetId && Number(targetId) !== Number(selectedBranchId)) {
-        setSelectedBranchId(Number(targetId));
+      const targetVal = (!rawBranch || rawBranch === 'ALL') ? 'ALL' : Number(rawBranch);
+      if (targetVal !== selectedBranchId) {
+        setSelectedBranchId(targetVal);
       }
     };
     window.addEventListener('foodie_branch_selected', handleBranchSync);
@@ -514,7 +543,7 @@ export const Pos = () => {
       const filteredTables = Array.isArray(tableList) 
         ? tableList.filter(t => {
             const tBranch = t.branch?.id || t.branch || t.branch_id;
-            return !branchId || String(tBranch) === String(branchId);
+            return !branchId || branchId === 'ALL' || String(tBranch) === String(branchId);
           })
         : [];
       setTables(filteredTables);
@@ -755,9 +784,21 @@ export const Pos = () => {
 
   // Select Table for Dine-In
   const handleSelectTable = (table) => {
-    if (!table.is_active) {
+    if (table.is_active === false) {
       window.alert('This table is inactive.');
       return;
+    }
+    // Cross-branch validation: Table must match active cart branch
+    const cartBranch = getCartBranch();
+    const activeCartBranchId = cartBranch;
+    if (activeCartBranchId) {
+      const tblBranchId = String(table.branch?.id !== undefined ? table.branch.id : (table.branch_id !== undefined ? table.branch_id : table.branch || ''));
+      if (tblBranchId && tblBranchId !== String(activeCartBranchId)) {
+        const currentBranchObj = (branches || []).find(b => String(b.id) === String(activeCartBranchId));
+        const currentBranchName = currentBranchObj?.name || `Branch ${activeCartBranchId}`;
+        window.alert(`This table belongs to a different branch. Your active cart contains items from ${currentBranchName}.`);
+        return;
+      }
     }
     const isOccupied = table.status === 'Occupied' || Boolean(table.is_occupied) || table.status === 'Reserved';
     if (isOccupied) {
@@ -770,31 +811,44 @@ export const Pos = () => {
       return;
     }
     setSelectedTable(table);
+    previouslySelectedTableRef.current = table;
     setOrderType('DINE_IN');
     setShowTablePicker(false);
     setOrderError('');
-    setSearchParams({ table: table.id }, { replace: true });
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.set('table', table.id);
+      return next;
+    }, { replace: true });
   };
 
-  // Check available food types in dishes
+  // Check available food types in dishes for the selected category (REQ-06)
   const { hasVeg, hasNonVeg, hasVegan } = useMemo(() => {
     let veg = false;
     let nonVeg = false;
     let vegan = false;
-    for (const d of dishes) {
+    const categoryDishes = selectedCategory === 'ALL'
+      ? dishes
+      : dishes.filter(d => (d.category || '').trim().toLowerCase() === selectedCategory.trim().toLowerCase());
+
+    for (const d of categoryDishes) {
       const ft = normalizeFoodType(d.foodType || d.type || (d.is_veg === false || d.is_veg === 'false' ? 'non-veg' : 'veg'));
       if (ft === 'veg') veg = true;
       if (ft === 'non-veg') nonVeg = true;
       if (ft === 'vegan') vegan = true;
     }
     return { hasVeg: veg, hasNonVeg: nonVeg, hasVegan: vegan };
-  }, [dishes]);
+  }, [dishes, selectedCategory]);
 
-  // Reset active food type filter if matching dishes no longer exist
+  // Reset active food type filter if matching dishes no longer exist in selected category
   useEffect(() => {
     setFoodTypeFilter((prev) => {
       let changed = false;
       const next = { ...prev };
+      if (!hasVeg && next.veg) {
+        next.veg = false;
+        changed = true;
+      }
       if (!hasNonVeg && next['non-veg']) {
         next['non-veg'] = false;
         changed = true;
@@ -805,7 +859,7 @@ export const Pos = () => {
       }
       return changed ? next : prev;
     });
-  }, [hasNonVeg, hasVegan]);
+  }, [hasVeg, hasNonVeg, hasVegan]);
 
   // Food Type Toggle
   const toggleFoodType = (type) => {
@@ -887,6 +941,128 @@ export const Pos = () => {
     });
   }, [dishes, searchQuery, selectedCategory, selectedCategories, selectedFoodType, foodTypeFilter, availabilityFilter]);
 
+  // Branch Accordion State and Grouping for 'All Branches' View
+  const isAllBranchesMode = Boolean(selectedBranchId === 'ALL' || globalBranch === 'ALL');
+  const [expandedBranches, setExpandedBranches] = useState({});
+  const [expandedCategories, setExpandedCategories] = useState({});
+  const [branchSearch, setBranchSearch] = useState({});
+  const [branchStatusFilter, setBranchStatusFilter] = useState({});
+  const [branchFoodTypeFilter, setBranchFoodTypeFilter] = useState({});
+  const [branchSelectedCategory, setBranchSelectedCategory] = useState({});
+
+  const toggleBranchAccordion = (bId) => {
+    setExpandedBranches(prev => ({
+      [String(bId)]: !prev[String(bId)]
+    }));
+  };
+
+  const isBranchExpanded = (bId) => {
+    return Boolean(expandedBranches[String(bId)]);
+  };
+
+  const toggleCategoryAccordion = (bId, catName) => {
+    const key = `${bId}_${catName}`;
+    setExpandedCategories(prev => ({
+      ...prev,
+      [key]: prev[key] === undefined ? false : !prev[key]
+    }));
+  };
+
+  const isCategoryExpanded = (bId, catName) => {
+    const key = `${bId}_${catName}`;
+    return expandedCategories[key] !== false;
+  };
+
+  const branchAccordionData = useMemo(() => {
+    if (!isAllBranchesMode) return [];
+    const map = new Map();
+    (branches || []).forEach(b => {
+      map.set(String(b.id), {
+        branch: b,
+        branchId: b.id,
+        branchName: b.name || `Branch ${b.id}`,
+        dishes: [],
+        categories: []
+      });
+    });
+
+    (dishes || []).forEach(d => {
+      const bId = String(d.branch?.id || d.branch_id || d.branchId || d.branch || (branches[0]?.id) || '1');
+      if (!map.has(bId)) {
+        const found = (branches || []).find(b => String(b.id) === bId);
+        map.set(bId, {
+          branch: found || { id: bId, name: `Branch ${bId}` },
+          branchId: bId,
+          branchName: found?.name || `Branch ${bId}`,
+          dishes: [],
+          categories: []
+        });
+      }
+      map.get(bId).dishes.push(d);
+    });
+
+    let groups = Array.from(map.values()).filter(g => g.dishes.length > 0);
+    groups.sort((a, b) => (a.branchName || '').localeCompare(b.branchName || ''));
+
+    groups.forEach(g => {
+      const catMap = new Map();
+      g.dishes.forEach(d => {
+        const cName = d.category || 'General';
+        if (!catMap.has(cName)) {
+          catMap.set(cName, []);
+        }
+        catMap.get(cName).push(d);
+      });
+      g.categories = Array.from(catMap.entries()).map(([name, catDishes]) => ({
+        name,
+        dishes: catDishes
+      }));
+      g.categories.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    });
+    return groups;
+  }, [isAllBranchesMode, branches, dishes]);
+
+  // Auto-open requested branch (via query param) or first branch containing dishes
+  useEffect(() => {
+    if (!isAllBranchesMode || branchAccordionData.length === 0) return;
+    const branchParam = searchParams.get('branch');
+    if (branchParam) {
+      const matched = branchAccordionData.find(g => String(g.branchId) === String(branchParam));
+      if (matched) {
+        setExpandedBranches({ [String(matched.branchId)]: true });
+        return;
+      }
+    }
+    setExpandedBranches(prev => {
+      const hasAnyExpanded = Object.values(prev).some(Boolean);
+      if (!hasAnyExpanded && branchAccordionData[0]) {
+        return { [String(branchAccordionData[0].branchId)]: true };
+      }
+      return prev;
+    });
+  }, [isAllBranchesMode, branchAccordionData, searchParams]);
+
+  // Cross-branch ordering validation: One Order = One Branch
+  const getCartBranch = () => {
+    if (!cartItems || cartItems.length === 0) return null;
+    const first = cartItems[0]?.dish;
+    return first?.branch?.id || first?.branch_id || first?.branch || null;
+  };
+
+  const validateBranchAddition = (dish) => {
+    const cartBranch = getCartBranch();
+    const incomingBranch = dish?.branch?.id || dish?.branch_id || dish?.branch || null;
+    if (cartBranch && incomingBranch && String(cartBranch) !== String(incomingBranch)) {
+      const currentBranchObj = (branches || []).find(b => String(b.id) === String(cartBranch));
+      const currentBranchName = currentBranchObj?.name || `Branch ${cartBranch}`;
+      const msg = `Current order contains items from:\n${currentBranchName}\n\nPlease complete or clear the current order before ordering from another branch.`;
+      setOrderError(msg);
+      setToast({ show: true, message: msg, type: 'remove' });
+      return false;
+    }
+    return true;
+  };
+
   // Cart Management
   const findCartIndex = (dishId, options = [], instructions = '') => {
     const optIds = (options || []).map(o => typeof o === 'object' ? o.id : o).sort().join(',');
@@ -897,7 +1073,22 @@ export const Pos = () => {
     );
   };
 
+  // Sprint I.2: Table-first validation strictly for Dine-in orders
+  const validateTableSelection = () => {
+    if (orderType === 'DINE_IN' && !selectedTable) {
+      const msg = 'Please select a table first.';
+      setOrderError(msg);
+      setToast({ show: true, message: msg, type: 'remove' });
+      setShowTablePicker(true);
+      return false;
+    }
+    return true;
+  };
+
   const handleAddDish = (dish) => {
+    if (!validateTableSelection()) return;
+    if (!validateBranchAddition(dish)) return;
+
     const isOutOfStock = 
       dish.status === 'Out of Stock' || 
       dish.status === 'OUT_OF_STOCK' || 
@@ -962,6 +1153,8 @@ export const Pos = () => {
   };
 
   const handleIncrementDish = (dish) => {
+    if (!validateTableSelection()) return;
+    if (!validateBranchAddition(dish)) return;
     setCartItems(prev => {
       let idx = -1;
       for (let i = prev.length - 1; i >= 0; i--) {
@@ -1074,6 +1267,8 @@ export const Pos = () => {
   };
 
   const handleOpenCustomize = (dish, cartIndex = -1) => {
+    if (cartIndex < 0 && !validateTableSelection()) return;
+    if (!validateBranchAddition(dish)) return;
     const existing = cartIndex >= 0 ? cartItems[cartIndex] : null;
     setCustomizingItem({
       dish,
@@ -1083,9 +1278,14 @@ export const Pos = () => {
     });
   };
 
+  const handleOpenCustomizationModal = (dish, cartIndex = -1) => {
+    handleOpenCustomize(dish, cartIndex);
+  };
+
   const handleSaveCustomization = () => {
     if (!customizingItem) return;
     const { dish, cartIndex, selectedOptions, specialInstructions } = customizingItem;
+    if (!validateBranchAddition(dish)) return;
 
     if (cartIndex >= 0) {
       setCartItems(prev => {
@@ -1327,7 +1527,9 @@ export const Pos = () => {
     }
 
     if (orderType === 'DINE_IN' && !selectedTable) {
-      setOrderError('Please select a table for Dine-In order.');
+      const msg = 'Please select a table first.';
+      setOrderError(msg);
+      setToast({ show: true, message: msg, type: 'remove' });
       setShowTablePicker(true);
       return;
     }
@@ -1341,27 +1543,12 @@ export const Pos = () => {
       }
     }
 
-    // Only validate phone when NOT continuing an existing order
-    if (!parentOrder) {
-      if (orderType !== 'SELF_SERVICE') {
-        if (!effectivePhone) {
-          setOrderError('Customer mobile number is required.');
-          return;
-        }
-        const cleanDigits = effectivePhone.replace(/\D/g, '');
-        if (cleanDigits.length < 10) {
-          setOrderError('Please enter a valid 10-digit customer mobile number.');
-          return;
-        }
-      } else {
-        // Self Service: customer mobile is optional, but if entered, must be 10 digits
-        if (effectivePhone) {
-          const cleanDigits = effectivePhone.replace(/\D/g, '');
-          if (cleanDigits.length > 0 && cleanDigits.length < 10) {
-            setOrderError('Please enter a valid 10-digit customer mobile number.');
-            return;
-          }
-        }
+    // Sprint J.1: Customer mobile is optional across all workflows
+    if (effectivePhone) {
+      const cleanDigits = effectivePhone.replace(/\D/g, '');
+      if (cleanDigits.length > 0 && cleanDigits.length < 10) {
+        setOrderError('Please enter a valid 10-digit customer mobile number or leave blank.');
+        return;
       }
     }
 
@@ -1442,6 +1629,7 @@ export const Pos = () => {
       setCustomerPhone('');
       setCustomerName('');
       setParentOrder(null);
+      purgeDraft();
       try {
         sessionStorage.removeItem('foodie_pos_cart');
       } catch (e) {}
@@ -1486,9 +1674,16 @@ export const Pos = () => {
     setCartItems([]);
     setAppliedCoupon(null);
     setParentOrder(null);
+    setSelectedTable(null);
+    previouslySelectedTableRef.current = null;
+    previousParentOrderRef.current = null;
+    setCustomerName('');
+    setCustomerPhone('');
+    setSearchParams({}, { replace: true });
     setOrderError('');
     setCouponError('');
     setShowClearConfirm(false);
+    purgeDraft();
     try {
       sessionStorage.removeItem('foodie_pos_cart');
     } catch (e) {}
@@ -1513,7 +1708,7 @@ export const Pos = () => {
             <div className="text-danger mb-3">
               <FiAlertCircle size={48} />
             </div>
-            <h5 className="fw-bold text-dark mb-2">POS Access Restricted</h5>
+            <h5 className="fw-bold text-dark mb-2">Take Order Access Restricted</h5>
             <p className="text-muted small mb-4">
               Kitchen staff and cooks are not permitted to place assisted orders. Please monitor the Kitchen Queue instead.
             </p>
@@ -1531,6 +1726,379 @@ export const Pos = () => {
       </AdminLayout>
     );
   }
+
+  const renderDishRow = (dish) => {
+    const isOutOfStock = 
+      dish.status === 'Out of Stock' || 
+      dish.status === 'OUT_OF_STOCK' || 
+      Number(dish.stock) <= 0 || 
+      dish.is_orderable === false || 
+      dish.isOrderable === false;
+    const isLowStock = !isOutOfStock && Number(dish.stock) > 0 && Number(dish.stock) <= 5;
+    const ft = normalizeFoodType(dish.foodType || dish.type);
+    const isVeg = ft === 'veg' || ft === 'vegan';
+    const originalPrice = Number(dish.price || dish.originalPrice || dish.sellingPrice || 0);
+    const finalPrice = Number(dish.sellingPrice || dish.discountPrice || originalPrice);
+    const hasDiscount = Boolean(dish.hasDiscount && originalPrice > finalPrice);
+    const discountAmount = hasDiscount ? (originalPrice - finalPrice) : 0;
+    const discountPercent = dish.discountPercent || (hasDiscount && originalPrice > 0 ? Math.round((discountAmount / originalPrice) * 100) : 0);
+    const matchingCartItems = cartItems.filter(i => String(i.dish.id) === String(dish.id));
+    const cartQty = matchingCartItems.reduce((sum, i) => sum + Number(i.quantity || 0), 0);
+    const activeCustomizations = Array.isArray(dish.customizations) ? dish.customizations.filter(c => c && c.is_active !== false && c.isActive !== false) : [];
+    const hasToppings = activeCustomizations.length > 0;
+
+    return (
+      <tr key={dish.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+        <td className="ps-3 py-2.5">
+          <div className="d-flex align-items-center gap-2">
+            <span 
+              className={`flex-shrink-0 ${isVeg ? 'veg-badge' : 'non-veg-badge'}`} 
+              style={{ width: '15px', height: '15px' }} 
+              title={isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
+            />
+            <div className="min-w-0">
+              <div className="fw-bold text-dark text-truncate" style={{ fontSize: '13px', maxWidth: '260px' }}>
+                {dish.name}
+              </div>
+              <div className="text-secondary small text-truncate" style={{ fontSize: '11px', color: '#64748B' }}>
+                {dish.category || 'General'}
+                {isAllBranchesMode && (
+                  <span className="ms-1.5 text-muted">
+                    • {dish.branch_name || dish.branch?.name || (branches || []).find(b => String(b.id) === String(dish.branch_id || dish.branch))?.name || ''}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </td>
+
+        <td className="py-2.5" style={{ fontSize: '13px' }}>
+          {hasDiscount ? (
+            <span className="text-muted text-decoration-line-through">
+              {formatCurrency(originalPrice)}
+            </span>
+          ) : (
+            <span className="text-secondary">
+              {formatCurrency(originalPrice)}
+            </span>
+          )}
+        </td>
+
+        <td className="py-2.5">
+          {hasDiscount ? (
+            <span className="badge bg-success-subtle text-success rounded-pill px-2 py-0.5 fw-semibold" style={{ fontSize: '11px' }}>
+              {discountPercent > 0 ? `${discountPercent}% OFF` : `-${formatCurrency(discountAmount)}`}
+            </span>
+          ) : (
+            <span className="text-muted small">-</span>
+          )}
+        </td>
+
+        <td className="py-2.5">
+          <span className="fw-bold" style={{ color: '#F20D2D', fontSize: '14.5px' }}>
+            {formatCurrency(finalPrice)}
+          </span>
+        </td>
+
+        <td className="py-2.5">
+          {isOutOfStock ? (
+            <span className="badge bg-danger-subtle text-danger rounded-pill px-2.5 py-1 fw-bold" style={{ fontSize: '11px' }}>
+              Out of Stock
+            </span>
+          ) : isLowStock ? (
+            <span className="badge bg-warning-subtle text-warning-emphasis rounded-pill px-2.5 py-1 fw-semibold" style={{ fontSize: '11px' }}>
+              {dish.stock} Left
+            </span>
+          ) : (
+            <span className="badge bg-success-subtle text-success rounded-pill px-2.5 py-1 fw-semibold" style={{ fontSize: '11px' }}>
+              In Stock
+            </span>
+          )}
+        </td>
+
+        <td className="text-end pe-3 py-2.5">
+          <div className="d-flex align-items-center justify-content-end gap-1.5">
+            {cartQty > 0 ? (
+              <div className="d-flex align-items-center gap-1 bg-light border rounded-pill px-1.5 py-0.5 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => handleDecrementDish(dish)}
+                  className="btn btn-sm btn-light rounded-circle p-0 d-flex align-items-center justify-content-center text-danger border"
+                  style={{ width: '24px', height: '24px', backgroundColor: '#FFFFFF' }}
+                  title="Decrease quantity"
+                  data-testid={`dish-decrement-${dish.id}`}
+                >
+                  <FiMinus size={11} />
+                </button>
+                <span className="fw-bold px-1.5 text-dark" style={{ fontSize: '12px', minWidth: '20px', textAlign: 'center' }}>
+                  {cartQty}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleIncrementDish(dish)}
+                  className="btn btn-sm btn-danger rounded-circle p-0 d-flex align-items-center justify-content-center text-white"
+                  style={{ width: '24px', height: '24px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
+                  disabled={isOutOfStock}
+                  title="Increase quantity"
+                  data-testid={`dish-increment-${dish.id}`}
+                >
+                  <FiPlus size={11} />
+                </button>
+              </div>
+            ) : hasToppings ? (
+              <button
+                type="button"
+                onClick={() => handleOpenCustomizationModal(dish)}
+                className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs"
+                style={{
+                  fontSize: '11.5px',
+                  borderColor: '#F20D2D',
+                  color: '#F20D2D',
+                  backgroundColor: '#FFFFFF'
+                }}
+                disabled={isOutOfStock}
+              >
+                Customise
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleAddDish(dish)}
+                className="btn btn-sm btn-danger rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs"
+                style={{
+                  backgroundColor: '#F20D2D',
+                  borderColor: '#F20D2D',
+                  color: '#FFFFFF',
+                  cursor: isOutOfStock ? 'not-allowed' : 'pointer',
+                  opacity: isOutOfStock ? 0.4 : 1,
+                  fontSize: '12px'
+                }}
+                disabled={isOutOfStock}
+                title={isOutOfStock ? "Out of Stock" : `Add ${dish.name} to order`}
+              >
+                <FiPlus size={13} /> Add
+              </button>
+            )}
+          </div>
+        </td>
+      </tr>
+    );
+  };
+
+  const renderDishCard = (dish, dIdx) => {
+    const isOutOfStock = 
+      dish.status === 'Out of Stock' || 
+      dish.status === 'OUT_OF_STOCK' || 
+      Number(dish.stock) <= 0 || 
+      dish.is_orderable === false || 
+      dish.isOrderable === false;
+    const isLowStock = !isOutOfStock && Number(dish.stock) > 0 && Number(dish.stock) <= 5;
+    const ft = normalizeFoodType(dish.foodType || dish.type);
+    const isVeg = ft === 'veg' || ft === 'vegan';
+
+    const matchingCartItems = cartItems.filter(i => String(i.dish.id) === String(dish.id));
+    const cartQty = matchingCartItems.reduce((sum, i) => sum + Number(i.quantity || 0), 0);
+    const activeCustomizations = Array.isArray(dish.customizations) ? dish.customizations.filter(c => c && c.is_active !== false && c.isActive !== false) : [];
+    const hasToppings = activeCustomizations.length > 0;
+
+    const isBestseller = dish.is_bestseller || dish.order_count > 40 || dIdx === 0;
+    const isPopular = !isBestseller && (dish.discountPercent > 10 || dIdx === 6);
+
+    return (
+      <div key={dish.id} className="col">
+        <div 
+          className="card h-100 border-0 shadow-xs transition-all overflow-hidden pos-dish-card"
+          style={{
+            borderRadius: '12px',
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #E2E8F0',
+            transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+            minHeight: '210px',
+            filter: isOutOfStock ? 'grayscale(100%)' : 'none',
+            opacity: isOutOfStock ? 0.75 : 1
+          }}
+        >
+          <div className="card-body p-3 d-flex flex-column h-100">
+            <div>
+              <div className="d-flex align-items-center justify-content-between mb-2">
+                <div 
+                  className="shadow-2xs d-flex align-items-center justify-content-center bg-white"
+                  style={{
+                    width: '18px',
+                    height: '18px',
+                    border: isVeg ? '1.5px solid #22c55e' : '1.5px solid #ef4444',
+                    borderRadius: '3px'
+                  }}
+                  title={isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
+                >
+                  {isVeg ? (
+                    <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e' }} />
+                  ) : (
+                    <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
+                  )}
+                </div>
+
+                {isBestseller ? (
+                  <span 
+                    className="badge rounded-pill fw-semibold shadow-2xs"
+                    style={{
+                      backgroundColor: '#FEE2E2',
+                      color: '#DC2626',
+                      fontSize: '10.5px',
+                      padding: '2px 8px'
+                    }}
+                  >
+                    Bestseller
+                  </span>
+                ) : isPopular ? (
+                  <span 
+                    className="badge rounded-pill fw-semibold shadow-2xs"
+                    style={{
+                      backgroundColor: '#FEF3C7',
+                      color: '#D97706',
+                      fontSize: '10.5px',
+                      padding: '2px 8px'
+                    }}
+                  >
+                    Popular
+                  </span>
+                ) : null}
+              </div>
+              <div style={{ minHeight: '42px', maxHeight: '42px', overflow: 'hidden' }}>
+                <h6
+                  className="fw-bold text-dark mb-0"
+                  title={dish.name}
+                  style={{
+                    fontSize: '14.5px',
+                    lineHeight: '1.3',
+                    display: '-webkit-box',
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {dish.name}
+                </h6>
+              </div>
+              <div className="text-secondary small mt-0.5 text-truncate d-flex align-items-center justify-content-between" style={{ fontSize: '12px', color: '#64748B', minHeight: '18px' }}>
+                <span>{dish.category || 'General'}</span>
+                {isAllBranchesMode && (
+                  <span className="badge bg-light text-secondary border px-1.5 py-0.5 rounded" style={{ fontSize: '10.5px' }}>
+                    {dish.branch_name || dish.branch?.name || (branches || []).find(b => String(b.id) === String(dish.branch_id || dish.branch))?.name || ''}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-auto pt-2">
+              <div className="d-flex align-items-baseline gap-2 flex-wrap">
+                {dish.hasDiscount && dish.price > (dish.sellingPrice || dish.price) ? (
+                  <>
+                    <span className="fw-bold" style={{ color: '#F20D2D', fontSize: '16.5px' }}>
+                      {formatCurrency(dish.sellingPrice || dish.price)}
+                    </span>
+                    <span className="text-muted text-decoration-line-through small ms-1" style={{ fontSize: '13px', color: '#94A3B8' }}>
+                      {formatCurrency(dish.price)}
+                    </span>
+                  </>
+                ) : (
+                  <span className="fw-bold" style={{ color: '#F20D2D', fontSize: '16.5px' }}>
+                    {formatCurrency(dish.sellingPrice || dish.price)}
+                  </span>
+                )}
+              </div>
+
+              <div className="d-inline-flex align-items-center mt-1" style={{ gap: '6px' }} title={isOutOfStock ? 'Out of Stock' : isLowStock ? 'Low Stock' : 'In Stock'}>
+                <span 
+                  style={{ 
+                    width: '6px', 
+                    height: '6px', 
+                    borderRadius: '50%', 
+                    backgroundColor: isOutOfStock ? '#DC2626' : isLowStock ? '#D97706' : '#16A34A' 
+                  }} 
+                />
+                <span 
+                  className="small fw-semibold" 
+                  style={{ 
+                    fontSize: '11px', 
+                    color: isOutOfStock ? '#DC2626' : isLowStock ? '#D97706' : '#16A34A' 
+                  }}
+                >
+                  {isOutOfStock ? 'Out of Stock' : isLowStock ? `${dish.stock} Left` : 'In Stock'}
+                </span>
+              </div>
+
+              <div className="d-flex align-items-center justify-content-between pt-2 mt-2 border-top border-light-subtle">
+                {cartQty > 0 ? (
+                  <div className="d-flex align-items-center justify-content-between w-100 bg-light border rounded-pill p-1 shadow-2xs">
+                    <button
+                      type="button"
+                      onClick={() => handleDecrementDish(dish)}
+                      className="btn btn-sm btn-light rounded-circle p-0 d-flex align-items-center justify-content-center text-danger border"
+                      style={{ width: '28px', height: '28px', backgroundColor: '#FFFFFF' }}
+                      title="Decrease quantity"
+                      data-testid={`dish-card-decrement-${dish.id}`}
+                    >
+                      <FiMinus size={13} />
+                    </button>
+                    <span className="fw-bold text-dark px-2" style={{ fontSize: '13px' }}>
+                      {cartQty}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleIncrementDish(dish)}
+                      className="btn btn-sm btn-danger rounded-circle p-0 d-flex align-items-center justify-content-center text-white"
+                      style={{ width: '28px', height: '28px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
+                      disabled={isOutOfStock}
+                      title="Increase quantity"
+                      data-testid={`dish-card-increment-${dish.id}`}
+                    >
+                      <FiPlus size={13} />
+                    </button>
+                  </div>
+                ) : hasToppings ? (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCustomizationModal(dish)}
+                    className="btn btn-sm w-100 rounded-pill fw-semibold py-1.5 shadow-2xs transition-all"
+                    style={{
+                      border: '1.5px solid #F20D2D',
+                      backgroundColor: '#FFFFFF',
+                      color: '#F20D2D',
+                      fontSize: '12px',
+                      whiteSpace: 'nowrap'
+                    }}
+                    disabled={isOutOfStock}
+                  >
+                    Customise
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleAddDish(dish)}
+                    className="btn btn-sm btn-danger w-100 rounded-pill fw-bold py-1.5 shadow-2xs d-flex align-items-center justify-content-center gap-1.5 transition-all"
+                    style={{
+                      backgroundColor: '#F20D2D',
+                      borderColor: '#F20D2D',
+                      color: '#FFFFFF',
+                      cursor: isOutOfStock ? 'not-allowed' : 'pointer',
+                      opacity: isOutOfStock ? 0.4 : 1,
+                      fontSize: '12px',
+                      whiteSpace: 'nowrap'
+                    }}
+                    disabled={isOutOfStock}
+                    title={isOutOfStock ? "Out of Stock" : `Add ${dish.name} to order`}
+                  >
+                    <FiPlus size={14} /> Add
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <AdminLayout fullHeight={true} contentClassName="p-0 d-flex flex-column flex-grow-1 overflow-hidden">
@@ -1595,18 +2163,28 @@ export const Pos = () => {
                 </button>
                 <div>
                   <h4 className="fw-bold text-dark mb-0" style={{ fontSize: '24px', letterSpacing: '-0.3px' }}>
-                    POS / Take Order
+                    Take Order
                   </h4>
-                  <p className="text-secondary small mb-0 mt-0.5" style={{ fontSize: '13px', color: '#64748B' }}>
-                    Create a new order for dine-in or takeaway
-                  </p>
+                  <div className="d-flex align-items-center gap-2 mt-0.5">
+                    {!isAllBranchesMode && (
+                      <>
+                        <span className="fw-semibold text-danger" style={{ fontSize: '13px' }}>
+                          Current Branch: {currentGlobalBranchName}
+                        </span>
+                        <span className="text-muted d-none d-sm-inline" style={{ fontSize: '12px' }}>•</span>
+                      </>
+                    )}
+                    <span className="text-secondary small d-none d-sm-inline" style={{ fontSize: '12.5px', color: '#64748B' }}>
+                      Create a new order for dine-in or takeaway
+                    </span>
+                  </div>
                 </div>
 
 
               </div>
 
               {/* Search dishes input & Availability dropdown aligned to the right (Hidden when no dishes in branch per Bug 4) */}
-              {dishes.length > 0 && (
+              {!isAllBranchesMode && dishes.length > 0 && (
                 <div className="d-flex align-items-center gap-2">
                   <div className="position-relative" style={{ width: '280px', maxWidth: '100%' }}>
                     <FiSearch 
@@ -1664,8 +2242,10 @@ export const Pos = () => {
               )}
             </div>
 
+            {/* SPRINT 7.2: Yellow Dine-In banner removed per Section 1.1 */}
+
             {/* 2. Category Selectable Buttons with Icon and Category Name (Hidden when no dishes per Bug 4) */}
-            {dishes.length > 0 && (
+            {!isAllBranchesMode && dishes.length > 0 && (
               <div className="d-flex align-items-center gap-2 overflow-x-auto pb-2 scrollbar-hidden mb-3">
                 {/* All Categories Button */}
                 <button
@@ -1731,7 +2311,7 @@ export const Pos = () => {
             )}
 
             {/* 3. Filter Toolbar Row: Food Type (Hidden when no dishes per Bug 4) */}
-            {dishes.length > 0 && (
+            {!isAllBranchesMode && dishes.length > 0 && (
               <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
                 <div className="d-flex align-items-center gap-2 flex-wrap">
                   <span className="small fw-bold text-secondary me-1" style={{ fontSize: '12px' }}>Food Type:</span>
@@ -1751,44 +2331,50 @@ export const Pos = () => {
                       <FiGrid size={15} />
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setFoodTypeFilter(prev => ({ ...prev, veg: !prev.veg }))}
-                      className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
-                        foodTypeFilter.veg ? 'btn-success text-white shadow-xs' : 'btn-light'
-                      }`}
-                      style={{ width: '32px', height: '32px' }}
-                      title="Vegetarian"
-                      aria-label="Vegetarian"
-                    >
-                      <span className="veg-badge" style={{ width: '15px', height: '15px' }}></span>
-                    </button>
+                    {hasVeg && (
+                      <button
+                        type="button"
+                        onClick={() => setFoodTypeFilter(prev => ({ ...prev, veg: !prev.veg }))}
+                        className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
+                          foodTypeFilter.veg ? 'btn-success text-white shadow-xs' : 'btn-light'
+                        }`}
+                        style={{ width: '32px', height: '32px' }}
+                        title="Vegetarian"
+                        aria-label="Vegetarian"
+                      >
+                        <span className="veg-badge" style={{ width: '15px', height: '15px' }}></span>
+                      </button>
+                    )}
 
-                    <button
-                      type="button"
-                      onClick={() => setFoodTypeFilter(prev => ({ ...prev, 'non-veg': !prev['non-veg'] }))}
-                      className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
-                        foodTypeFilter['non-veg'] ? 'btn-danger text-white shadow-xs' : 'btn-light'
-                      }`}
-                      style={{ width: '32px', height: '32px' }}
-                      title="Non-Vegetarian"
-                      aria-label="Non-Vegetarian"
-                    >
-                      <span className="non-veg-badge" style={{ width: '15px', height: '15px' }}></span>
-                    </button>
+                    {hasNonVeg && (
+                      <button
+                        type="button"
+                        onClick={() => setFoodTypeFilter(prev => ({ ...prev, 'non-veg': !prev['non-veg'] }))}
+                        className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
+                          foodTypeFilter['non-veg'] ? 'btn-danger text-white shadow-xs' : 'btn-light'
+                        }`}
+                        style={{ width: '32px', height: '32px' }}
+                        title="Non-Vegetarian"
+                        aria-label="Non-Vegetarian"
+                      >
+                        <span className="non-veg-badge" style={{ width: '15px', height: '15px' }}></span>
+                      </button>
+                    )}
 
-                    <button
-                      type="button"
-                      onClick={() => setFoodTypeFilter(prev => ({ ...prev, vegan: !prev.vegan }))}
-                      className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
-                        foodTypeFilter.vegan ? 'btn-success text-white shadow-xs' : 'btn-light'
-                      }`}
-                      style={{ width: '32px', height: '32px' }}
-                      title="Vegan"
-                      aria-label="Vegan"
-                    >
-                      <span className="vegan-badge" style={{ width: '15px', height: '15px' }}></span>
-                    </button>
+                    {hasVegan && (
+                      <button
+                        type="button"
+                        onClick={() => setFoodTypeFilter(prev => ({ ...prev, vegan: !prev.vegan }))}
+                        className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
+                          foodTypeFilter.vegan ? 'btn-success text-white shadow-xs' : 'btn-light'
+                        }`}
+                        style={{ width: '32px', height: '32px' }}
+                        title="Vegan"
+                        aria-label="Vegan"
+                      >
+                        <span className="vegan-badge" style={{ width: '15px', height: '15px' }}></span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1828,6 +2414,358 @@ export const Pos = () => {
                 <div className="min-vh-50 d-flex align-items-center justify-content-center py-5">
                   <Loader />
                 </div>
+              ) : isAllBranchesMode ? (
+                /* ALL BRANCHES ACCORDION VIEW */
+                <div className="d-flex flex-column gap-3 pb-4">
+                  {branchAccordionData.map((group) => {
+                    const cartBranch = getCartBranch();
+                    const isLockedOut = Boolean(cartBranch && String(group.branchId) !== String(cartBranch));
+                    const isExpanded = !isLockedOut && isBranchExpanded(group.branchId);
+
+                    const handleHeaderClick = () => {
+                      if (isLockedOut) {
+                        const currentBranchObj = (branches || []).find(b => String(b.id) === String(cartBranch));
+                        const currentBranchName = currentBranchObj?.name || `Branch ${cartBranch}`;
+                        const msg = `Current order contains items from:\n${currentBranchName}\n\nPlease complete or clear the current order before ordering from another branch.`;
+                        setOrderError(msg);
+                        setToast({ show: true, message: msg, type: 'remove' });
+                        return;
+                      }
+                      toggleBranchAccordion(group.branchId);
+                    };
+
+                    return (
+                      <div 
+                        key={group.branchId} 
+                        className={`card rounded-4 border shadow-xs overflow-hidden ${isLockedOut ? 'opacity-50' : 'bg-white'}`} 
+                        style={{ 
+                          borderColor: '#E2E8F0',
+                          cursor: isLockedOut ? 'not-allowed' : 'default',
+                          backgroundColor: isLockedOut ? '#F1F5F9' : '#FFFFFF'
+                        }}
+                      >
+                        <div 
+                          className="card-header d-flex align-items-center justify-content-between p-3.5 user-select-none transition-all"
+                          onClick={handleHeaderClick}
+                          style={{ 
+                            cursor: isLockedOut ? 'not-allowed' : 'pointer', 
+                            backgroundColor: isLockedOut ? '#E2E8F0' : '#F8FAFC' 
+                          }}
+                        >
+                          <div className="d-flex align-items-center gap-2.5">
+                            <span className="text-secondary d-flex align-items-center" style={{ fontSize: '13px' }}>
+                              {isExpanded ? '▾' : '▸'}
+                            </span>
+                            <h5 className="fw-bold mb-0 text-dark">{group.branchName}</h5>
+                            <span className="badge bg-danger-subtle text-danger rounded-pill px-2.5 py-1 fw-bold" style={{ fontSize: '11px' }}>
+                              {group.dishes.length} {group.dishes.length === 1 ? 'dish' : 'dishes'}
+                            </span>
+                            {isLockedOut && (
+                              <span className="badge bg-secondary text-white rounded-pill px-2 py-0.5 fw-semibold" style={{ fontSize: '10px' }}>
+                                Locked
+                              </span>
+                            )}
+                          </div>
+                          <span className="small text-muted fw-semibold">
+                            {isLockedOut ? 'Locked' : (isExpanded ? 'Collapse ▲' : 'Expand ▼')}
+                          </span>
+                        </div>
+
+                        {isExpanded && (
+                          <div className="card-body p-3">
+                            {/* Inside expanded branch: Search & Status Filter */}
+                            <div className="d-flex align-items-center gap-2 mb-3 flex-wrap">
+                              <div className="position-relative flex-grow-1" style={{ minWidth: '220px', maxWidth: '380px' }}>
+                                <FiSearch className="position-absolute text-secondary" style={{ left: '14px', top: '12px', fontSize: '15px' }} />
+                                <input
+                                  type="text"
+                                  className="form-control rounded-pill ps-5 bg-white border shadow-xs"
+                                  style={{ height: '38px', fontSize: '13px', borderColor: '#E2E8F0' }}
+                                  placeholder="Search dishes by name or category..."
+                                  value={branchSearch[group.branchId] || ''}
+                                  onChange={(e) => setBranchSearch(prev => ({ ...prev, [group.branchId]: e.target.value }))}
+                                />
+                                {branchSearch[group.branchId] && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-link position-absolute p-0 text-muted border-0"
+                                    style={{ right: '12px', top: '9px' }}
+                                    onClick={() => setBranchSearch(prev => ({ ...prev, [group.branchId]: '' }))}
+                                  >
+                                    <FiX size={15} />
+                                  </button>
+                                )}
+                              </div>
+
+                              <select
+                                className="form-select rounded-pill shadow-xs fw-semibold border"
+                                style={{
+                                  width: 'auto',
+                                  minWidth: '130px',
+                                  height: '38px',
+                                  borderColor: '#E2E8F0',
+                                  fontSize: '12.5px',
+                                  backgroundColor: '#FFFFFF',
+                                  color: '#334155',
+                                  cursor: 'pointer'
+                                }}
+                                value={branchStatusFilter[group.branchId] || 'ALL'}
+                                onChange={(e) => setBranchStatusFilter(prev => ({ ...prev, [group.branchId]: e.target.value }))}
+                                aria-label="Filter dishes by availability"
+                              >
+                                <option value="ALL">All Status</option>
+                                <option value="IN_STOCK">In Stock</option>
+                                <option value="LOW_STOCK">Low Stock</option>
+                                <option value="OUT_OF_STOCK">Out of Stock</option>
+                              </select>
+                            </div>
+
+                            {/* Category Chips & Food Type Row */}
+                            <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                              {/* Category Chips */}
+                              <div className="d-flex align-items-center gap-2 overflow-x-auto pb-1 scrollbar-hidden">
+                                <button
+                                  type="button"
+                                  onClick={() => setBranchSelectedCategory(prev => ({ ...prev, [group.branchId]: 'ALL' }))}
+                                  className={`btn cursor-pointer text-nowrap d-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold transition-all rounded-pill ${
+                                    (!branchSelectedCategory[group.branchId] || branchSelectedCategory[group.branchId] === 'ALL')
+                                      ? 'btn-danger text-white shadow-xs'
+                                      : 'bg-white text-dark border shadow-xs'
+                                  }`}
+                                  style={{
+                                    fontSize: '12.5px',
+                                    height: '34px',
+                                    borderColor: (!branchSelectedCategory[group.branchId] || branchSelectedCategory[group.branchId] === 'ALL') ? '#F20D2D' : '#E2E8F0',
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  <span>All Dishes ({group.dishes.length})</span>
+                                </button>
+
+                                {group.categories.map((catGroup) => {
+                                  const isActive = branchSelectedCategory[group.branchId] === catGroup.name;
+                                  return (
+                                    <button
+                                      key={catGroup.name}
+                                      type="button"
+                                      onClick={() => setBranchSelectedCategory(prev => ({ ...prev, [group.branchId]: catGroup.name }))}
+                                      className={`btn cursor-pointer text-nowrap d-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold transition-all rounded-pill ${
+                                        isActive
+                                          ? 'btn-danger text-white shadow-xs'
+                                          : 'bg-white text-dark border shadow-xs'
+                                      }`}
+                                      style={{
+                                        fontSize: '12.5px',
+                                        height: '34px',
+                                        borderColor: isActive ? '#F20D2D' : '#E2E8F0',
+                                        cursor: 'pointer'
+                                      }}
+                                    >
+                                      <span>{catGroup.name} ({catGroup.dishes.length})</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {/* Food Type Filter (Icon Only Buttons) - Scoped to available types in category */}
+                              {(() => {
+                                const bSelectedCat = branchSelectedCategory[group.branchId] || 'ALL';
+                                const catScopedDishes = bSelectedCat === 'ALL'
+                                  ? group.dishes
+                                  : group.dishes.filter(d => (d.category || 'General') === bSelectedCat);
+
+                                let hasVegInScope = false;
+                                let hasNonVegInScope = false;
+                                catScopedDishes.forEach(d => {
+                                  const ft = normalizeFoodType(d.foodType || d.type || (d.is_veg === false || d.is_veg === 'false' ? 'non-veg' : 'veg'));
+                                  if (ft === 'veg' || ft === 'vegan') hasVegInScope = true;
+                                  if (ft === 'non-veg') hasNonVegInScope = true;
+                                });
+
+                                return (
+                                  <div className="d-flex align-items-center gap-2 flex-wrap">
+                                    <div className="d-flex align-items-center gap-1.5">
+                                      <span className="small text-secondary fw-semibold me-1" style={{ fontSize: '12px' }}>Food type</span>
+                                      <div className="d-inline-flex align-items-center gap-1 p-1 bg-white rounded-pill border border-light-subtle shadow-xs">
+                                        <button
+                                          type="button"
+                                          onClick={() => setBranchFoodTypeFilter(prev => ({ ...prev, [group.branchId]: 'ALL' }))}
+                                          className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
+                                            (!branchFoodTypeFilter[group.branchId] || branchFoodTypeFilter[group.branchId] === 'ALL')
+                                              ? 'btn-danger text-white shadow-xs'
+                                              : 'btn-light text-secondary'
+                                          }`}
+                                          style={{ width: '28px', height: '28px' }}
+                                          title="All Food Types"
+                                          aria-label="All Food Types"
+                                        >
+                                          <FiGrid size={13} />
+                                        </button>
+                                        {hasVegInScope && (
+                                          <button
+                                            type="button"
+                                            onClick={() => setBranchFoodTypeFilter(prev => ({ ...prev, [group.branchId]: 'VEG' }))}
+                                            className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
+                                              branchFoodTypeFilter[group.branchId] === 'VEG'
+                                                ? 'btn-success text-white shadow-xs'
+                                                : 'btn-light text-secondary'
+                                            }`}
+                                            style={{ width: '28px', height: '28px' }}
+                                            title="Vegetarian"
+                                            aria-label="Vegetarian"
+                                          >
+                                            <span className="veg-badge" style={{ width: '13px', height: '13px' }}></span>
+                                          </button>
+                                        )}
+                                        {hasNonVegInScope && (
+                                          <button
+                                            type="button"
+                                            onClick={() => setBranchFoodTypeFilter(prev => ({ ...prev, [group.branchId]: 'NON_VEG' }))}
+                                            className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
+                                              branchFoodTypeFilter[group.branchId] === 'NON_VEG'
+                                                ? 'btn-danger text-white shadow-xs'
+                                                : 'btn-light text-secondary'
+                                            }`}
+                                            style={{ width: '28px', height: '28px' }}
+                                            title="Non-Vegetarian"
+                                            aria-label="Non-Vegetarian"
+                                          >
+                                            <span className="non-veg-badge" style={{ width: '13px', height: '13px' }}></span>
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    {/* View Mode Toggle: Grid Icon (Card View) vs Table/List Icon (Table View) */}
+                                    <div className="btn-group p-1 bg-white rounded-pill border border-light-subtle shadow-xs" role="group" aria-label="Branch POS view mode">
+                                      <button
+                                        type="button"
+                                        onClick={() => setPosViewMode('grid')}
+                                        className={`btn btn-sm rounded-pill p-0 fw-bold transition-all border-0 d-inline-flex align-items-center justify-content-center ${
+                                          posViewMode === 'grid' ? 'btn-danger text-white shadow-xs' : 'text-secondary bg-transparent'
+                                        }`}
+                                        style={{ width: '32px', height: '30px' }}
+                                        title="Card View"
+                                        aria-label="Card View"
+                                      >
+                                        <FiGrid size={15} />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setPosViewMode('table')}
+                                        className={`btn btn-sm rounded-pill p-0 fw-bold transition-all border-0 d-inline-flex align-items-center justify-content-center ${
+                                          posViewMode === 'table' ? 'btn-danger text-white shadow-xs' : 'text-secondary bg-transparent'
+                                        }`}
+                                        style={{ width: '32px', height: '30px' }}
+                                        title="Table View"
+                                        aria-label="Table View"
+                                      >
+                                        <FiList size={15} />
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })()}
+                            </div>
+
+                            {/* Dishes Display */}
+                            {group.dishes.length === 0 ? (
+                              <div className="text-center py-4 text-muted small bg-light rounded-3">No dishes available for this branch.</div>
+                            ) : (
+                              (() => {
+                                const bSearch = (branchSearch[group.branchId] || '').trim().toLowerCase();
+                                const bStatus = branchStatusFilter[group.branchId] || 'ALL';
+                                const bType = branchFoodTypeFilter[group.branchId] || 'ALL';
+                                const bCat = branchSelectedCategory[group.branchId] || 'ALL';
+
+                                let visibleDishes = group.dishes;
+                                if (bCat !== 'ALL') {
+                                  visibleDishes = visibleDishes.filter(d => (d.category || 'General') === bCat);
+                                }
+                                if (bSearch) {
+                                  visibleDishes = visibleDishes.filter(d =>
+                                    String(d.name || '').toLowerCase().includes(bSearch) ||
+                                    String(d.category || '').toLowerCase().includes(bSearch) ||
+                                    String(d.description || '').toLowerCase().includes(bSearch)
+                                  );
+                                }
+                                if (bStatus === 'IN_STOCK') {
+                                  visibleDishes = visibleDishes.filter(d => {
+                                    const isOut = d.status === 'Out of Stock' || d.status === 'OUT_OF_STOCK' || Number(d.stock) <= 0 || d.is_orderable === false || d.isOrderable === false;
+                                    const isLow = !isOut && Number(d.stock) > 0 && Number(d.stock) <= 5;
+                                    return !isOut && !isLow;
+                                  });
+                                } else if (bStatus === 'LOW_STOCK') {
+                                  visibleDishes = visibleDishes.filter(d => {
+                                    const isOut = d.status === 'Out of Stock' || d.status === 'OUT_OF_STOCK' || Number(d.stock) <= 0;
+                                    const isLow = !isOut && Number(d.stock) > 0 && Number(d.stock) <= 5;
+                                    return isLow;
+                                  });
+                                } else if (bStatus === 'OUT_OF_STOCK') {
+                                  visibleDishes = visibleDishes.filter(d => {
+                                    const isOut = d.status === 'Out of Stock' || d.status === 'OUT_OF_STOCK' || Number(d.stock) <= 0 || d.is_orderable === false || d.isOrderable === false;
+                                    return isOut;
+                                  });
+                                }
+                                if (bType === 'VEG') {
+                                  visibleDishes = visibleDishes.filter(d => normalizeFoodType(d.foodType || d.type) === 'veg');
+                                } else if (bType === 'NON_VEG') {
+                                  visibleDishes = visibleDishes.filter(d => normalizeFoodType(d.foodType || d.type) === 'non-veg');
+                                }
+
+                                if (visibleDishes.length === 0) {
+                                  return (
+                                    <div className="text-center py-4 text-muted small bg-light rounded-3">
+                                      No dishes match the selected category or filters for this branch.
+                                    </div>
+                                  );
+                                }
+
+                                // Direct Dishes Grid (matches Image 2 UX - no nested category accordions)
+                                const catMap = new Map();
+                                visibleDishes.forEach(d => {
+                                  const cName = d.category || 'General';
+                                  if (!catMap.has(cName)) catMap.set(cName, []);
+                                  catMap.get(cName).push(d);
+                                });
+                                const catGroups = Array.from(catMap.entries()).map(([name, catDishes]) => ({
+                                  name,
+                                  dishes: catDishes
+                                }));
+
+                                return posViewMode === 'table' ? (
+                                  <div className="card rounded-4 border shadow-sm overflow-hidden mb-3 bg-white" style={{ borderColor: '#E2E8F0' }}>
+                                    <div className="table-responsive">
+                                      <table className="table align-middle mb-0">
+                                        <thead>
+                                          <tr className="small fw-semibold text-secondary" style={{ fontSize: '12px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                                            <th className="ps-3 py-3" style={{ width: '32%', minWidth: '160px' }}>Dish Name</th>
+                                            <th className="py-3" style={{ width: '13%' }}>Original Price</th>
+                                            <th className="py-3" style={{ width: '13%' }}>Discount</th>
+                                            <th className="py-3" style={{ width: '14%' }}>Final Price</th>
+                                            <th className="py-3" style={{ width: '14%' }}>Availability</th>
+                                            <th className="text-end pe-3 py-3" style={{ width: '14%' }}>Actions</th>
+                                          </tr>
+                                        </thead>
+                                        <tbody>
+                                          {visibleDishes.map((dish) => renderDishRow(dish))}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-3 g-3 mt-1">
+                                    {visibleDishes.map((dish, dIdx) => renderDishCard(dish, dIdx))}
+                                  </div>
+                                );
+                              })()
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               ) : filteredDishes.length === 0 ? (
                 <div className="p-5 text-center bg-white rounded-4 border border-light-subtle shadow-xs my-3">
                   <div className="text-secondary opacity-50 mb-2">
@@ -1855,381 +2793,14 @@ export const Pos = () => {
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredDishes.map((dish) => {
-                          const isOutOfStock = 
-                            dish.status === 'Out of Stock' || 
-                            dish.status === 'OUT_OF_STOCK' || 
-                            Number(dish.stock) <= 0 || 
-                            dish.is_orderable === false || 
-                            dish.isOrderable === false;
-                          const isLowStock = !isOutOfStock && Number(dish.stock) > 0 && Number(dish.stock) <= 5;
-                          const ft = normalizeFoodType(dish.foodType || dish.type);
-                          const isVeg = ft === 'veg' || ft === 'vegan';
-                          const originalPrice = Number(dish.price || dish.originalPrice || dish.sellingPrice || 0);
-                          const finalPrice = Number(dish.sellingPrice || dish.discountPrice || originalPrice);
-                          const hasDiscount = Boolean(dish.hasDiscount && originalPrice > finalPrice);
-                          const discountAmount = hasDiscount ? (originalPrice - finalPrice) : 0;
-                          const discountPercent = dish.discountPercent || (hasDiscount && originalPrice > 0 ? Math.round((discountAmount / originalPrice) * 100) : 0);
-                          const cartItem = cartItems.find(i => String(i.dish.id) === String(dish.id));
-                          const cartQty = cartItem?.quantity || 0;
-
-                          return (
-                            <tr key={dish.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                              <td className="ps-3 py-2.5">
-                                <div className="d-flex align-items-center gap-2">
-                                  <span 
-                                    className={`flex-shrink-0 ${isVeg ? 'veg-badge' : 'non-veg-badge'}`} 
-                                    style={{ width: '15px', height: '15px' }} 
-                                    title={isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
-                                  />
-                                  <div className="min-w-0">
-                                    <div className="fw-bold text-dark text-truncate" style={{ fontSize: '13px', maxWidth: '260px' }}>
-                                      {dish.name}
-                                    </div>
-                                    <div className="text-secondary small text-truncate" style={{ fontSize: '11px', color: '#64748B' }}>
-                                      {dish.category || 'General'}
-                                    </div>
-                                  </div>
-                                </div>
-                              </td>
-
-                              {/* Original Price */}
-                              <td className="py-2.5" style={{ fontSize: '13px' }}>
-                                {hasDiscount ? (
-                                  <span className="text-muted text-decoration-line-through">
-                                    {formatCurrency(originalPrice)}
-                                  </span>
-                                ) : (
-                                  <span className="text-secondary">
-                                    {formatCurrency(originalPrice)}
-                                  </span>
-                                )}
-                              </td>
-
-                              {/* Discount */}
-                              <td className="py-2.5">
-                                {hasDiscount ? (
-                                  <span className="badge bg-success-subtle text-success rounded-pill px-2 py-0.5 fw-semibold" style={{ fontSize: '11px' }}>
-                                    {discountPercent > 0 ? `${discountPercent}% OFF` : `-${formatCurrency(discountAmount)}`}
-                                  </span>
-                                ) : (
-                                  <span className="text-muted small">—</span>
-                                )}
-                              </td>
-
-                              {/* Final Price */}
-                              <td className="py-2.5 fw-bold" style={{ fontSize: '13.5px', color: '#F20D2D' }}>
-                                {formatCurrency(finalPrice)}
-                              </td>
-
-                              {/* Availability */}
-                              <td className="py-2.5">
-                                <span 
-                                  className={`badge rounded-pill fw-semibold px-2 py-0.5 ${
-                                    isOutOfStock 
-                                      ? 'bg-danger-subtle text-danger border border-danger-subtle' 
-                                      : isLowStock 
-                                        ? 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' 
-                                        : 'bg-success-subtle text-success border border-success-subtle'
-                                  }`}
-                                  style={{ fontSize: '11px' }}
-                                >
-                                  ● {isOutOfStock ? 'Out of Stock' : isLowStock ? 'Low Stock' : 'In Stock'}
-                                </span>
-                              </td>
-
-                              {/* Actions: Customize & Add / Stepper */}
-                              <td className="text-end pe-3 py-2.5">
-                                <div className="d-flex align-items-center justify-content-end gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenCustomize(dish)}
-                                    className="btn btn-sm p-0 rounded-circle bg-white d-inline-flex align-items-center justify-content-center shadow-xs"
-                                    style={{ width: '30px', height: '30px', border: '1.5px solid #F20D2D', color: '#F20D2D' }}
-                                    title="Customize & Add Special Instructions"
-                                    disabled={isOutOfStock}
-                                  >
-                                    <FiEdit2 size={13} />
-                                  </button>
-
-                                  {cartQty > 0 ? (
-                                    <div 
-                                      className="d-flex align-items-center justify-content-between bg-white border px-1.5 shadow-xs"
-                                      style={{ height: '30px', borderRadius: '15px', borderColor: '#CBD5E1', minWidth: '78px' }}
-                                    >
-                                      <button
-                                        type="button"
-                                        className="btn btn-link p-0 text-danger border-0 fw-bold d-flex align-items-center justify-content-center"
-                                        style={{ width: '22px', height: '22px', textDecoration: 'none', fontSize: '15px', lineHeight: 1 }}
-                                        onClick={() => handleDecrementDish(dish)}
-                                        title="Decrease quantity"
-                                      >
-                                        −
-                                      </button>
-                                      <span className="fw-bold small px-1 text-center" style={{ fontSize: '12px', minWidth: '16px' }}>
-                                        {cartQty}
-                                      </span>
-                                      <button
-                                        type="button"
-                                        className="btn btn-link p-0 border-0 fw-bold d-flex align-items-center justify-content-center"
-                                        style={{ color: '#F20D2D', textDecoration: 'none', fontSize: '15px', lineHeight: 1 }}
-                                        onClick={() => handleIncrementDish(dish)}
-                                        title="Increase quantity"
-                                      >
-                                        +
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleAddDish(dish)}
-                                      className="btn btn-sm px-2.5 py-1 d-inline-flex align-items-center justify-content-center gap-1 rounded-pill shadow-xs fw-semibold"
-                                      style={{
-                                        height: '30px',
-                                        backgroundColor: '#F20D2D',
-                                        borderColor: '#F20D2D',
-                                        color: '#FFFFFF',
-                                        cursor: isOutOfStock ? 'not-allowed' : 'pointer',
-                                        opacity: isOutOfStock ? 0.4 : 1,
-                                        fontSize: '12px'
-                                      }}
-                                      disabled={isOutOfStock}
-                                      title={isOutOfStock ? "Out of Stock" : `Add ${dish.name} to order`}
-                                    >
-                                      <FiPlus size={13} /> Add
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
+                        {filteredDishes.map((dish) => renderDishRow(dish))}
                       </tbody>
                     </table>
                   </div>
                 </div>
               ) : (
                 <div className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-4 g-3 pb-4">
-                  {filteredDishes.map((dish, dIdx) => {
-                    const isOutOfStock = 
-                      dish.status === 'Out of Stock' || 
-                      dish.status === 'OUT_OF_STOCK' || 
-                      Number(dish.stock) <= 0 || 
-                      dish.is_orderable === false || 
-                      dish.isOrderable === false;
-                    const isLowStock = !isOutOfStock && Number(dish.stock) > 0 && Number(dish.stock) <= 5;
-                    const ft = normalizeFoodType(dish.foodType || dish.type);
-                    const isVeg = ft === 'veg' || ft === 'vegan';
-
-                    const matchingCartItems = cartItems.filter(i => String(i.dish.id) === String(dish.id));
-                    const cartQty = matchingCartItems.reduce((sum, i) => sum + Number(i.quantity || 0), 0);
-                    const hasToppings = Array.isArray(dish.customizations) && dish.customizations.length > 0;
-
-                    const isBestseller = dish.is_bestseller || dish.order_count > 40 || dIdx === 0;
-                    const isPopular = !isBestseller && (dish.discountPercent > 10 || dIdx === 6);
-
-                    return (
-                      <div key={dish.id} className="col">
-                        <div 
-                          className="card h-100 border-0 shadow-xs transition-all overflow-hidden pos-dish-card"
-                          style={{
-                            borderRadius: '12px',
-                            backgroundColor: '#FFFFFF',
-                            border: '1px solid #E2E8F0',
-                            transition: 'transform 0.2s ease, box-shadow 0.2s ease',
-                            minHeight: '210px',
-                            filter: isOutOfStock ? 'grayscale(100%)' : 'none',
-                            opacity: isOutOfStock ? 0.75 : 1
-                          }}
-                        >
-{/* Header row with Veg/Non-Veg icon & optional Bestseller/Popular pill (Dish images hidden in POS) */}
-                          <div className="card-body p-3 d-flex flex-column h-100">
-                            <div>
-                              <div className="d-flex align-items-center justify-content-between mb-2">
-                                <div 
-                                  className="shadow-2xs d-flex align-items-center justify-content-center bg-white"
-                                  style={{
-                                    width: '18px',
-                                    height: '18px',
-                                    border: isVeg ? '1.5px solid #22c55e' : '1.5px solid #ef4444',
-                                    borderRadius: '3px'
-                                  }}
-                                  title={isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
-                                >
-                                  {isVeg ? (
-                                    <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e' }} />
-                                  ) : (
-                                    <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
-                                  )}
-                                </div>
-
-                                {isBestseller ? (
-                                  <span 
-                                    className="badge rounded-pill fw-semibold shadow-2xs"
-                                    style={{
-                                      backgroundColor: '#FEE2E2',
-                                      color: '#DC2626',
-                                      fontSize: '10.5px',
-                                      padding: '2px 8px'
-                                    }}
-                                  >
-                                    Bestseller
-                                  </span>
-                                ) : isPopular ? (
-                                  <span 
-                                    className="badge rounded-pill fw-semibold shadow-2xs"
-                                    style={{
-                                      backgroundColor: '#FEF3C7',
-                                      color: '#D97706',
-                                      fontSize: '10.5px',
-                                      padding: '2px 8px'
-                                    }}
-                                  >
-                                    Popular
-                                  </span>
-                                ) : null}
-                              </div>
-                              <div style={{ minHeight: '42px', maxHeight: '42px', overflow: 'hidden' }}>
-                                <h6
-                                  className="fw-bold text-dark mb-0"
-                                  title={dish.name}
-                                  style={{
-                                    fontSize: '14.5px',
-                                    lineHeight: '1.3',
-                                    display: '-webkit-box',
-                                    WebkitLineClamp: 2,
-                                    WebkitBoxOrient: 'vertical',
-                                    overflow: 'hidden',
-                                  }}
-                                >
-                                  {dish.name}
-                                </h6>
-                              </div>
-                              <div className="text-secondary small mt-0.5 text-truncate" style={{ fontSize: '12px', color: '#64748B', minHeight: '18px' }}>
-                                {dish.category || 'General'}
-                              </div>
-                            </div>
-
-                            {/* Price & Discounted Price Row (Layout: Price, Discounted Price, Proper Gap) */}
-                            <div className="mt-auto pt-2">
-                              <div className="d-flex align-items-baseline gap-2 flex-wrap">
-                                {dish.hasDiscount && dish.price > (dish.sellingPrice || dish.price) ? (
-                                  <>
-                                    <span className="text-muted text-decoration-line-through small" style={{ fontSize: '13px', color: '#94A3B8' }}>
-                                      {formatCurrency(dish.price)}
-                                    </span>
-                                    <span className="fw-bold" style={{ color: '#F20D2D', fontSize: '16.5px' }}>
-                                      {formatCurrency(dish.sellingPrice || dish.price)}
-                                    </span>
-                                  </>
-                                ) : (
-                                  <span className="fw-bold" style={{ color: '#F20D2D', fontSize: '16.5px' }}>
-                                    {formatCurrency(dish.sellingPrice || dish.price)}
-                                  </span>
-                                )}
-                              </div>
-
-                              {/* Stock status moved below price */}
-                              <div className="d-inline-flex align-items-center mt-1" style={{ gap: '6px' }} title={isOutOfStock ? 'Out of Stock' : isLowStock ? 'Low Stock' : 'In Stock'}>
-                                <span
-                                  className="rounded-circle flex-shrink-0"
-                                  style={{
-                                    width: '7px',
-                                    height: '7px',
-                                    backgroundColor: isOutOfStock ? '#DC2626' : isLowStock ? '#D97706' : '#16A34A',
-                                  }}
-                                />
-                                <span style={{ fontSize: '11px', color: isOutOfStock ? '#DC2626' : isLowStock ? '#D97706' : '#16A34A', fontWeight: 500 }}>
-                                  {isOutOfStock ? 'Out of Stock' : isLowStock ? 'Low Stock' : 'In Stock'}
-                                </span>
-                              </div>
-                            </div>
-
-                            {/* Action Row: Customize Button & Add/Stepper Button with full responsive wrapping */}
-                            <div className="d-flex align-items-center justify-content-between mt-2 pt-2 border-top border-light-subtle flex-wrap gap-2" style={{ minHeight: '38px' }}>
-                              {/* Left: Customize button (visible for all dishes to add instructions/customizations) */}
-                              <div>
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenCustomize(dish)}
-                                  className="btn btn-sm px-2 py-1 fw-medium rounded-pill bg-white flex-shrink-0 d-inline-flex align-items-center justify-content-center"
-                                  style={{ 
-                                    width: '32px',
-                                    height: '32px', 
-                                    border: '1.5px solid #F20D2D', 
-                                    color: '#F20D2D',
-                                  }}
-                                  title="Customize & Add Special Instructions"
-                                  disabled={isOutOfStock}
-                                >
-                                  <FiEdit2 size={13} />
-                                </button>
-                              </div>
-
-                              {/* Right: Add / Stepper container with improved spacing */}
-                              <div className="d-flex align-items-center ms-auto">
-                                {cartQty > 0 ? (
-                                  <div 
-                                    className="d-flex align-items-center justify-content-between bg-white border px-2 shadow-xs"
-                                    style={{
-                                      height: '34px',
-                                      borderRadius: '17px',
-                                      borderColor: '#CBD5E1',
-                                      minWidth: '94px',
-                                      gap: '8px'
-                                    }}
-                                  >
-                                    <button
-                                      type="button"
-                                      className="btn btn-link p-0 border-0 fw-bold d-flex align-items-center justify-content-center"
-                                      style={{ color: '#F20D2D', textDecoration: 'none', fontSize: '17px', width: '22px', height: '22px', lineHeight: 1 }}
-                                      onClick={() => handleDecrementDish(dish)}
-                                      title="Decrease quantity"
-                                    >
-                                      −
-                                    </button>
-                                    <span className="fw-bold small px-1 text-center" style={{ fontSize: '13px', color: '#0F172A', minWidth: '18px' }}>
-                                      {cartQty}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      className="btn btn-link p-0 border-0 fw-bold d-flex align-items-center justify-content-center"
-                                      style={{ color: '#F20D2D', textDecoration: 'none', fontSize: '17px', width: '22px', height: '22px', lineHeight: 1 }}
-                                      onClick={() => handleIncrementDish(dish)}
-                                      title="Increase quantity"
-                                    >
-                                      +
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleAddDish(dish)}
-                                    className="btn btn-sm px-3 py-1 d-inline-flex align-items-center justify-content-center gap-1 rounded-pill shadow-xs transition-all fw-semibold flex-shrink-0"
-                                    style={{
-                                      height: '32px',
-                                      minWidth: '78px',
-                                      backgroundColor: '#F20D2D',
-                                      borderColor: '#F20D2D',
-                                      color: '#FFFFFF',
-                                      cursor: isOutOfStock ? 'not-allowed' : 'pointer',
-                                      opacity: isOutOfStock ? 0.4 : 1,
-                                      fontSize: '12px',
-                                      whiteSpace: 'nowrap'
-                                    }}
-                                    disabled={isOutOfStock}
-                                    title={isOutOfStock ? "Out of Stock" : `Add ${dish.name} to order`}
-                                  >
-                                    <FiPlus size={14} /> Add
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  {filteredDishes.map((dish, dIdx) => renderDishCard(dish, dIdx))}
                 </div>
               )}
             </div>
@@ -2348,13 +2919,33 @@ export const Pos = () => {
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setShowTablePicker(true); }}
                       >
                         {selectedTable ? (
-                          <div className="d-flex flex-column text-start line-height-1">
-                            <span className="text-dark fw-bold" style={{ fontSize: '12.5px' }}>
-                              {getShortTableNumber(selectedTable.number || selectedTable.table_number || selectedTable.id)} ({selectedTable.capacity || 4} Seats)
-                            </span>
-                            <span className="text-secondary small" style={{ fontSize: '11px', marginTop: '2px' }}>
-                              {selectedTable.location || selectedTable.area || 'Indoor Main'}
-                            </span>
+                          <div className="d-flex align-items-center justify-content-between w-100">
+                            <div className="d-flex flex-column text-start line-height-1">
+                              <span className="text-dark fw-bold" style={{ fontSize: '12.5px' }}>
+                                {getShortTableNumber(selectedTable.number || selectedTable.table_number || selectedTable.id)} ({selectedTable.capacity || 4} Seats)
+                              </span>
+                              <span className="text-secondary small" style={{ fontSize: '11px', marginTop: '2px' }}>
+                                {selectedTable.location || selectedTable.area || 'Indoor Main'}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              id="btn-clear-selected-table"
+                              className="btn btn-link p-0 text-muted border-0 ms-2"
+                              title="Clear Table Selection"
+                              aria-label="Clear Table Selection"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedTable(null);
+                                previouslySelectedTableRef.current = null;
+                                setCustomerName('');
+                                setCustomerPhone('');
+                                setAppliedCoupon(null);
+                                setSearchParams({}, { replace: true });
+                              }}
+                            >
+                              <FiX size={15} />
+                            </button>
                           </div>
                         ) : (
                           <span className="text-muted fw-normal">Select Table for Dine-In...</span>
@@ -2396,10 +2987,13 @@ export const Pos = () => {
                         borderRadius: '10px',
                         paddingLeft: '32px',
                         fontSize: '12.5px',
-                        borderColor: '#E2E8F0'
+                        borderColor: '#E2E8F0',
+                        backgroundColor: parentOrder ? '#F1F5F9' : '#FFFFFF',
+                        cursor: parentOrder ? 'not-allowed' : 'text'
                       }}
-                      placeholder="Ravi Kumar"
+                      placeholder="Customer Name"
                       value={customerName}
+                      disabled={Boolean(parentOrder)}
                       onChange={(e) => setCustomerName(e.target.value)}
                     />
                   </div>
@@ -2414,9 +3008,16 @@ export const Pos = () => {
                     <input
                       type="tel"
                       className="form-control form-control-sm border-light-subtle shadow-xs"
-                      style={{ height: '38px', borderRadius: '0 10px 10px 0', fontSize: '12.5px' }}
-                      placeholder={orderType === 'SELF_SERVICE' ? "Customer Mobile (Optional)" : "Customer Mobile (e.g. 9876543210)"}
+                      style={{ 
+                        height: '38px', 
+                        borderRadius: '0 10px 10px 0', 
+                        fontSize: '12.5px',
+                        backgroundColor: parentOrder ? '#F1F5F9' : '#FFFFFF',
+                        cursor: parentOrder ? 'not-allowed' : 'text'
+                      }}
+                      placeholder="Customer Mobile (Optional)"
                       value={customerPhone}
+                      disabled={Boolean(parentOrder)}
                       onChange={(e) => {
                         setCustomerPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
                         if (orderError && orderError.toLowerCase().includes('mobile')) setOrderError('');
@@ -2426,8 +3027,8 @@ export const Pos = () => {
                 </div>
               </div>
 
-              {/* 3. Apply Coupon Bar (Takeaway only; Dine-in coupons applied at Complete Session) */}
-              {orderType === 'TAKEAWAY' && (
+              {/* 3. Apply Coupon Bar (Takeaway only; Dine-in coupons applied at Complete Session; gated on valid phone) */}
+              {orderType === 'TAKEAWAY' && (String(customerPhone || '').replace(/\D/g, '').length === 10) && (
                 <>
                   <div 
                     className="d-flex flex-column gap-2 p-2.5 shadow-xs"
@@ -2581,9 +3182,23 @@ export const Pos = () => {
 
                           {/* Info & Item Instructions */}
                           <div className="flex-grow-1 min-w-0 text-start">
-                            <div className="fw-bold text-dark text-truncate" style={{ fontSize: '12.5px' }}>
+                            <div 
+                              className="fw-bold text-dark mb-1" 
+                              style={{ 
+                                fontSize: '12.5px', 
+                                wordBreak: 'break-word', 
+                                overflowWrap: 'anywhere', 
+                                whiteSpace: 'normal',
+                                lineHeight: '1.25' 
+                              }}
+                            >
                               {item.dish.name}
                             </div>
+                            {isAllBranchesMode && (
+                              <div className="text-muted fw-semibold mb-1" style={{ fontSize: '10.5px' }}>
+                                Branch: {item.dish.branch_name || item.dish.branch?.name || (branches || []).find(b => String(b.id) === String(item.dish.branch_id || item.dish.branch))?.name || 'Main'}
+                              </div>
+                            )}
                             <div className="d-flex align-items-baseline gap-1.5 flex-wrap">
                               <span className="fw-bold text-danger" style={{ fontSize: '12px' }}>
                                 {formatCurrency(itemUnitPrice)}
@@ -2613,28 +3228,28 @@ export const Pos = () => {
 
                           {/* Controls Row: Stepper, Price & Delete with proper spacing */}
                           <div className="d-flex align-items-center gap-2.5 flex-shrink-0">
-                            {/* Stepper */}
+                            {/* Stepper (REQ-08: horizontal spacing & padding) */}
                             <div 
-                              className="d-flex align-items-center justify-content-between bg-white border px-1.5 shadow-xs flex-shrink-0"
-                              style={{ height: '30px', borderRadius: '15px', borderColor: '#CBD5E1', minWidth: '82px' }}
+                              className="d-flex align-items-center justify-content-between bg-white border px-2 py-0.5 shadow-xs flex-shrink-0 gap-1.5"
+                              style={{ height: '32px', borderRadius: '16px', borderColor: '#CBD5E1', minWidth: '92px' }}
                             >
                               <button
                                 type="button"
                                 onClick={() => handleUpdateQuantity(idx, -1)}
-                                className="btn btn-link p-0 text-danger border-0 fw-bold d-flex align-items-center justify-content-center"
-                                style={{ width: '24px', height: '24px', textDecoration: 'none', fontSize: '15px', lineHeight: 1 }}
+                                className="btn btn-link p-0 text-danger border-0 fw-bold d-flex align-items-center justify-content-center rounded-circle"
+                                style={{ width: '26px', height: '26px', textDecoration: 'none', fontSize: '15px', lineHeight: 1, backgroundColor: '#FEECEE' }}
                                 title="Decrease quantity"
                               >
                                 −
                               </button>
-                              <span className="fw-bold small px-1 text-center" style={{ fontSize: '12.5px', minWidth: '20px' }}>
+                              <span className="fw-bold small px-1 text-center" style={{ fontSize: '13px', minWidth: '22px' }}>
                                 {item.quantity}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => handleUpdateQuantity(idx, 1)}
-                                className="btn btn-link p-0 text-danger border-0 fw-bold d-flex align-items-center justify-content-center"
-                                style={{ width: '24px', height: '24px', textDecoration: 'none', fontSize: '15px', lineHeight: 1 }}
+                                className="btn btn-link p-0 text-danger border-0 fw-bold d-flex align-items-center justify-content-center rounded-circle"
+                                style={{ width: '26px', height: '26px', textDecoration: 'none', fontSize: '15px', lineHeight: 1, backgroundColor: '#FEECEE' }}
                                 title="Increase quantity"
                               >
                                 +
@@ -2678,15 +3293,8 @@ export const Pos = () => {
               >
                 <div className="d-flex align-items-center justify-content-between text-secondary" style={{ fontSize: '12px' }}>
                   <span>Subtotal</span>
-                  <span className="fw-semibold text-dark">{formatCurrency(billSummary.itemsSubtotal + billSummary.addOnsTotal)}</span>
+                  <span className="fw-semibold text-dark">{formatCurrency(billSummary.itemsSubtotal + billSummary.addOnsTotal - (billSummary.dishDiscountsTotal || 0))}</span>
                 </div>
-
-                {billSummary.dishDiscountsTotal > 0 && (
-                  <div className="d-flex align-items-center justify-content-between" style={{ fontSize: '12px', color: '#10B981' }}>
-                    <span>Item Discount</span>
-                    <span className="fw-semibold">-{formatCurrency(billSummary.dishDiscountsTotal)}</span>
-                  </div>
-                )}
 
                 {billSummary.couponDiscount > 0 && (
                   <div className="d-flex align-items-center justify-content-between" style={{ fontSize: '12px', color: '#10B981' }}>
@@ -2920,13 +3528,16 @@ export const Pos = () => {
               </div>
 
               {/* Extra Ingredients & Toppings Options */}
-              {Array.isArray(customizingItem.dish.customizations) && customizingItem.dish.customizations.length > 0 && (
+              {Array.isArray(customizingItem.dish.customizations) && 
+               customizingItem.dish.customizations.filter(c => c && c.is_active !== false && c.isActive !== false).length > 0 && (
                 <div className="mb-3">
                   <label className="fw-bold text-dark small mb-1.5 d-block" style={{ fontSize: '12px' }}>
                     Add Extra Ingredients & Toppings
                   </label>
                   <div className="d-flex flex-column gap-2">
-                    {customizingItem.dish.customizations.map((opt) => {
+                    {customizingItem.dish.customizations
+                      .filter(opt => opt && opt.is_active !== false && opt.isActive !== false)
+                      .map((opt) => {
                       const optPrice = Number(opt.extra_price ?? opt.price ?? 0);
                       const isChecked = (customizingItem.selectedOptions || []).some(o => String(o.id) === String(opt.id));
 
@@ -2987,9 +3598,23 @@ export const Pos = () => {
 
         {/* Table Selection Modal */}
         {showTablePicker && (() => {
-          const availableCount = tables.filter(t => t.status === 'Available' && !t.is_occupied && t.is_active !== false).length;
-          const occupiedCount = tables.filter(t => t.status === 'Occupied' || Boolean(t.is_occupied) || t.status === 'Reserved').length;
-          const filteredTableList = tables.filter(t => {
+          const cartBranch = getCartBranch();
+          const expandedBranchId = Object.entries(expandedBranches).find(([id, isExp]) => isExp)?.[0] ||
+            (branchAccordionData && branchAccordionData[0] ? String(branchAccordionData[0].branchId) : null);
+          const targetBranchId = cartBranch || (isAllBranchesMode ? expandedBranchId : (selectedBranchId !== 'ALL' ? selectedBranchId : null));
+          const effectiveTables = (tables || []).filter(t => {
+            const tBranch = t.branch?.id !== undefined ? t.branch.id : (t.branch_id !== undefined ? t.branch_id : t.branch);
+            if (cartBranch) {
+              return String(tBranch) === String(cartBranch);
+            }
+            if (targetBranchId) {
+              return String(tBranch) === String(targetBranchId);
+            }
+            return true;
+          });
+          const availableCount = effectiveTables.filter(t => t.status === 'Available' && !t.is_occupied && t.is_active !== false).length;
+          const occupiedCount = effectiveTables.filter(t => t.status === 'Occupied' || Boolean(t.is_occupied) || t.status === 'Reserved').length;
+          const filteredTableList = effectiveTables.filter(t => {
             if (tableSearchQuery && tableSearchQuery.trim()) {
               const q = tableSearchQuery.trim().toLowerCase();
               const numStr = String(t.number || t.table_number || t.id).toLowerCase();
@@ -3010,6 +3635,14 @@ export const Pos = () => {
               onClose={() => setShowTablePicker(false)}
             >
               <div className="p-3">
+                {targetBranchId && (
+                  <div className="alert alert-info py-2 px-3 small d-flex align-items-center gap-2 mb-3 rounded-3" role="alert">
+                    <FiLayers className="flex-shrink-0 text-info" size={16} />
+                    <div>
+                      Showing tables for: <strong>{(branches || []).find(b => String(b.id) === String(targetBranchId))?.name || `Branch ${targetBranchId}`}</strong> {cartBranch ? '(Cart active branch)' : '(Expanded branch)'}
+                    </div>
+                  </div>
+                )}
                 {/* Scenario D: Loading State */}
                 {tablesLoading && (
                   <div className="text-center py-5">
@@ -3050,7 +3683,7 @@ export const Pos = () => {
                 )}
 
                 {/* Scenario A: No tables configured for selected branch */}
-                {!tablesLoading && !tablesError && tables.length === 0 && (
+                {!tablesLoading && !tablesError && effectiveTables.length === 0 && (
                   <div className="text-center py-4 px-3">
                     <div className="p-3 bg-light rounded-circle d-inline-flex align-items-center justify-content-center text-muted mb-3" style={{ width: '56px', height: '56px' }}>
                       <FiLayers size={26} />
@@ -3084,7 +3717,7 @@ export const Pos = () => {
                 )}
 
                 {/* Tables exist: Scenarios B & C */}
-                {!tablesLoading && !tablesError && tables.length > 0 && (
+                {!tablesLoading && !tablesError && effectiveTables.length > 0 && (
                   <>
                     {/* Scenario B: Tables exist but none available */}
                     {availableCount === 0 && (
@@ -3111,7 +3744,7 @@ export const Pos = () => {
                     {/* Table Filter Tabs */}
                     <div className="d-flex align-items-center gap-1.5 mb-3 bg-light p-1 rounded-pill">
                       {[
-                        { key: 'ALL', label: `ALL (${tables.length})` },
+                        { key: 'ALL', label: `ALL (${effectiveTables.length})` },
                         { key: 'AVAILABLE', label: `AVAILABLE (${availableCount})` },
                         { key: 'OCCUPIED', label: `OCCUPIED (${occupiedCount})` }
                       ].map((tab) => (
@@ -3148,6 +3781,15 @@ export const Pos = () => {
                           return (
                             <div key={table.id}>
                               <div
+                                data-testid={`table-item-${table.id}`}
+                                role="button"
+                                tabIndex={isOccupied ? -1 : 0}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    if (isOccupied) return;
+                                    handleSelectTable(table);
+                                  }
+                                }}
                                 onClick={() => {
                                   if (isOccupied) return;
                                   handleSelectTable(table);
@@ -3302,8 +3944,8 @@ export const Pos = () => {
             isOpen={showPaymentModal}
             onClose={() => setShowPaymentModal(false)}
             orderDetails={{
-              customerName: customerName.trim() || parentOrder?.customer_name || selectedTable?.active_order?.customer_name || 'Guest Customer',
-              customerPhone: customerPhone.trim() || parentOrder?.customer_phone || selectedTable?.active_order?.customer_phone || '',
+              customerName: customerName.trim() || parentOrder?.customer_name || selectedTable?.active_order?.customer_name || '-',
+              customerPhone: customerPhone.trim() || parentOrder?.customer_phone || selectedTable?.active_order?.customer_phone || '-',
               branchName: branches.find(b => String(b.id) === String(selectedBranchId))?.name || 'Main Branch',
               tableLabel: selectedTable?.number || selectedTable?.table_number || '',
               orderType: orderType,
@@ -3386,10 +4028,6 @@ export const Pos = () => {
                   <span className="text-muted">Total Amount:</span>
                   <strong className="text-dark fs-6">{formatCurrency(placedOrder.total_amount || placedOrder.total)}</strong>
                 </div>
-                <div className="d-flex justify-content-between small">
-                  <span className="text-muted">Kitchen Status:</span>
-                  <strong className="text-warning-emphasis">PENDING (New Ticket)</strong>
-                </div>
               </div>
 
               <div className="d-flex align-items-center justify-content-center gap-2">
@@ -3458,11 +4096,11 @@ export const Pos = () => {
               window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId: targetId, status: 'Completed' } }));
               window.dispatchEvent(new CustomEvent('foodie_tables_updated', { detail: { orderId: targetId } }));
               setViewingEBill(prev => prev ? { ...prev, status: 'Completed', backendStatus: 'COMPLETED' } : null);
-              window.alert(`Order #${targetOrder.orderNumber || targetOrder.display_order_number || targetId} marked as Completed.`);
+              setToast({ show: true, message: `Order #${targetOrder.orderNumber || targetOrder.display_order_number || targetId} marked as Completed.`, type: 'add' });
             } catch (err) {
               console.error('Failed to complete order on Proceed to Bill:', err);
               const msg = err?.response?.data?.detail || err?.message || 'Could not complete order.';
-              window.alert(msg);
+              setToast({ show: true, message: msg, type: 'remove' });
               throw err;
             }
           }}

@@ -168,17 +168,7 @@ input::-ms-clear {
   border-color: #16a34a;
 }
 
-.non-veg-badge {
-  border-color: #dc2626 !important;
-  border-radius: 50% !important;
-}
-
-.vegan-badge {
-  border-color: #059669;
-}
-
-.veg-badge::after,
-.non-veg-badge::after {
+.veg-badge::after {
   content: '';
   position: absolute;
   top: 50%;
@@ -192,14 +182,34 @@ input::-ms-clear {
   padding: 0;
   flex-shrink: 0;
   box-sizing: border-box;
-}
-
-.veg-badge::after {
   background-color: #16a34a;
 }
 
+.vegan-badge {
+  border-color: #059669;
+}
+
+.non-veg-badge {
+  border-color: #dc2626 !important;
+  border-radius: 4px !important;
+}
+
 .non-veg-badge::after {
-  background-color: #dc2626;
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 7px;
+  height: 7px;
+  border-radius: 50% !important;
+  display: block;
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  background-color: #dc2626 !important;
+  border: none !important;
 }
 
 .vegan-badge::after {

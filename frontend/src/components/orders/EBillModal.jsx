@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import { FiDownload, FiPrinter } from 'react-icons/fi';
 import { isStaffScreen } from '../../services/staffClient';
-import { formatOrderDisplayNumber, combineBillItems } from '../../utils/orderNumber';
+import { formatOrderDisplayNumber, combineBillItems, sanitizeCustomizationText } from '../../utils/orderNumber';
+import { cleanDisplayPhone } from '../../utils/phoneUtils';
 
 const PAYMENT_STATUS_LABEL = {
   PAID: 'Paid',
@@ -176,21 +177,25 @@ export const EBillModal = ({ isOpen, order, onClose, onProceedToBill }) => {
   );
 
   // Resolve dining table display prioritizing activeSource/previewData then order
-  const displayTable = (isTakeaway || isSelfService) ? null : (
+  const rawResolvedTable = (isTakeaway || isSelfService) ? null : (
     (typeof activeSource.table === 'object' && activeSource.table !== null ? (activeSource.table.label || activeSource.table.table_number || activeSource.table.number) : null)
     || activeSource.table_label
     || activeSource.table_number
     || (typeof baseOrder.table === 'object' && baseOrder.table !== null ? (baseOrder.table.label || baseOrder.table.table_number || baseOrder.table.number) : null)
     || baseOrder.table_label
     || baseOrder.table_number
-    || activeSource.table
+    || (typeof activeSource.table === 'string' ? activeSource.table : null)
     || baseOrder.tableNumber
-    || baseOrder.table
+    || (typeof baseOrder.table === 'string' ? baseOrder.table : null)
     || null
   );
+  const displayTable = typeof rawResolvedTable === 'object' && rawResolvedTable !== null
+    ? (rawResolvedTable.label || rawResolvedTable.table_number || rawResolvedTable.number || null)
+    : rawResolvedTable;
   const subtotal = Number(activeSource.subtotal ?? activeSource.items_subtotal ?? 0);
   const dishDiscount = Number(activeSource.dish_discount_total || 0);
-  const couponDiscount = Number(activeSource.coupon_discount_total || 0);
+  const couponDiscount = Number(activeSource.coupon_discount_total ?? activeSource.couponDiscount ?? activeSource.discount_amount ?? activeSource.discount ?? 0);
+  const couponCode = activeSource.coupon_code || activeSource.couponCode || activeSource.voucher || activeSource.voucherCode || previewData?.coupon_code || order?.coupon_code || '';
   const addonTotal = Number(activeSource.customization_total ?? 0);
   const packingCharge = Number(activeSource.takeaway_charge ?? activeSource.packingCharge ?? 0);
   const tax = Number(activeSource.gst_amount ?? activeSource.tax ?? 0);
@@ -203,12 +208,12 @@ export const EBillModal = ({ isOpen, order, onClose, onProceedToBill }) => {
     activeSource.branchCity || (typeof activeSource.branch === 'object' ? activeSource.branch?.city : '')
   ].filter(Boolean);
   const orderNo = formatOrderDisplayNumber(activeSource, activeSource.id || '');
-  const rawInvoice = activeSource.invoice_number || (orderNo ? `INV-${orderNo}` : '');
-  const invoiceNo = rawInvoice ? (rawInvoice.toUpperCase().startsWith('INV-') ? rawInvoice : `INV-${rawInvoice}`) : (orderNo ? `INV-${orderNo}` : '');
+  const cleanRawInv = String(activeSource.invoice_number || '').replace(/^(Invoice\s*#?|INV-?|#)/i, '').trim();
+  const invoiceNo = cleanRawInv ? `INV-${cleanRawInv}` : (orderNo ? `INV-${orderNo}` : 'INV-1');
   const when = [activeSource.date, activeSource.time].filter(Boolean).join(' · ')
     || (activeSource.placed_at || (activeSource.created_at ? new Date(activeSource.created_at).toLocaleString('en-IN') : ''));
   const customerName = activeSource.customerName || activeSource.customer_name || '';
-  const customerPhone = activeSource.customerPhone || activeSource.customer_phone || '';
+  const customerPhone = cleanDisplayPhone(activeSource.customerPhone || activeSource.customer_phone || '');
 
   const handleProceedToBill = async () => {
     if (completingOrder || isFinalized) return;
@@ -340,14 +345,17 @@ export const EBillModal = ({ isOpen, order, onClose, onProceedToBill }) => {
             {combineBillItems((activeSource.combined_items && activeSource.combined_items.length > 0) ? activeSource.combined_items : (activeSource.items || [])).map((item, index) => (
               <tr key={item.id || index}>
                 <td>
-                  <div className="fw-semibold">
+                  <div className="fw-semibold" style={{ wordBreak: 'break-word', overflowWrap: 'anywhere', whiteSpace: 'normal', lineHeight: '1.3' }}>
                     {item.name || 'Dish'}
                   </div>
                   {Array.isArray(item.customizations) && item.customizations.length > 0 && (
                     <div className="foodie-invoice-extra">
-                      {item.customizations.map((extra) => (
-                        extra?.extra_price ? `${extra.name} (+${money(extra.extra_price)})` : extra?.name
-                      )).filter(Boolean).join(', ')}
+                      {item.customizations.map((extra) => {
+                        const rawName = typeof extra === 'string' ? extra : (extra?.name || extra?.title || '');
+                        const cleanName = sanitizeCustomizationText(rawName);
+                        if (!cleanName) return null;
+                        return extra?.extra_price ? `${cleanName} (+${money(extra.extra_price)})` : cleanName;
+                      }).filter(Boolean).join(', ')}
                     </div>
                   )}
                 </td>
@@ -363,29 +371,29 @@ export const EBillModal = ({ isOpen, order, onClose, onProceedToBill }) => {
           <Row label="Subtotal" value={money(subtotal)} />
           {addonTotal > 0 && <Row label="Add-on charges" value={money(addonTotal)} />}
           {dishDiscount > 0 && <Row label="Menu discounts" value={discount(dishDiscount)} />}
-          {(isTakeaway || packingCharge !== 0) && <Row label="Takeaway charges" value={money(packingCharge)} />}
-          {serviceCharge > 0 && (
-            <Row
-              label={`Service charge (${order.service_charge_rate != null && order.service_charge_rate !== '' ? order.service_charge_rate : 0}%)`}
-              value={money(serviceCharge)}
-            />
-          )}
-          <Row label="Taxable amount" value={money(order.taxable_amount ?? 0)} />
-          {couponDiscount > 0 && (
+          {(couponDiscount > 0 || Boolean(couponCode)) && (
             <Row 
-              label={`Coupon (${order.coupon_code || order.couponCode || previewData?.coupon_code || 'Discount'})`} 
+              label={`Coupon (${couponCode || 'Discount'})`} 
               value={discount(couponDiscount)} 
             />
           )}
-          <Row label={order.gst_rate != null && order.gst_rate !== '' ? `GST (${order.gst_rate}%)` : 'GST'} value={money(tax)} />
+          {(isTakeaway || packingCharge !== 0) && <Row label="Takeaway charges" value={money(packingCharge)} />}
+          {serviceCharge > 0 && (
+            <Row
+              label={`Service charge (${activeSource.service_charge_rate != null && activeSource.service_charge_rate !== '' ? activeSource.service_charge_rate : 0}%)`}
+              value={money(serviceCharge)}
+            />
+          )}
+          <Row label="Taxable amount" value={money(activeSource.taxable_amount ?? 0)} />
+          <Row label={activeSource.gst_rate != null && activeSource.gst_rate !== '' ? `GST (${activeSource.gst_rate}%)` : 'GST'} value={money(tax)} />
           {roundOff !== 0 && <Row label="Round-off" value={money(roundOff)} />}
-          {Number(order.paid_amount || 0) > 0 && (
-            <Row label="Paid amount" value={money(order.paid_amount)} />
+          {Number(activeSource.paid_amount || 0) > 0 && (
+            <Row label="Paid amount" value={money(activeSource.paid_amount)} />
           )}
-          {order.balance_due != null && Number(order.balance_due) > 0 && (
-            <Row label="Balance due" value={money(order.balance_due)} emphasis />
+          {activeSource.balance_due != null && Number(activeSource.balance_due) > 0 && (
+            <Row label="Balance due" value={money(activeSource.balance_due)} emphasis />
           )}
-          <Row label="Grand total" value={money(grandTotal)} emphasis />
+          <Row label="Final Amount" value={money(grandTotal)} emphasis />
         </div>
 
         <div className="foodie-invoice-pay mt-2 pt-2 border-top d-flex justify-content-between align-items-center">

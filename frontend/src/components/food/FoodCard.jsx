@@ -91,14 +91,13 @@ export const FoodCard = ({ food }) => {
           </div>
         )}
 
-        {/* Veg/Non-veg/Vegan overlay badge (top-right) */}
-        <div 
-          className="position-absolute top-0 end-0 m-2 z-3 bg-white rounded-3 shadow-sm food-type-badge-container d-flex align-items-center justify-content-center"
+        {/* Veg/Non-veg/Vegan icon-only badge (top-right) */}
+        <div
+          className="position-absolute top-0 end-0 m-2 z-3 d-flex align-items-center justify-content-center"
+          style={{ width: '20px', height: '20px' }}
           title={food.foodType || food.type || 'veg'}
         >
-          <span className="food-type-icon-wrapper">
-            <span className={badgeClass}></span>
-          </span>
+          <span className={badgeClass}></span>
         </div>
       </div>
 
@@ -112,16 +111,14 @@ export const FoodCard = ({ food }) => {
         
         <div className="d-flex align-items-center justify-content-between mt-2 pt-2 border-top border-light">
           {hasDiscount ? (
-            <div className="d-flex flex-column align-items-start">
-              <div className="d-flex align-items-baseline gap-1.5 flex-wrap">
-                <span className="text-decoration-line-through text-danger opacity-75 small me-1" style={{ fontSize: '11px' }}>
-                  ₹{oldPrice}
-                </span>
-                <span className="fs-5 fw-extrabold text-dark fw-bold">₹{finalPrice}</span>
-              </div>
+            <div className="d-inline-flex align-items-baseline gap-2 flex-wrap">
+              <span className="fs-5 fw-extrabold text-danger fw-bold">₹{finalPrice.toFixed(2)}</span>
+              <span className="text-decoration-line-through text-muted small" style={{ fontSize: '12px' }}>
+                ₹{oldPrice.toFixed(2)}
+              </span>
             </div>
           ) : (
-            <span className="fs-5 fw-extrabold text-dark fw-bold">₹{food.price}</span>
+            <span className="fs-5 fw-extrabold text-dark fw-bold">₹{Number(food.price || 0).toFixed(2)}</span>
           )}
           {isOutOfStock ? (
             <div className="text-end">

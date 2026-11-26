@@ -18,3 +18,13 @@ def normalize_phone(raw):
         if len(s) == 12 and s.startswith("91") and s[2] in "6789":
             return "+" + s
     raise ValueError("Enter a valid phone number.")
+
+
+def clean_display_phone(phone):
+    """Strip internal synthetic placeholder phones (e.g. NOPHONE_xxx) from display/API payloads."""
+    if not phone:
+        return ""
+    s = str(phone).strip()
+    if s.upper().startswith("NOPHONE"):
+        return ""
+    return s

@@ -335,7 +335,8 @@ class CheckoutValidateView(CartBase):
         methods = [{"code": "COUNTER", "label": "Pay on Counter"}]
         if keys_configured():  # online methods would fail with 503 payments_unconfigured otherwise
             methods = [{"code": "UPI", "label": "UPI"}, {"code": "CARD", "label": "Card"}] + methods
+        from apps.accounts.phone import clean_display_phone
         return Response({
             "ready": True, "cart": view, "payment_methods": methods,
-            "customer": {"name": request.user.name, "phone": request.user.phone},
+            "customer": {"name": request.user.name, "phone": clean_display_phone(request.user.phone)},
         })

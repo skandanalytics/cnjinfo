@@ -224,42 +224,6 @@ export const EditTableModal = ({
             </div>
           </div>
         </div>
-
-        <div className="mb-3">
-          <label className="form-label small fw-semibold text-secondary mb-1">
-            Area / Location <span className="text-danger">*</span>
-          </label>
-          <div className="position-relative">
-            <FiMapPin className="position-absolute text-muted" style={{ left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', zIndex: 2 }} size={16} />
-            <select 
-              className="form-select rounded-3 py-2 fw-semibold text-dark"
-              style={{ fontSize: '13.5px', borderColor: '#CBD5E1', paddingLeft: '38px' }}
-              value={area}
-              onChange={(e) => setArea(e.target.value)}
-              required
-            >
-              {areas.map(a => (
-                <option key={a.value || a} value={a.value || a}>{a.label || a}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="mb-3">
-          <label className="form-label small fw-semibold text-secondary mb-1">
-            Table Status <span className="text-danger">*</span>
-          </label>
-          <select 
-            className="form-select rounded-3 py-2 fw-semibold text-dark"
-            style={{ fontSize: '13.5px', borderColor: '#CBD5E1' }}
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            <option value="Available">● Available</option>
-            <option value="Occupied">● Occupied</option>
-            <option value="Reserved">● Reserved</option>
-          </select>
-        </div>
       </form>
     </Modal>
   );

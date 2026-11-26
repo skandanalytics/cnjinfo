@@ -40,7 +40,15 @@ export const PageHeader = ({
         )}
         <div>
           <h3 className="fw-bold text-dark mb-0 text-nowrap">{title}</h3>
-          {subtitle && <p className="text-secondary small mb-0 mt-0.5">{subtitle}</p>}
+          {subtitle && (
+            <p 
+              className="text-secondary small mb-0 mt-0.5 text-nowrap text-truncate" 
+              style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+              title={typeof subtitle === 'string' ? subtitle : undefined}
+            >
+              {subtitle}
+            </p>
+          )}
         </div>
       </div>
       {actions && <div className="d-flex align-items-center gap-2 flex-wrap w-100 w-md-auto justify-content-start justify-content-md-end">{actions}</div>}

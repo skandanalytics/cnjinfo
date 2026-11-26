@@ -130,9 +130,15 @@ export async function placeOrder(orderType, paymentMethod) {
     sessionStorage.setItem('foodie_last_placed_order', JSON.stringify(res.data));
     localStorage.setItem('foodie_last_placed_order', JSON.stringify(res.data));
     if (String(orderType).toLowerCase() !== 'takeaway') {
-      const rootId = res.data.parent_order || res.data.parent_order_id || res.data.id;
-      sessionStorage.setItem('foodie_parent_order_id', String(rootId));
-      localStorage.setItem('foodie_parent_order_id', String(rootId));
+      const isPaid = String(res.data.payment_status || '').toUpperCase() === 'PAID';
+      if (!isPaid) {
+        const rootId = res.data.parent_order || res.data.parent_order_id || res.data.id;
+        sessionStorage.setItem('foodie_parent_order_id', String(rootId));
+        localStorage.setItem('foodie_parent_order_id', String(rootId));
+      } else {
+        sessionStorage.removeItem('foodie_parent_order_id');
+        localStorage.removeItem('foodie_parent_order_id');
+      }
     } else {
       sessionStorage.removeItem('foodie_parent_order_id');
       localStorage.removeItem('foodie_parent_order_id');

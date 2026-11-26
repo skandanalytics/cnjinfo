@@ -209,15 +209,13 @@ export const FoodDetails = () => {
                 event.currentTarget.src = FOOD_IMAGE_PLACEHOLDER;
               }}
             />
-            {/* Veg/Non-veg overlay badge (top-right) */}
+            {/* Veg/Non-veg icon-only badge (top-right) */}
             <div
-              className="position-absolute top-0 end-0 m-3 bg-white rounded-3 shadow-sm food-type-badge-container d-flex align-items-center justify-content-center"
-              style={{ zIndex: 10 }}
+              className="position-absolute top-0 end-0 m-3 d-flex align-items-center justify-content-center"
+              style={{ zIndex: 10, width: '22px', height: '22px' }}
               title={(dish.foodType || dish.type || (dish.is_veg === false || dish.is_veg === 'false' ? 'non-veg' : 'veg'))}
             >
-              <span className="food-type-icon-wrapper">
-                <span className={(dish.foodType || dish.type || (dish.is_veg === false || dish.is_veg === 'false' ? 'non-veg' : 'veg')) === 'veg' ? 'veg-badge' : (dish.foodType || dish.type) === 'vegan' ? 'vegan-badge' : 'non-veg-badge'}></span>
-              </span>
+              <span className={(dish.foodType || dish.type || (dish.is_veg === false || dish.is_veg === 'false' ? 'non-veg' : 'veg')) === 'veg' ? 'veg-badge' : (dish.foodType || dish.type) === 'vegan' ? 'vegan-badge' : 'non-veg-badge'}></span>
             </div>
 
             {isOutOfStock && (
@@ -277,12 +275,12 @@ export const FoodDetails = () => {
                 const discountLabel = `${discountPct}% OFF`;
 
                 return hasDiscount ? (
-                  <div className="d-flex align-items-baseline gap-2 mb-4">
+                  <div className="d-flex align-items-baseline gap-2.5 mb-4 flex-wrap">
+                    <span className="fw-extrabold text-danger fs-2">
+                      {formatCurrency(sellingPrice)}
+                    </span>
                     <span className="text-decoration-line-through text-muted fs-5">
                       {formatCurrency(originalPrice)}
-                    </span>
-                    <span className="fw-extrabold text-dark fs-2">
-                      {formatCurrency(sellingPrice)}
                     </span>
                     <span className="badge bg-danger text-white fw-bold rounded-pill px-3 py-1.5" style={{ fontSize: '11px' }}>
                       🔥 {discountLabel}

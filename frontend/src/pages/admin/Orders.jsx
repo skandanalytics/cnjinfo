@@ -1,4 +1,4 @@
-import React, { useContext, useState, useEffect } from 'react';
+import React, { useContext, useState, useEffect, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import AdminLayout from '../../components/layout/AdminLayout';
 import PageHeader from '../../components/layout/PageHeader';
@@ -16,6 +16,7 @@ import Toast from '../../components/common/Toast';
 import { FiEye, FiFileText, FiGrid, FiList, FiChevronDown, FiChevronRight, FiClock, FiCheck } from 'react-icons/fi';
 import formatCurrency from '../../utils/formatCurrency';
 import { formatOrderDisplayNumber } from '../../utils/orderNumber';
+import { cleanDisplayPhone } from '../../utils/phoneUtils';
 
 export const Orders = () => {
   const { user } = useAuth();
@@ -25,12 +26,26 @@ export const Orders = () => {
   const { orders, setOrders, loading, updateStatus, fetchOrders } = useContext(OrderContext);
   const [search, setSearch] = useState('');
   const [restaurants, setRestaurants] = useState([]);
-  const effectiveBranch = selectedBranch === 'ALL'
-    ? 'ALL'
-    : (selectedBranch || workingBranchId || (primaryBranch ? String(primaryBranch.id) : 'ALL'));
+  const effectiveBranch = selectedBranch || 'ALL';
   const branchFilter = effectiveBranch;
   const [employeeFilter, setEmployeeFilter] = useState('ALL');
   const [employees, setEmployees] = useState([]);
+
+  // Strict branch scoping for employee filter dropdown
+  const branchScopedEmployees = useMemo(() => {
+    if (!effectiveBranch || effectiveBranch === 'ALL') return employees;
+    return employees.filter(emp => {
+      const bId = emp.branch?.id !== undefined ? emp.branch.id : (emp.branchId !== undefined ? emp.branchId : emp.branch);
+      return bId !== null && bId !== undefined && String(bId) === String(effectiveBranch);
+    });
+  }, [employees, effectiveBranch]);
+
+  useEffect(() => {
+    if (employeeFilter !== 'ALL' && effectiveBranch !== 'ALL') {
+      const exists = branchScopedEmployees.some(emp => String(emp.id) === String(employeeFilter));
+      if (!exists) setEmployeeFilter('ALL');
+    }
+  }, [effectiveBranch, branchScopedEmployees, employeeFilter]);
   const [eBillOrder, setEBillOrder] = useState(null);
   const [toast, setToast] = useState({ show: false, message: '', type: 'add' });
   const [cleaningOrderId, setCleaningOrderId] = useState(null);
@@ -270,7 +285,12 @@ export const Orders = () => {
     }
 
     // 6. Dine-In Orders with Payment = Paid AND Order Status = Completed:
-    const isCleaned = cleanedOrders.has(String(order.id));
+    const isTableAvailableInDb = order.tableStatus === 'AVAILABLE' ||
+      order.table_status === 'AVAILABLE' ||
+      order.table_current_status === 'AVAILABLE' ||
+      (typeof order.table === 'object' && order.table?.status === 'AVAILABLE');
+
+    const isCleaned = cleanedOrders.has(String(order.id)) || isTableAvailableInDb;
     const isCleaning = cleaningOrderId === order.id;
 
     if (isCleaned) {
@@ -299,25 +319,25 @@ export const Orders = () => {
           handleCleanTable(order);
         }}
         disabled={isCleaning}
-        className="btn btn-sm rounded-pill fw-semibold px-3 py-1.5 d-inline-flex align-items-center gap-2 shadow-xs border"
+        className="btn btn-sm rounded-pill fw-bold px-3 py-1.5 d-inline-flex align-items-center gap-2 shadow-xs"
         style={{
-          backgroundColor: '#FEE2E2',
+          backgroundColor: '#FFFFFF',
           color: '#DC2626',
-          borderColor: '#FECACA',
+          border: '1.5px solid #DC2626',
           fontSize: '11.5px',
           cursor: isCleaning ? 'wait' : 'pointer',
           transition: 'all 0.15s ease'
         }}
         onMouseEnter={(e) => {
           if (!isCleaning) {
-            e.currentTarget.style.backgroundColor = '#FCDADA';
-            e.currentTarget.style.borderColor = '#F87171';
+            e.currentTarget.style.backgroundColor = '#FEF2F2';
+            e.currentTarget.style.borderColor = '#B91C1C';
           }
         }}
         onMouseLeave={(e) => {
           if (!isCleaning) {
-            e.currentTarget.style.backgroundColor = '#FEE2E2';
-            e.currentTarget.style.borderColor = '#FECACA';
+            e.currentTarget.style.backgroundColor = '#FFFFFF';
+            e.currentTarget.style.borderColor = '#DC2626';
           }
         }}
         title="Click to mark table as Cleaned"
@@ -689,11 +709,13 @@ export const Orders = () => {
     const targetUrl = user?.role === 'employee' ? '/employee/pos' : '/admin/pos';
     const targetTableId = ord?.table_id || ord?.tableId || (typeof ord?.table === 'object' ? ord?.table?.id : ord?.table);
     const targetOrderId = ord?.parent_order_id || ord?.parent_order || ord?.id;
+    const targetBranchId = ord?.branch_id || ord?.branchId || (typeof ord?.branch === 'object' ? ord?.branch?.id : ord?.branch);
     const rawPhone = ord?.customer_phone || ord?.customerPhone || ord?.customer?.phone || '';
     const rawName = ord?.customer_name || ord?.customerName || ord?.customer?.name || '';
     const params = new URLSearchParams();
     if (targetTableId) params.set('table', targetTableId);
     if (targetOrderId) params.set('order', targetOrderId);
+    if (targetBranchId) params.set('branch', targetBranchId);
     params.set('continue', '1');
     if (rawPhone) params.set('phone', rawPhone);
     if (rawName) params.set('name', rawName);
@@ -736,7 +758,7 @@ export const Orders = () => {
                 aria-label="Filter by Employee"
               >
                 <option value="ALL">All Employees</option>
-                {(employees || []).map(emp => (
+                {(branchScopedEmployees || []).map(emp => (
                   <option key={emp.id} value={String(emp.id)}>
                     {emp.name || emp.username || `Employee #${emp.id}`}
                   </option>
@@ -915,7 +937,8 @@ export const Orders = () => {
                   const displayNo = parentSerial;
                   const isCounterPaid = isSelfService || String(order.paymentStatus || order.payment_status || '').toUpperCase() === 'COUNTER_PAID';
                   const isPaid = isCounterPaid || String(order.paymentStatus || order.payment_status || '').toUpperCase() === 'PAID' || Boolean(order.is_paid || order.isPaid);
-                  const customerDisplay = order.customerName || order.customer_name || (order.customerPhone || order.customer_phone ? order.customerPhone || order.customer_phone : 'Walk-in');
+                  const cleanPhone = cleanDisplayPhone(order.customerPhone || order.customer_phone);
+                  const customerDisplay = order.customerName || order.customer_name || (cleanPhone ? cleanPhone : '-');
 
                   // Status Badge Variant
                   const st = String(order.status || order.backendStatus || '').toLowerCase().trim();
@@ -956,42 +979,47 @@ export const Orders = () => {
                         }}
                       >
                         <td className="ps-4 py-3 fw-bold font-monospace" style={{ fontSize: '13px', color: 'var(--text-primary)' }}>
-                          <div className="d-flex align-items-center gap-1.5 flex-wrap">
-                            {hasSuborders ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleExpand(order.id);
-                                }}
-                                className="btn btn-sm p-0 border-0 text-secondary d-inline-flex align-items-center justify-content-center me-1"
-                                style={{ width: '22px', height: '22px' }}
-                                aria-label={expanded ? "Collapse suborders" : "Expand suborders"}
-                                title={expanded ? "Collapse suborders" : "Expand suborders"}
-                              >
-                                {expanded ? (
-                                  <FiChevronDown size={17} className="text-danger fw-bold" />
-                                ) : (
-                                  <FiChevronRight size={17} />
-                                )}
-                              </button>
-                            ) : (
-                              <span style={{ width: '22px', display: 'inline-block' }} />
-                            )}
-                            <span>#{displayNo}</span>
-                            {hasSuborders && (
-                              <span 
-                                className="badge rounded-pill border fw-semibold ms-1"
-                                style={{ 
-                                  fontSize: '10.5px', 
-                                  backgroundColor: expanded ? 'rgba(242, 13, 45, 0.08)' : '#f1f5f9',
-                                  color: expanded ? 'var(--primary-color, #F20D2D)' : '#64748b',
-                                  borderColor: expanded ? 'rgba(242, 13, 45, 0.2)' : '#e2e8f0'
-                                }}
-                              >
-                                {suborders.length} {suborders.length === 1 ? 'suborder' : 'suborders'}
-                              </span>
-                            )}
+                          <div className="d-flex flex-column text-start">
+                            <div className="d-flex align-items-center gap-1.5 flex-wrap">
+                              {hasSuborders ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleExpand(order.id);
+                                  }}
+                                  className="btn btn-sm p-0 border-0 text-secondary d-inline-flex align-items-center justify-content-center me-1"
+                                  style={{ width: '22px', height: '22px' }}
+                                  aria-label={expanded ? "Collapse suborders" : "Expand suborders"}
+                                  title={expanded ? "Collapse suborders" : "Expand suborders"}
+                                >
+                                  {expanded ? (
+                                    <FiChevronDown size={17} className="text-danger fw-bold" />
+                                  ) : (
+                                    <FiChevronRight size={17} />
+                                  )}
+                                </button>
+                              ) : (
+                                <span style={{ width: '22px', display: 'inline-block' }} />
+                              )}
+                              <span>#{displayNo}</span>
+                              {hasSuborders && (
+                                <span 
+                                  className="badge rounded-pill border fw-semibold ms-1"
+                                  style={{ 
+                                    fontSize: '10.5px', 
+                                    backgroundColor: expanded ? 'rgba(242, 13, 45, 0.08)' : '#f1f5f9',
+                                    color: expanded ? 'var(--primary-color, #F20D2D)' : '#64748b',
+                                    borderColor: expanded ? 'rgba(242, 13, 45, 0.2)' : '#e2e8f0'
+                                  }}
+                                >
+                                  {suborders.length} {suborders.length === 1 ? 'suborder' : 'suborders'}
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-muted fw-normal ps-4 small font-sans" style={{ fontSize: '11px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+                              Branch: {order.branchName || order.branch_name || (order.branchId || order.branch ? `Branch #${order.branchId || order.branch}` : 'KB Headquarters')}
+                            </span>
                           </div>
                         </td>
                         <td className="py-3 fw-semibold" style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
@@ -1251,7 +1279,10 @@ export const Orders = () => {
           order={selectedOrder}
           onClose={() => setSelectedOrder(null)}
           onStatusChange={updateStatus}
-          onViewEBill={(ord) => setEBillOrder(ord || selectedOrder)}
+          onViewEBill={(ord) => {
+            setSelectedOrder(null);
+            setEBillOrder(ord || selectedOrder);
+          }}
           onContinueOrder={handleContinueOrder}
           onOrderUpdated={(updated) => {
             setSelectedOrder(updated);

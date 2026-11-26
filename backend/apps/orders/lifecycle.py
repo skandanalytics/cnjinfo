@@ -12,6 +12,7 @@ from django.utils import timezone
 
 # pyrefly: ignore[missing-import]
 from apps.accounts.models import User
+from apps.accounts.phone import clean_display_phone
 # pyrefly: ignore[missing-import]
 from apps.branches.models import DiningTable
 # pyrefly: ignore[missing-import]
@@ -79,28 +80,51 @@ def _release_if_idle(table, force=False):
         publish_catalog_event(table.branch_id, "table", "updated")
 
 
+def safe_rel(obj, attr_name):
+    """Safely access a foreign key relationship without raising ObjectDoesNotExist or AttributeError."""
+    if obj is None:
+        return None
+    try:
+        return getattr(obj, attr_name, None)
+    except Exception:
+        return None
+
+
 def _invoice_contact(order):
-    branch = order.branch if order.branch_id else None
-    payments = list(order.payments.all())
-    successful = [payment for payment in payments if payment.status == "SUCCESS"]
-    chosen = successful or payments
+    safe_branch = safe_rel(order, "branch")
+    safe_parent = safe_rel(order, "parent_order")
+    safe_cust = safe_rel(order, "customer")
+
     method = ""
+    chosen = []
+    try:
+        payments = list(order.payments.all())
+        succ = [p for p in payments if p.status == "SUCCESS"]
+        chosen = succ or payments
+    except Exception:
+        chosen = []
     if chosen:
         method = max(chosen, key=lambda payment: payment.id).get_method_display()
-    if not method and order.parent_order_id and getattr(order, "parent_order", None):
-        parent_payments = list(order.parent_order.payments.all())
-        p_succ = [p for p in parent_payments if p.status == "SUCCESS"]
-        p_chosen = p_succ or parent_payments
-        if p_chosen:
-            method = max(p_chosen, key=lambda p: p.id).get_method_display()
-    elif not method and hasattr(order, "continuations") and order.continuations.exists():
-        # pyrefly: ignore[missing-import]
-        from apps.payments.models import Payment
-        sub_payments = list(Payment.objects.filter(order__in=order.continuations.all()))
-        s_succ = [p for p in sub_payments if p.status == "SUCCESS"]
-        s_chosen = s_succ or sub_payments
-        if s_chosen:
-            method = max(s_chosen, key=lambda p: p.id).get_method_display()
+    if not method and safe_parent:
+        try:
+            parent_payments = list(safe_parent.payments.all())
+            p_succ = [p for p in parent_payments if p.status == "SUCCESS"]
+            p_chosen = p_succ or parent_payments
+            if p_chosen:
+                method = max(p_chosen, key=lambda p: p.id).get_method_display()
+        except Exception:
+            pass
+    elif not method:
+        try:
+            if hasattr(order, "continuations") and order.continuations.exists():
+                from apps.payments.models import Payment
+                sub_payments = list(Payment.objects.filter(order__in=order.continuations.all()))
+                s_succ = [p for p in sub_payments if p.status == "SUCCESS"]
+                s_chosen = s_succ or sub_payments
+                if s_chosen:
+                    method = max(s_chosen, key=lambda p: p.id).get_method_display()
+        except Exception:
+            pass
 
     if not method and order.payment_status == Order.PaymentStatus.PAID:
         method = "Cash"
@@ -110,43 +134,67 @@ def _invoice_contact(order):
         method = "UPI"
     elif method == "Razorpay Card":
         method = "Card"
-    customer_name = ""
-    if order.customer_id and getattr(order, "customer", None):
-        customer_name = order.customer.name or ""
-    elif order.parent_order_id and getattr(order, "parent_order", None) and order.parent_order.customer:
-        customer_name = order.parent_order.customer.name or ""
 
-    customer_phone = order.customer_phone or (order.customer.phone if order.customer_id and getattr(order, "customer", None) else "") or (order.parent_order.customer_phone if order.parent_order_id and getattr(order, "parent_order", None) else "")
+    customer_name = ""
+    if safe_cust:
+        customer_name = getattr(safe_cust, "name", "") or ""
+    elif safe_parent:
+        parent_cust = safe_rel(safe_parent, "customer")
+        if parent_cust:
+            customer_name = getattr(parent_cust, "name", "") or ""
+
+    from apps.accounts.phone import clean_display_phone
+    customer_phone = clean_display_phone(
+        order.customer_phone
+        or (getattr(safe_cust, "phone", "") if safe_cust else "")
+        or (safe_parent.customer_phone if safe_parent else "")
+        or (getattr(safe_rel(safe_parent, "customer"), "phone", "") if safe_parent and safe_rel(safe_parent, "customer") else "")
+    )
 
     if not customer_phone and order.parent_order_id:
         from django.db.models import Q
-        sibling = Order.objects.filter(
-            Q(id=order.parent_order_id) | Q(parent_order_id=order.parent_order_id)
-        ).exclude(customer_phone="").order_by("-id").first()
-        if sibling:
-            customer_phone = sibling.customer_phone
-            if not customer_name and sibling.customer:
-                customer_name = sibling.customer.name or ""
+        try:
+            sibling = Order.objects.filter(
+                Q(id=order.parent_order_id) | Q(parent_order_id=order.parent_order_id)
+            ).exclude(customer_phone="").order_by("-id").first()
+            if sibling:
+                customer_phone = sibling.customer_phone
+                sib_cust = safe_rel(sibling, "customer")
+                if not customer_name and sib_cust:
+                    customer_name = getattr(sib_cust, "name", "") or ""
+        except Exception:
+            pass
     elif not customer_phone:
-        child = Order.objects.filter(parent_order=order).exclude(customer_phone="").order_by("-id").first()
-        if child:
-            customer_phone = child.customer_phone
-            if not customer_name and child.customer:
-                customer_name = child.customer.name or ""
+        try:
+            child = Order.objects.filter(parent_order=order).exclude(customer_phone="").order_by("-id").first()
+            if child:
+                customer_phone = child.customer_phone
+                child_cust = safe_rel(child, "customer")
+                if not customer_name and child_cust:
+                    customer_name = getattr(child_cust, "name", "") or ""
+        except Exception:
+            pass
 
     if not customer_name and customer_phone:
-        user_match = User.objects.filter(phone=customer_phone).first()
-        if user_match:
-            customer_name = user_match.name or ""
-    if not customer_name and order.parent_order_id and getattr(order, "parent_order", None) and order.parent_order.customer_phone:
-        user_match = User.objects.filter(phone=order.parent_order.customer_phone).first()
-        if user_match:
-            customer_name = user_match.name or ""
+        try:
+            user_match = User.objects.filter(phone=customer_phone).first()
+            if user_match:
+                customer_name = getattr(user_match, "name", "") or ""
+        except Exception:
+            pass
+    if not customer_name and safe_parent and safe_parent.customer_phone:
+        try:
+            user_match = User.objects.filter(phone=safe_parent.customer_phone).first()
+            if user_match:
+                customer_name = getattr(user_match, "name", "") or ""
+        except Exception:
+            pass
+
     return {
-        "branch_address": branch.address if branch else "",
-        "branch_phone": branch.contact_number if branch else "",
-        "branch_city": branch.city if branch else "",
-        "branch_email": branch.email if branch else "",
+        "branch_address": getattr(safe_branch, "address", "") if safe_branch else "",
+        "branch_phone": getattr(safe_branch, "contact_number", "") if safe_branch else "",
+        "branch_city": getattr(safe_branch, "city", "") if safe_branch else "",
+        "branch_email": getattr(safe_branch, "email", "") if safe_branch else "",
         "customer_name": customer_name,
         "customer_phone": customer_phone,
         "payment_method": method,
@@ -154,19 +202,40 @@ def _invoice_contact(order):
 
 
 def serialize_order(order):
-    items = [{
-        "id": i.id, "order_id": order.id, "order_display_number": order.display_number,
-        "food_id": i.food_id, "name": i.food_name, "quantity": i.quantity,
-        "price": str(i.unit_price), "unit_price": str(i.unit_price),
-        "customizations": i.customizations,
-        "customization_per_unit": str(i.customization_per_unit),
-        "dish_discount_per_unit": str(i.dish_discount_per_unit),
-        "line_total": str(i.line_total), "lineTotal": str(i.line_total),
-        "special_instructions": i.special_instructions,
-    } for i in order.items.all()]
-    history = [{"from": h.from_status, "to": h.to_status, "note": h.note, "at": h.created_at}
-               for h in order.status_history.all()]
-    diner_count = order.number_of_diners or (order.table.capacity if order.table else None)
+    safe_table = safe_rel(order, "table")
+    safe_parent = safe_rel(order, "parent_order")
+    safe_customer = safe_rel(order, "customer")
+    safe_placed_by = safe_rel(order, "placed_by")
+    safe_branch = safe_rel(order, "branch")
+
+    items = []
+    try:
+        for i in order.items.all():
+            food_obj = safe_rel(i, "food")
+            dish_name = i.food_name or (getattr(food_obj, "name", "") if food_obj else "") or "Dish"
+            items.append({
+                "id": i.id, "order_id": order.id, "order_display_number": order.display_number,
+                "food_id": i.food_id, "name": dish_name, "quantity": i.quantity,
+                "price": str(i.unit_price), "unit_price": str(i.unit_price),
+                "customizations": i.customizations or [],
+                "customization_per_unit": str(getattr(i, "customization_per_unit", Decimal("0.00")) or Decimal("0.00")),
+                "dish_discount_per_unit": str(getattr(i, "dish_discount_per_unit", Decimal("0.00")) or Decimal("0.00")),
+                "line_total": str(i.line_total), "lineTotal": str(i.line_total),
+                "special_instructions": i.special_instructions or "",
+            })
+    except Exception:
+        items = []
+
+    history = []
+    try:
+        history = [
+            {"from": h.from_status, "to": h.to_status, "note": h.note, "at": h.created_at}
+            for h in order.status_history.all()
+        ]
+    except Exception:
+        history = []
+
+    diner_count = order.number_of_diners or (getattr(safe_table, "capacity", None) if safe_table else None)
 
     continuations_data = []
     combined_items = list(items)
@@ -179,49 +248,83 @@ def serialize_order(order):
     has_continuations = False
 
     if order.parent_order_id is None:
-        continuations_qs = order.continuations.exclude(status=Order.Status.CANCELLED).order_by("continuation_index", "id").prefetch_related("items")
-        for cont in continuations_qs:
-            has_continuations = True
-            c_items = [{
-                "id": i.id, "order_id": cont.id, "order_display_number": cont.display_number,
-                "food_id": i.food_id, "name": i.food_name, "quantity": i.quantity,
-                "price": str(i.unit_price), "unit_price": str(i.unit_price),
-                "customizations": i.customizations,
-                "customization_per_unit": str(i.customization_per_unit),
-                "dish_discount_per_unit": str(i.dish_discount_per_unit),
-                "line_total": str(i.line_total), "lineTotal": str(i.line_total),
-                "special_instructions": i.special_instructions,
-            } for i in cont.items.all()]
-            combined_items.extend(c_items)
-            combined_total += cont.total_amount
-            combined_items_subtotal += cont.items_subtotal
-            combined_dish_discount += cont.dish_discount_total
-            combined_taxable_amount += cont.taxable_amount
-            combined_gst_amount += cont.gst_amount
-            combined_service_charge_amount += cont.service_charge_amount
-            continuations_data.append({
-                "id": cont.id,
-                "order_number": cont.order_number,
-                "display_order_number": cont.display_number,
-                "status": cont.status,
-                "payment_status": cont.payment_status,
-                "total_amount": str(cont.total_amount),
-                "items_count": cont.items.count(),
-                "created_at": cont.created_at,
-            })
+        try:
+            continuations_qs = order.continuations.exclude(status=Order.Status.CANCELLED).order_by("continuation_index", "id").prefetch_related("items")
+            for cont in continuations_qs:
+                has_continuations = True
+                c_items = []
+                for i in cont.items.all():
+                    food_obj = safe_rel(i, "food")
+                    dish_name = i.food_name or (getattr(food_obj, "name", "") if food_obj else "") or "Dish"
+                    c_items.append({
+                        "id": i.id, "order_id": cont.id, "order_display_number": cont.display_number,
+                        "food_id": i.food_id, "name": dish_name, "quantity": i.quantity,
+                        "price": str(i.unit_price), "unit_price": str(i.unit_price),
+                        "customizations": i.customizations or [],
+                        "customization_per_unit": str(getattr(i, "customization_per_unit", Decimal("0.00")) or Decimal("0.00")),
+                        "dish_discount_per_unit": str(getattr(i, "dish_discount_per_unit", Decimal("0.00")) or Decimal("0.00")),
+                        "line_total": str(i.line_total), "lineTotal": str(i.line_total),
+                        "special_instructions": i.special_instructions or "",
+                    })
+                combined_items.extend(c_items)
+                combined_total += cont.total_amount
+                combined_items_subtotal += cont.items_subtotal
+                combined_dish_discount += cont.dish_discount_total
+                combined_taxable_amount += cont.taxable_amount
+                combined_gst_amount += cont.gst_amount
+                combined_service_charge_amount += cont.service_charge_amount
+                continuations_data.append({
+                    "id": cont.id,
+                    "order_number": cont.order_number,
+                    "display_order_number": cont.display_number,
+                    "status": cont.status,
+                    "payment_status": cont.payment_status,
+                    "total_amount": str(cont.total_amount),
+                    "items_count": cont.items.count(),
+                    "created_at": cont.created_at,
+                })
+        except Exception:
+            pass
 
-    redemptions = list(order.coupon_redemptions.select_related("coupon").all())
-    applied_coupon_codes = [r.coupon_code for r in redemptions]
+    redemptions = []
+    try:
+        redemptions = list(order.coupon_redemptions.select_related("coupon").all())
+        if not redemptions and safe_parent:
+            redemptions = list(safe_parent.coupon_redemptions.select_related("coupon").all())
+    except Exception:
+        redemptions = []
+
+    applied_coupon_codes = [r.coupon_code for r in redemptions if getattr(r, "coupon_code", None)]
     applied_coupon_code = ", ".join(applied_coupon_codes) if applied_coupon_codes else ""
-    applied_coupons_data = [{
-        "code": r.coupon_code,
-        "type": r.coupon.discount_type if r.coupon else "FLAT",
-        "value": str(r.coupon.discount_value) if r.coupon else str(r.discount_amount),
-        "discount": str(r.discount_amount),
-        "amount": str(r.discount_amount),
-        "applied_at": r.created_at.isoformat() if r.created_at else None,
-        "is_first_time": r.coupon.is_first_time_auto if r.coupon else False
-    } for r in redemptions]
+    applied_coupons_data = []
+    for r in redemptions:
+        cpn = safe_rel(r, "coupon")
+        applied_coupons_data.append({
+            "code": r.coupon_code,
+            "type": getattr(cpn, "discount_type", "FLAT") if cpn else "FLAT",
+            "value": str(getattr(cpn, "discount_value", r.discount_amount)) if cpn else str(r.discount_amount),
+            "discount": str(r.discount_amount),
+            "amount": str(r.discount_amount),
+            "applied_at": r.created_at.isoformat() if getattr(r, "created_at", None) else None,
+            "is_first_time": getattr(cpn, "is_first_time_auto", False) if cpn else False
+        })
+
+    # Table details and status
+    table_status_val = getattr(safe_table, "status", None) if safe_table else None
+    table_label_val = order.table_label or (getattr(safe_table, "table_number", None) if safe_table else None)
+    table_data = None
+    if order.table_id or table_label_val or safe_table:
+        table_data = {
+            "id": order.table_id or (getattr(safe_table, "id", None) if safe_table else None),
+            "label": table_label_val or "",
+            "capacity": getattr(safe_table, "capacity", None) if safe_table else None,
+            "status": table_status_val,
+            "is_available": table_status_val == "AVAILABLE",
+        }
+
+    branch_name_val = order.branch_name or (getattr(safe_branch, "name", "") if safe_branch else "") or ("Branch #" + str(order.branch_id) if order.branch_id else "Main")
+
+    contact_data = _invoice_contact(order)
 
     return {
         "id": order.id, "order_number": order.order_number,
@@ -243,24 +346,26 @@ def serialize_order(order):
         "coupon": applied_coupon_code,
         "voucher": applied_coupon_code,
         "voucherCode": applied_coupon_code,
-        "branch_id": order.branch_id,
-        "branch_name": order.branch_name,
+        "branch_id": order.branch_id or (getattr(safe_branch, "id", None) if safe_branch else None),
+        "branch_name": branch_name_val,
         "order_type": order.order_type, "status": order.status,
         "payment_status": "COUNTER_PAID" if order.order_type == "SELF_SERVICE" else order.payment_status,
         "payment_status_label": "Counter Paid" if order.order_type == "SELF_SERVICE" else ("Paid" if order.payment_status == Order.PaymentStatus.PAID else "Unpaid"),
         "payment_method": "COUNTER" if order.order_type == "SELF_SERVICE" else (getattr(order, "payment_method", "") or "CASH"),
         "refund_status": getattr(order, "refund_status", "NOT_APPLICABLE"),
         "refunded_amount": str(getattr(order, "refunded_amount", Decimal("0.00"))),
-        "parent_order_display_number": (order.parent_order.display_number if order.parent_order_id and getattr(order, "parent_order", None) else None),
-        "table": ({"id": order.table_id, "label": order.table_label, "capacity": order.table.capacity if order.table else None}
-                  if order.table_id or order.table_label else None),
-        "table_id": order.table_id,
-        "table_number": order.table_label,
+        "parent_order_display_number": (safe_parent.display_number if safe_parent else None),
+        "table": table_data,
+        "table_id": order.table_id or (getattr(safe_table, "id", None) if safe_table else None),
+        "table_number": table_label_val or "",
+        "table_status": table_status_val,
+        "table_current_status": table_status_val,
         "number_of_diners": diner_count,
         "diners": diner_count,
-        "customer_phone": order.customer_phone or (order.customer.phone if order.customer_id and getattr(order, "customer", None) else "") or (order.parent_order.customer_phone if order.parent_order_id and getattr(order, "parent_order", None) else ""),
-        "placed_by": order.placed_by_id,
-        "placed_by_name": order.placed_by_name or (order.placed_by.name if order.placed_by_id else None),
+        "customer_phone": contact_data.get("customer_phone", ""),
+        "customer_name": contact_data.get("customer_name", ""),
+        "placed_by": order.placed_by_id or (getattr(safe_placed_by, "id", None) if safe_placed_by else None),
+        "placed_by_name": order.placed_by_name or (getattr(safe_placed_by, "name", None) if safe_placed_by else None),
         "items": items, "history": history,
         "items_subtotal": str(order.items_subtotal), "customization_total": str(order.customization_total),
         "dish_discount_total": str(order.dish_discount_total),
@@ -269,8 +374,10 @@ def serialize_order(order):
         "gst_amount": str(order.gst_amount), "service_charge_rate": str(order.service_charge_rate),
         "service_charge_amount": str(order.service_charge_amount),
         "round_off": str(order.round_off), "total_amount": str(order.total_amount),
-        "cancel_reason": order.cancel_reason, "created_at": order.created_at, "completed_at": order.completed_at,
-        **_invoice_contact(order),
+        "cancel_reason": getattr(order, "cancel_reason", ""),
+        "created_at": order.created_at,
+        "completed_at": getattr(order, "completed_at", None),
+        **contact_data,
     }
 
 
@@ -339,14 +446,15 @@ def is_continuation_eligible(order):
         if str(getattr(order, "refund_status", "") or "").upper() in ("FULLY_REFUNDED", "REFUNDED"):
             return False
 
-        # Recorded successful payments check
+        # Recorded successful payments check across entire dining session
         from apps.payments.models import Payment
-        if Payment.objects.filter(order=root, status=Payment.Status.SUCCESS).exists():
+        session_orders = [root] + list(root.continuations.all()) if getattr(root, 'pk', None) else [root]
+        if Payment.objects.filter(order__in=session_orders, status=Payment.Status.SUCCESS).exists():
             return False
 
         # 5. Final Bill Generated = FALSE & Invoice Locked = FALSE
         from apps.billing.models import Invoice
-        if Invoice.objects.filter(order=root).exists():
+        if Invoice.objects.filter(order__in=session_orders).exists():
             return False
 
         return True
@@ -395,6 +503,9 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
             if root.id != parent_order.id:
                 root = Order.objects.select_for_update().get(pk=root.id)
             if not is_continuation_eligible(root) or not is_continuation_eligible(parent_order):
+                from apps.billing.models import Invoice
+                if Invoice.objects.filter(order=root).exists() and root.status not in (Order.Status.COMPLETED, Order.Status.CANCELLED):
+                    raise OrderError("This dining session has ended and cannot be continued.", "continuation_closed", 400)
                 parent_order = None
                 continuation_idx = 0
             elif parent_order.branch_id != branch.id or parent_order.order_type != Order.Type.DINE_IN:
@@ -435,7 +546,8 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
                     parent_order__isnull=True,
                 )
                 .exclude(status__in=[Order.Status.CANCELLED, Order.Status.COMPLETED])
-                .exclude(payment_status=Order.PaymentStatus.PAID)
+                .exclude(payment_status__in=[Order.PaymentStatus.PAID, "COUNTER_PAID", "REFUNDED"])
+                .exclude(completed_at__isnull=False)
                 .order_by("-id")
                 .first()
             )
@@ -611,6 +723,9 @@ def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=
             if root.id != parent_order.id:
                 root = Order.objects.select_for_update().get(pk=root.id)
             if not is_continuation_eligible(root) or not is_continuation_eligible(parent_order):
+                from apps.billing.models import Invoice
+                if Invoice.objects.filter(order=root).exists() and root.status not in (Order.Status.COMPLETED, Order.Status.CANCELLED):
+                    raise OrderError("This dining session has ended and cannot be continued.", "continuation_closed", 400)
                 parent_order = None
                 continuation_idx = 0
             elif table_id and parent_order.table_id and parent_order.table_id != table_id:
@@ -642,7 +757,8 @@ def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=
                     parent_order__isnull=True,
                 )
                 .exclude(status__in=[Order.Status.CANCELLED, Order.Status.COMPLETED])
-                .exclude(payment_status=Order.PaymentStatus.PAID)
+                .exclude(payment_status__in=[Order.PaymentStatus.PAID, "COUNTER_PAID", "REFUNDED"])
+                .exclude(completed_at__isnull=False)
                 .order_by("-id")
                 .first()
             )
@@ -728,9 +844,18 @@ def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=
         elif customer and customer_name and customer_name.strip() and not customer.name:
             customer.name = customer_name.strip()
             customer.save(update_fields=["name"])
+    elif not customer and customer_name and customer_name.strip():
+        # Sprint J.1: Customer Name Only -> Create Customer -> Place Order
+        customer = User.objects.create_user(
+            phone=None,
+            name=customer_name.strip(),
+            user_type=User.UserType.CUSTOMER,
+        )
 
-    if not customer_phone and customer and customer.phone:
-        customer_phone = customer.phone
+    if customer and customer.phone and str(customer.phone).startswith("NOPHONE"):
+        effective_cust_phone = ""
+    else:
+        effective_cust_phone = customer_phone or (customer.phone if customer else "")
 
     lines = [Line(row["food"], row["quantity"], row.get("options", []), row.get("special_instructions", "")) for row in item_rows]
     if order_type == Order.Type.DINE_IN:
@@ -762,7 +887,7 @@ def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=
         branch=branch,
         branch_name=branch.name,
         customer=customer or (parent_order.customer if parent_order else None),
-        customer_phone=customer_phone or (customer.phone if customer else "") or (parent_order.customer_phone if parent_order else "") or "",
+        customer_phone=effective_cust_phone or (parent_order.customer_phone if parent_order else "") or "",
         table=table,
         table_label=table.table_number if table else ("Self Service" if order_type == "SELF_SERVICE" else "Takeaway"),
         order_type=order_type,

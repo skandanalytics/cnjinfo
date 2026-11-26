@@ -2,9 +2,9 @@ import React, { useContext, useState, useEffect, useRef } from 'react';
 import Sidebar from './Sidebar';
 import { AppContext } from '../../context/AppContext';
 import { useAuth } from '../../hooks/useAuth';
-import { FiAlignLeft, FiBell, FiChevronDown, FiLogOut, FiShoppingBag, FiX, FiSearch, FiMapPin } from 'react-icons/fi';
+import { FiAlignLeft, FiBell, FiChevronDown, FiLogOut, FiShoppingBag, FiX, FiSearch, FiMapPin, FiLock, FiShield, FiCheckCircle } from 'react-icons/fi';
 import { useBranch } from '../../context/BranchContext';
-import { getSelectedAdminBranch } from '../../services/adminApi';
+import { getSelectedAdminBranch, staffJson } from '../../services/adminApi';
 import { useNavigate } from 'react-router-dom';
 import { orderService } from '../../services/orderService';
 import { formatOrderDisplayNumber } from '../../utils/orderNumber';
@@ -15,6 +15,13 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
   const navigate = useNavigate();
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+
+  // Super Admin / Staff Password Change Modal State (Sprint H.6)
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({ current_password: '', new_password: '', confirm_password: '' });
+  const [passwordErrors, setPasswordErrors] = useState({});
+  const [passwordNotice, setPasswordNotice] = useState('');
+  const [passwordSubmitting, setPasswordSubmitting] = useState(false);
 
   const [toastOrder, setToastOrder] = useState(null);
   const knownNotifIdsRef = useRef(null);
@@ -207,28 +214,29 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
                 }}
               >
                 <FiMapPin className="text-danger flex-shrink-0" size={16} />
-                <span className="text-secondary fw-semibold small d-none d-sm-inline" style={{ fontSize: '12.5px', whiteSpace: 'nowrap' }}>
+                <span className="text-secondary fw-semibold small d-none d-sm-inline me-1" style={{ fontSize: '12.5px', whiteSpace: 'nowrap' }}>
                   Working Branch:
                 </span>
                 {isSuperAdmin && activeBranches.length > 1 ? (
                   <select
                     value={selectedBranch}
                     onChange={(e) => setSelectedBranch(e.target.value)}
-                    className="form-select form-select-sm border-0 bg-transparent fw-bold text-dark p-0 pe-4 shadow-none"
+                    className="form-select form-select-sm border-0 bg-transparent fw-bold text-dark ps-2 pe-4 py-1 shadow-none"
                     style={{
                       fontSize: '13px',
                       height: '34px',
-                      minWidth: isMobile ? '125px' : '175px',
+                      minWidth: isMobile ? '135px' : '180px',
                       maxWidth: isMobile ? '160px' : '280px',
                       cursor: 'pointer',
-                      outline: 'none'
+                      outline: 'none',
+                      marginLeft: '2px',
                     }}
                     aria-label="Select Working Branch"
                     title="Switch Working Branch"
                   >
-                    <option value="ALL">All Branches</option>
+                    <option value="ALL" style={{ padding: '8px 12px' }}>All Branches</option>
                     {primaryBranch && (
-                      <option value={String(primaryBranch.id)}>
+                      <option value={String(primaryBranch.id)} style={{ padding: '8px 12px' }}>
                         {primaryBranch.name?.toLowerCase().includes('headquarters')
                           ? primaryBranch.name
                           : `${primaryBranch.name} (Headquarters)`}
@@ -237,7 +245,7 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
                     {activeBranches
                       .filter(b => !primaryBranch || String(b.id) !== String(primaryBranch.id))
                       .map(b => (
-                        <option key={b.id} value={String(b.id)}>
+                        <option key={b.id} value={String(b.id)} style={{ padding: '8px 12px' }}>
                           {b.name}
                         </option>
                       ))}
@@ -252,16 +260,6 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
                   </span>
                 )}
               </div>
-
-              {isSuperAdmin && activeBranches.length > 1 && selectedBranch === 'ALL' && !isAggregationPage && (
-                <span
-                  className="badge bg-light text-secondary border fw-medium rounded-pill d-none d-lg-inline py-1.5 px-2.5"
-                  style={{ fontSize: '11px', whiteSpace: 'nowrap' }}
-                  title="Operating in Headquarters context for operational pages"
-                >
-                  Context: {primaryBranch?.name || 'Headquarters'}
-                </span>
-              )}
             </div>
           </div>
 
@@ -393,6 +391,7 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
             {/* User Profile Pill & Dropdown */}
             <div className="position-relative">
               <div 
+                id="profile-dropdown-trigger"
                 className="d-flex align-items-center gap-2 p-1 pe-2.5 rounded-pill cursor-pointer border"
                 style={{ 
                   cursor: 'pointer', 
@@ -450,6 +449,23 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
                       </div>
                     </div>
 
+                    {/* Profile -> Security -> Change Password Option (Sprint H.6) */}
+                    <button 
+                      id="security-change-password-btn"
+                      type="button"
+                      onClick={() => {
+                        setShowProfileDropdown(false);
+                        setShowPasswordModal(true);
+                        setPasswordForm({ current_password: '', new_password: '', confirm_password: '' });
+                        setPasswordErrors({});
+                        setPasswordNotice('');
+                      }}
+                      className="dropdown-item py-2 px-2 small text-dark rounded d-flex align-items-center gap-2 border-0 bg-transparent text-start fw-semibold mb-1"
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <FiLock size={14} className="text-danger" /> Security: Change Password
+                    </button>
+
                     {/* Logout Option */}
                     <button 
                       onClick={handleLogout}
@@ -463,6 +479,162 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
             </div>
           </div>
         </header>
+
+        {/* Super Admin / Staff Change Password Modal (Sprint H.6) */}
+        {showPasswordModal && (
+          <div className="modal show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1060 }}>
+            <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: '420px' }}>
+              <div className="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+                <div className="modal-header bg-dark text-white p-3.5 border-0 d-flex align-items-center justify-content-between">
+                  <div className="d-flex align-items-center gap-2">
+                    <FiLock size={18} className="text-danger" />
+                    <h5 className="modal-title fw-bold mb-0" style={{ fontSize: '16px' }}>Change Password</h5>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-close btn-close-white"
+                    onClick={() => setShowPasswordModal(false)}
+                  ></button>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setPasswordErrors({});
+                    setPasswordNotice('');
+
+                    if (!passwordForm.current_password) {
+                      setPasswordErrors({ current_password: 'Current password is required.' });
+                      return;
+                    }
+                    if (!passwordForm.new_password) {
+                      setPasswordErrors({ new_password: 'New password is required.' });
+                      return;
+                    }
+                    if (passwordForm.new_password !== passwordForm.confirm_password) {
+                      setPasswordErrors({ confirm_password: 'New password and confirmation do not match.' });
+                      return;
+                    }
+                    if (passwordForm.new_password.length < 4) {
+                      setPasswordErrors({ new_password: 'Password must be at least 4 characters.' });
+                      return;
+                    }
+
+                    setPasswordSubmitting(true);
+                    try {
+                      await staffJson('/auth/change-password/', {
+                        method: 'POST',
+                        body: JSON.stringify(passwordForm)
+                      });
+                      setPasswordNotice('Password Updated Successfully');
+                      setPasswordForm({ current_password: '', new_password: '', confirm_password: '' });
+                      setTimeout(() => {
+                        setShowPasswordModal(false);
+                        setPasswordNotice('');
+                      }, 1400);
+                    } catch (err) {
+                      const data = err.data || {};
+                      const curErr = Array.isArray(data.current_password) ? data.current_password[0] : data.current_password;
+                      const isCurInvalid = curErr || (err.message && err.message.toLowerCase().includes('current password'));
+                      setPasswordErrors({
+                        current_password: isCurInvalid ? 'Invalid Current Password' : '',
+                        new_password: Array.isArray(data.new_password) ? data.new_password.join(' ') : (data.new_password || ''),
+                        confirm_password: Array.isArray(data.confirm_password) ? data.confirm_password[0] : (data.confirm_password || ''),
+                        form: !isCurInvalid && !data.new_password && !data.confirm_password ? (data.detail || err.message || 'Failed to update password') : ''
+                      });
+                    } finally {
+                      setPasswordSubmitting(false);
+                    }
+                  }}
+                >
+                  <div className="modal-body p-4">
+                    {passwordNotice && (
+                      <div className="alert alert-success py-2 px-3 small d-flex align-items-center gap-2 mb-3 rounded-3" role="alert">
+                        <FiCheckCircle size={16} className="text-success flex-shrink-0" />
+                        <div><strong>{passwordNotice}</strong></div>
+                      </div>
+                    )}
+                    {passwordErrors.form && (
+                      <div className="alert alert-danger py-2 px-3 small mb-3 rounded-3">
+                        {passwordErrors.form}
+                      </div>
+                    )}
+
+                    <div className="mb-3">
+                      <label className="form-label small fw-bold text-secondary mb-1">Current Password *</label>
+                      <input
+                        type="password"
+                        required
+                        className={`form-control rounded-3 ${passwordErrors.current_password ? 'is-invalid' : ''}`}
+                        placeholder="Enter current password"
+                        value={passwordForm.current_password}
+                        onChange={(e) => setPasswordForm({ ...passwordForm, current_password: e.target.value })}
+                      />
+                      {passwordErrors.current_password && (
+                        <div className="invalid-feedback d-block small mt-1 fw-semibold">
+                          {passwordErrors.current_password}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mb-3">
+                      <label className="form-label small fw-bold text-secondary mb-1">New Password *</label>
+                      <input
+                        type="password"
+                        required
+                        minLength={4}
+                        className={`form-control rounded-3 ${passwordErrors.new_password ? 'is-invalid' : ''}`}
+                        placeholder="Enter new password"
+                        value={passwordForm.new_password}
+                        onChange={(e) => setPasswordForm({ ...passwordForm, new_password: e.target.value })}
+                      />
+                      {passwordErrors.new_password && (
+                        <div className="invalid-feedback d-block small mt-1 fw-semibold">
+                          {passwordErrors.new_password}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mb-3">
+                      <label className="form-label small fw-bold text-secondary mb-1">Confirm Password *</label>
+                      <input
+                        type="password"
+                        required
+                        className={`form-control rounded-3 ${passwordErrors.confirm_password ? 'is-invalid' : ''}`}
+                        placeholder="Confirm new password"
+                        value={passwordForm.confirm_password}
+                        onChange={(e) => setPasswordForm({ ...passwordForm, confirm_password: e.target.value })}
+                      />
+                      {passwordErrors.confirm_password && (
+                        <div className="invalid-feedback d-block small mt-1 fw-semibold">
+                          {passwordErrors.confirm_password}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="modal-footer p-3 bg-light border-0 d-flex justify-content-end gap-2">
+                    <button
+                      type="button"
+                      disabled={passwordSubmitting}
+                      onClick={() => setShowPasswordModal(false)}
+                      className="btn btn-sm btn-outline-secondary rounded-pill px-3.5"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={passwordSubmitting}
+                      className="btn btn-sm btn-danger rounded-pill px-4 fw-bold shadow-xs d-inline-flex align-items-center gap-1.5"
+                    >
+                      {passwordSubmitting ? 'Updating...' : 'Save Password'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Page Content */}
         <main className={`p-3 flex-grow-1 ${fullHeight ? 'admin-main-content-fullheight' : ''} ${contentClassName}`}>

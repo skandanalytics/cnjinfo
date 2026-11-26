@@ -32,12 +32,14 @@ export const STAFF_CATALOG = {
   },
   Management: {
     roles: [
-      { value: 'MANAGER', label: 'Branch Manager' },
+      { value: 'SUPER_ADMIN', label: 'Owner' },
       { value: 'ADMIN', label: 'Administrator' },
+      { value: 'MANAGER', label: 'Branch Manager' },
     ],
     designations: {
-      MANAGER: ['Branch Manager'],
+      SUPER_ADMIN: ['Owner', 'Super Administrator', 'General Manager'],
       ADMIN: ['Restaurant Administrator'],
+      MANAGER: ['Branch Manager'],
     },
   },
 };

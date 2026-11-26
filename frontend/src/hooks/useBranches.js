@@ -11,6 +11,15 @@ try {
   }
 } catch (e) {}
 
+export function sortBranchesAlphabetically(rows) {
+  if (!Array.isArray(rows)) return [];
+  return [...rows].sort((a, b) => {
+    const nameA = String(a?.name || '').trim().toLowerCase();
+    const nameB = String(b?.name || '').trim().toLowerCase();
+    return nameA.localeCompare(nameB);
+  });
+}
+
 /**
  * Normalizes branch object to ensure both camelCase and snake_case properties
  * (is_primary, isMainBranch, is_active, status) are consistently populated.
@@ -37,47 +46,38 @@ function normalizeBranch(b) {
  * Tries staff admin API, restaurantService, direct authenticated API,
  * and public branch list so branches are always resolved regardless of auth timing.
  */
+let inFlightUnifiedPromise = null;
+
 export async function fetchUnifiedBranches() {
-  // 1. Try listBranches() from adminApi
-  try {
-    const { listBranches } = await import('../services/adminApi');
-    const rows = await listBranches();
-    if (Array.isArray(rows)) {
-      return rows.map(normalizeBranch).filter(Boolean);
-    }
-  } catch (e) {}
+  if (inFlightUnifiedPromise) {
+    return inFlightUnifiedPromise;
+  }
+  inFlightUnifiedPromise = (async () => {
+    // 1. Try listBranches() from adminApi
+    try {
+      const { listBranches } = await import('../services/adminApi');
+      const rows = await listBranches();
+      if (Array.isArray(rows) && rows.length > 0) {
+        return sortBranchesAlphabetically(rows.map(normalizeBranch).filter(Boolean));
+      }
+    } catch (e) {}
 
-  // 2. Try restaurantService.getRestaurants() (which has built-in fallbacks)
-  try {
-    const { restaurantService } = await import('../services/restaurantService');
-    const res = await restaurantService.getRestaurants();
-    const rows = Array.isArray(res) ? res : (res?.data || res?.results || []);
-    if (Array.isArray(rows)) {
-      return rows.map(normalizeBranch).filter(Boolean);
-    }
-  } catch (e) {}
+    // 2. Direct api.get('/public/branches/') as fallback
+    try {
+      const { default: api } = await import('../services/api');
+      const res = await api.get('/public/branches/');
+      const rows = Array.isArray(res.data) ? res.data : (res.data?.results || []);
+      if (Array.isArray(rows) && rows.length > 0) {
+        return sortBranchesAlphabetically(rows.map(normalizeBranch).filter(Boolean));
+      }
+    } catch (e) {}
 
-  // 3. Direct api.get('/branches/') via Axios
-  try {
-    const { default: api } = await import('../services/api');
-    const res = await api.get('/branches/');
-    const rows = Array.isArray(res.data) ? res.data : (res.data?.results || []);
-    if (Array.isArray(rows)) {
-      return rows.map(normalizeBranch).filter(Boolean);
-    }
-  } catch (e) {}
+    return [];
+  })().finally(() => {
+    inFlightUnifiedPromise = null;
+  });
 
-  // 4. Fallback to /public/branches/
-  try {
-    const { default: api } = await import('../services/api');
-    const res = await api.get('/public/branches/');
-    const rows = Array.isArray(res.data) ? res.data : (res.data?.results || []);
-    if (Array.isArray(rows)) {
-      return rows.map(normalizeBranch).filter(Boolean);
-    }
-  } catch (e) {}
-
-  return [];
+  return inFlightUnifiedPromise;
 }
 
 export function purgeBranchCaches() {
@@ -94,25 +94,26 @@ export function purgeBranchCaches() {
 }
 
 export function useBranches(user = null) {
-  const [branches, setBranches] = useState(() => memoryCachedBranches || []);
+  const [branches, setBranches] = useState(() => sortBranchesAlphabetically(memoryCachedBranches || []));
   const [loading, setLoading] = useState(() => !memoryCachedBranches || memoryCachedBranches.length === 0);
 
   const syncCacheAndStorage = useCallback((rows) => {
     if (!Array.isArray(rows)) return;
-    setBranches(rows);
-    memoryCachedBranches = rows;
-    if (rows.length > 0) {
+    const sorted = sortBranchesAlphabetically(rows);
+    setBranches(sorted);
+    memoryCachedBranches = sorted;
+    if (sorted.length > 0) {
       try {
-        localStorage.setItem('foodie_cached_branches', JSON.stringify(rows));
+        localStorage.setItem('foodie_cached_branches', JSON.stringify(sorted));
         // Invalidate stale selected admin branch if it points to non-existent ID
         const curAdmin = localStorage.getItem('foodie_admin_selected_branch');
-        if (curAdmin && curAdmin !== 'ALL' && !rows.some(r => String(r.id) === String(curAdmin))) {
+        if (curAdmin && curAdmin !== 'ALL' && !sorted.some(r => String(r.id) === String(curAdmin))) {
           localStorage.setItem('foodie_admin_selected_branch', 'ALL');
           sessionStorage.setItem('foodie_admin_selected_branch', 'ALL');
         }
         // Invalidate stale public branch if it points to non-existent ID
         const curPub = localStorage.getItem('foodie_public_branch');
-        if (curPub && !rows.some(r => String(r.id) === String(curPub))) {
+        if (curPub && !sorted.some(r => String(r.id) === String(curPub))) {
           localStorage.removeItem('foodie_public_branch');
           sessionStorage.removeItem('foodie_public_branch');
         }
@@ -163,27 +164,13 @@ export function useBranches(user = null) {
 
     performLoad();
 
-    const handleStorage = (e) => {
-      if (e.key === 'foodie_cached_branches' || e.key === 'foodie_staff_access') {
-        performLoad();
-      }
-    };
-
     window.addEventListener('foodie_branches_updated', performLoad);
-    window.addEventListener('foodie_auth_changed', performLoad);
-    window.addEventListener('foodie_login', performLoad);
-    window.addEventListener('storage', handleStorage);
-    window.addEventListener('focus', performLoad);
 
     return () => {
       cancelled = true;
       window.removeEventListener('foodie_branches_updated', performLoad);
-      window.removeEventListener('foodie_auth_changed', performLoad);
-      window.removeEventListener('foodie_login', performLoad);
-      window.removeEventListener('storage', handleStorage);
-      window.removeEventListener('focus', performLoad);
     };
-  }, [user?.id, user?.role, user?.backendRole, syncCacheAndStorage]);
+  }, [syncCacheAndStorage]);
 
   const hasBranches = loading ? true : branches.length > 0;
   return { branches, loading, hasBranches, refreshBranches: load };

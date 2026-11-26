@@ -2,6 +2,8 @@ import React from 'react';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import formatCurrency from '../../utils/formatCurrency';
+import { sanitizeCustomizationText } from '../../utils/orderNumber';
+import { cleanDisplayPhone } from '../../utils/phoneUtils';
 import { FiPlus, FiFileText, FiX, FiClock, FiUser, FiPhone, FiMapPin } from 'react-icons/fi';
 
 const STATUS_BADGE_STYLE = {
@@ -40,7 +42,7 @@ export const TrackOrderModal = ({
   const tableNum = table?.number || table?.table_number || order?.table || order?.table_number || order?.table_label || '—';
   const tableLocation = table?.location || table?.area || order?.tableLocation || order?.location || '';
   const customerName = order?.customerName || order?.customer_name || order?.customer?.name || '';
-  const customerPhone = order?.customerPhone || order?.customer_phone || order?.customer?.phone || '';
+  const customerPhone = cleanDisplayPhone(order?.customerPhone || order?.customer_phone || order?.customer?.phone || '');
 
   const displayItems = (order?.combined_items && order?.combined_items.length > 0)
     ? order.combined_items
@@ -164,8 +166,8 @@ export const TrackOrderModal = ({
               >
                 <div style={{ flex: 2 }} className="text-truncate">
                   <span className="fw-semibold text-dark">{item.name || item.food_name || 'Dish'}</span>
-                  {item.special_instructions && (
-                    <span className="text-muted d-block" style={{ fontSize: '11px' }}>({item.special_instructions})</span>
+                  {sanitizeCustomizationText(item.special_instructions) && (
+                    <span className="text-muted d-block" style={{ fontSize: '11px' }}>({sanitizeCustomizationText(item.special_instructions)})</span>
                   )}
                 </div>
                 <span className="text-center text-dark" style={{ flex: 1 }}>{item.quantity || 1}</span>

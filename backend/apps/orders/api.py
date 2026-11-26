@@ -103,14 +103,14 @@ class OrderListCreateView(APIView):
                 emp = get_active_employee(user)
                 if emp is None and not getattr(user, "is_superuser", False):
                     return Response({"detail": "No active staff profile."}, status=403)
-                qs = Order.objects.filter(Q(customer_phone=clean_phone) | Q(customer__phone=clean_phone))
+                qs = Order.objects.filter(Q(customer_phone__endswith=clean_phone) | Q(customer__phone__endswith=clean_phone)) if len(clean_phone) == 10 else Order.objects.none()
                 if emp and emp.branch_id is not None:
                     qs = qs.filter(branch_id=emp.branch_id)
             elif user.is_authenticated:
-                qs = Order.objects.filter(Q(customer=user) | Q(customer_phone=clean_phone) | Q(customer__phone=clean_phone))
+                qs = Order.objects.filter(Q(customer=user) | Q(customer_phone__endswith=clean_phone) | Q(customer__phone__endswith=clean_phone)) if len(clean_phone) == 10 else Order.objects.filter(customer=user)
             else:
                 if len(clean_phone) == 10:
-                    qs = Order.objects.filter(Q(customer_phone=clean_phone) | Q(customer__phone=clean_phone))
+                    qs = Order.objects.filter(Q(customer_phone__endswith=clean_phone) | Q(customer__phone__endswith=clean_phone))
                 else:
                     qs = Order.objects.none()
         else:
@@ -201,31 +201,13 @@ class AssistedOrderSerializer(serializers.Serializer):
         attrs = super().validate(attrs)
         ord_type = attrs.get("order_type")
         phone = (attrs.get("customer_phone") or "").strip()
-        parent_id = attrs.get("parent_order_id") or attrs.get("parent_order")
 
-        # For Self Service: table is null, customer phone is optional
+        # For Self Service: table is null
         if ord_type == "SELF_SERVICE":
             attrs["table"] = None
-            if phone:
-                digits = "".join(filter(str.isdigit, phone))
-                if len(digits) < 7:
-                    raise serializers.ValidationError({"customer_phone": "Please enter a valid mobile number."})
-            return attrs
 
-        if not parent_id and not phone:
-            table_id = attrs.get("table")
-            if table_id:
-                from apps.orders.models import Order
-                has_active = Order.objects.filter(
-                    table_id=table_id,
-                    order_type=Order.Type.DINE_IN,
-                    status__in=Order.ACTIVE_STATUSES
-                ).exists()
-                if not has_active:
-                    raise serializers.ValidationError({"customer_phone": "Customer mobile number is required."})
-            else:
-                raise serializers.ValidationError({"customer_phone": "Customer mobile number is required."})
-        elif phone:
+        # Sprint J.1: Phone number is accepted but optional in all assisted / take-order workflows
+        if phone:
             digits = "".join(filter(str.isdigit, phone))
             if len(digits) < 7:
                 raise serializers.ValidationError({"customer_phone": "Please enter a valid mobile number."})
@@ -289,7 +271,11 @@ class OrderDetailView(APIView):
         order = self._visible(request, pk)
         if order is None:
             return Response({"detail": "Not found."}, status=404)
-        return Response(serialize_order(order))
+        try:
+            return Response(serialize_order(order))
+        except Exception as exc:
+            logger.exception("Failed to serialize order %s: %s", pk, exc)
+            return Response({"detail": "Order details could not be serialized.", "code": "order_serialization_error"}, status=500)
 
     def patch(self, request, pk):
         user = request.user
@@ -532,7 +518,7 @@ class OrderDetailView(APIView):
             return order
         if user.user_type == "CUSTOMER":
             return order
-        if not can_access_branch(user, order.branch_id):
+        if order.branch_id is not None and not can_access_branch(user, order.branch_id):
             return None
         return order
 
