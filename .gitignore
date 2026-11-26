@@ -17,3 +17,5 @@ dist/
 test_evidence/
 verification_evidence/
 frontend/vite.log
+
+browser_audit/profile_sprint_h/
