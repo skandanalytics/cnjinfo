@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import { FiDownload, FiPrinter } from 'react-icons/fi';
+import { FaWhatsapp } from 'react-icons/fa';
+import { shareBillViaWhatsApp, printThermalReceipt } from '../../utils/invoiceEngine';
 import { isStaffScreen } from '../../services/staffClient';
 import { formatOrderDisplayNumber, combineBillItems, sanitizeCustomizationText } from '../../utils/orderNumber';
 import { cleanDisplayPhone } from '../../utils/phoneUtils';
@@ -214,6 +216,8 @@ export const EBillModal = ({ isOpen, order, onClose, onProceedToBill }) => {
     || (activeSource.placed_at || (activeSource.created_at ? new Date(activeSource.created_at).toLocaleString('en-IN') : ''));
   const customerName = activeSource.customerName || activeSource.customer_name || '';
   const customerPhone = cleanDisplayPhone(activeSource.customerPhone || activeSource.customer_phone || '');
+  const rawCustomerDigits = String(activeSource.customerPhone || activeSource.customer_phone || '').replace(/\D/g, '');
+  const hasCustomerPhone = rawCustomerDigits.length >= 10;
 
   const handleProceedToBill = async () => {
     if (completingOrder || isFinalized) return;
@@ -266,7 +270,28 @@ export const EBillModal = ({ isOpen, order, onClose, onProceedToBill }) => {
         <div className="d-flex align-items-center justify-content-between w-100 gap-2 flex-wrap">
           <Button variant="outline" onClick={onClose} className="rounded-pill px-4">Close</Button>
           <div className="d-flex align-items-center gap-2 flex-wrap">
-            <Button variant="outline" onClick={printInvoice} className="rounded-pill px-3 d-flex align-items-center gap-2 foodie-no-print">
+            <button
+              type="button"
+              onClick={() => {
+                const res = shareBillViaWhatsApp(activeSource, previewData);
+                if (!res.success) {
+                  window.alert(res.reason || 'Customer mobile number required.');
+                }
+              }}
+              disabled={!hasCustomerPhone}
+              title={!hasCustomerPhone ? "Customer mobile number required." : "Share Tax Invoice via WhatsApp"}
+              className={`btn ${hasCustomerPhone ? 'btn-outline-success' : 'btn-outline-secondary opacity-50'} rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center gap-2 shadow-xs`}
+              style={{ fontSize: '13px' }}
+              data-testid="ebill-whatsapp-btn"
+            >
+              <FaWhatsapp size={15} /> WhatsApp Bill
+            </button>
+            <Button
+              variant="outline"
+              onClick={() => printThermalReceipt(activeSource, { width: '80mm', previewData })}
+              className="rounded-pill px-3 d-flex align-items-center gap-2 foodie-no-print"
+              data-testid="ebill-print-btn"
+            >
               <FiPrinter /> Print Bill
             </Button>
             {isFinalized && (
@@ -276,8 +301,9 @@ export const EBillModal = ({ isOpen, order, onClose, onProceedToBill }) => {
                 disabled={downloadingPdf}
                 className="btn btn-danger rounded-pill px-4 py-2 fw-bold d-flex align-items-center gap-2 text-white shadow-xs"
                 style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D', fontSize: '13px' }}
+                data-testid="ebill-download-pdf-btn"
               >
-                <FiDownload /> {downloadingPdf ? 'Downloading...' : 'Download Bill'}
+                <FiDownload /> {downloadingPdf ? 'Downloading...' : 'Download PDF'}
               </button>
             )}
           </div>

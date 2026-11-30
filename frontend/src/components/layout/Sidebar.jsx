@@ -1,3 +1,4 @@
+import TakeOrderIcon from '../common/TakeOrderIcon';
 import React, { useContext, useMemo } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { AppContext } from '../../context/AppContext';
@@ -152,7 +153,7 @@ export const Sidebar = () => {
           </li>
           <li>
             <NavLink to={isEmployee ? "/employee/pos" : "/admin/pos"} className="sidebar-link" onClick={handleLinkClick}>
-              <FiMonitor size={18} className="flex-shrink-0" />
+              <TakeOrderIcon size={18} className="flex-shrink-0" />
               {(!sidebarCollapsed || mobileDrawerOpen) && <span>Take Order</span>}
             </NavLink>
           </li>

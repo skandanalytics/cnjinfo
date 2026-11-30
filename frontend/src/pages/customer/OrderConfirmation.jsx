@@ -12,6 +12,7 @@ import { fetchCustomerOrder, payOrderOnline } from '../../services/customerCheck
 import { extractApiErrorMessage } from '../../utils/errorUtils';
 import { formatOrderDisplayNumber } from '../../utils/orderNumber';
 import CheckoutStepper from '../../components/customer/CheckoutStepper';
+import TakeOrderIcon from '../../components/common/TakeOrderIcon';
 
 const PAYMENT_LABEL = {
   PAID: 'Paid',
@@ -474,6 +475,7 @@ export const OrderConfirmation = () => {
                 className="btn btn-outline-danger rounded-pill px-3 py-2.5 fw-bold d-flex align-items-center justify-content-center gap-2 flex-grow-1"
                 style={{ borderColor: '#F20D2D', color: '#F20D2D', fontSize: '13px', backgroundColor: '#FFFFFF' }}
               >
+                <TakeOrderIcon size={16} />
                 <span>Order Again</span>
               </button>
             )}

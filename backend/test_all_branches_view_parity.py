@@ -87,7 +87,7 @@ record_test("TEST 2", "All Branches Menu Expanded Branch Grid/List Toggle", has_
 has_menu_grid_view = (
     "DishCard" in menu_editor_src and
     "paginatedDishes.map((dish) => (" in menu_editor_src and
-    "filteredBranchDishes.map((dish) => (" in menu_editor_src
+    ("filteredBranchDishes.map((dish) => (" in menu_editor_src or "catGroup.dishes.map((dish) => (" in menu_editor_src)
 )
 record_test("TEST 3", "Menu Grid View Renders DishCards", has_menu_grid_view)
 
@@ -118,14 +118,14 @@ record_test("TEST 6", "All Branches POS Expanded Branch Grid/List Toggle", has_e
 # TEST 7: POS Grid View renders DishCards
 has_pos_grid_view = (
     "renderDishCard" in pos_src and
-    "visibleDishes.map((dish, dIdx) => renderDishCard(dish, dIdx))" in pos_src
+    ("visibleDishes.map((dish, dIdx) => renderDishCard(dish, dIdx))" in pos_src or "catGroup.dishes.map((dish, dIdx) => renderDishCard(dish, dIdx))" in pos_src)
 )
 record_test("TEST 7", "POS Grid View Renders Dish Cards", has_pos_grid_view)
 
 # TEST 8: POS List/Table View renders responsive table rows
 has_pos_list_view = (
     "posViewMode === 'table'" in pos_src and
-    "visibleDishes.map((dish) => renderDishRow(dish))" in pos_src and
+    ("visibleDishes.map((dish) => renderDishRow(dish))" in pos_src or "catGroup.dishes.map((dish) => renderDishRow(dish))" in pos_src) and
     "renderDishRow" in pos_src
 )
 record_test("TEST 8", "POS List/Table View Renders Table Rows", has_pos_list_view)

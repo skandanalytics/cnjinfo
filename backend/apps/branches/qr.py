@@ -7,7 +7,7 @@ from qrcode.constants import ERROR_CORRECT_M
 
 def qr_url(table):
     """URL encoded in the table's QR code. The opaque UUID is validated server-side on scan."""
-    return f"{settings.FRONTEND_BASE_URL}/customer/welcome?qr={table.qr_code}"
+    return f"{settings.FRONTEND_BASE_URL}/customer/home?qr={table.qr_code}"
 
 
 def render_png(table, box_size=10):

@@ -28,6 +28,7 @@ import formatCurrency from '../../utils/formatCurrency';
 import { formatCompactTableLabel } from '../../utils/tableUtils';
 import { isFirstTimeCustomer } from '../../services/couponService';
 import EBillModal from '../../components/orders/EBillModal';
+import TakeOrderIcon from '../../components/common/TakeOrderIcon';
 import { consolidateCustomerOrders } from '../../utils/orderNumber';
 
 const ITEMS_PER_PAGE = 12;
@@ -59,13 +60,57 @@ export const Home = () => {
 
 
   useEffect(() => {
-    if (tableParam) {
-      const canon = tableService.getCanonicalTableNumber(tableParam);
-      setTable({ tableNumber: canon, tableId: canon, diners: 2 });
-    }
-    // setTable is recreated on every provider render; depending on it would loop.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tableParam]);
+    let active = true;
+    const resolveTable = async () => {
+      // 1. Direct table parameter
+      if (tableParam) {
+        const canon = tableService.getCanonicalTableNumber(tableParam);
+        const tObj = { tableNumber: canon, tableId: String(tableParam), diners: 2, orderType: 'DINE_IN' };
+        setTable(tObj);
+        sessionStorage.setItem('foodie_selected_table', String(tableParam));
+        sessionStorage.setItem('foodie_table_number', String(canon));
+        sessionStorage.setItem('foodie_table', JSON.stringify(tObj));
+        sessionStorage.setItem('foodie_order_type', 'DINE_IN');
+        localStorage.setItem('foodie_selected_table', String(tableParam));
+        localStorage.setItem('foodie_table_number', String(canon));
+        localStorage.setItem('foodie_table', JSON.stringify(tObj));
+        localStorage.setItem('foodie_order_type', 'DINE_IN');
+        return;
+      }
+
+      // 2. Scanned QR code parameter (Bug 13)
+      if (qrParam) {
+        try {
+          const res = await api.get(`/branches/qr/${encodeURIComponent(qrParam)}/`);
+          if (!active || !res.data) return;
+          const tableNum = res.data.table_number || res.data.number || res.data.table_no || qrParam;
+          const tableId = res.data.table_id || res.data.id || qrParam;
+          const branchId = res.data.branch_id || res.data.branch;
+          const canon = tableService.getCanonicalTableNumber(tableNum);
+          const tObj = { tableNumber: canon, tableId: String(tableId), diners: 2, orderType: 'DINE_IN', branchId };
+          
+          setTable(tObj);
+          sessionStorage.setItem('foodie_selected_table', String(tableId));
+          sessionStorage.setItem('foodie_table_number', String(canon));
+          sessionStorage.setItem('foodie_table', JSON.stringify(tObj));
+          sessionStorage.setItem('foodie_order_type', 'DINE_IN');
+          if (branchId) {
+            sessionStorage.setItem('foodie_public_branch', String(branchId));
+            localStorage.setItem('foodie_public_branch', String(branchId));
+          }
+          localStorage.setItem('foodie_selected_table', String(tableId));
+          localStorage.setItem('foodie_table_number', String(canon));
+          localStorage.setItem('foodie_table', JSON.stringify(tObj));
+          localStorage.setItem('foodie_order_type', 'DINE_IN');
+        } catch (err) {
+          console.warn('Could not resolve QR code:', err);
+        }
+      }
+    };
+
+    resolveTable();
+    return () => { active = false; };
+  }, [tableParam, qrParam]);
 
   const [selectedCategories, setSelectedCategories] = useState(['All']);
   const [search, setSearch] = useState(() => searchParams.get('search') || '');
@@ -814,7 +859,7 @@ export const Home = () => {
                           className="btn btn-sm btn-outline-light rounded-pill px-3 py-1.5 fw-bold d-flex align-items-center gap-1.5"
                           style={{ fontSize: '12px' }}
                         >
-                          <i className="bi bi-plus-circle"></i>
+                          <TakeOrderIcon size={14} />
                           <span>Order Again</span>
                         </button>
 

@@ -90,7 +90,7 @@ export function buildTableQrUrl({ tableId, qrToken, customHost } = {}) {
   if (qrToken) params.append('qr', String(qrToken));
 
   const queryString = params.toString();
-  const targetUrl = queryString ? `${host}/customer/welcome?${queryString}` : `${host}/customer/welcome`;
+  const targetUrl = queryString ? `${host}/customer/home?${queryString}` : `${host}/customer/home`;
   const validation = validateQrUrl(targetUrl);
 
   return {

@@ -81,6 +81,10 @@ export const Cart = () => {
   const isCustomer = (isAuthenticated && user?.role === 'customer')
     || sessionStorage.getItem('foodie_staff_ordering') === '1'
     || Boolean(sessionStorage.getItem('foodie_guest_token'));
+
+  const custPhone = user?.phone || localStorage.getItem('customer_phone') || sessionStorage.getItem('customer_phone') || '';
+  const hasValidPhone = String(custPhone).replace(/\D/g, '').length >= 10;
+  const isCustomerLoggedIn = Boolean((isAuthenticated && (user?.role === 'customer' || user?.user_type === 'CUSTOMER')) || hasValidPhone);
   const [serverCart, setServerCart] = useState(() => {
     // Immediate seed from sessionStorage if available to eliminate initial flicker
     try {
@@ -199,12 +203,7 @@ export const Cart = () => {
       sessionStorage.setItem('foodie_guest_cart_unmerged', JSON.stringify(cartItems));
     } catch (e) {}
 
-    const staffOrdering = sessionStorage.getItem('foodie_staff_ordering') === '1';
-    if (isAuthenticated || staffOrdering) {
-      navigate('/customer/checkout');
-    } else {
-      navigate('/customer/login', { state: { from: '/customer/checkout' } });
-    }
+    navigate('/customer/checkout');
   };
 
   const handleSaveAndContinue = () => {
@@ -361,8 +360,8 @@ export const Cart = () => {
               );})}
             </div>
 
-            {/* Smart Coupon Suggestion Box */}
-            {!coupon && suggestion.coupon && suggestion.remaining > 0 ? (
+            {/* Smart Coupon Suggestion Box (Unlocked only for logged-in customers) */}
+            {isCustomerLoggedIn && !coupon && suggestion.coupon && suggestion.remaining > 0 ? (
               <div 
                 className="card rounded-3 border-0 p-3 mb-4 text-start position-relative overflow-hidden shadow-sm"
                 style={{
@@ -465,11 +464,46 @@ export const Cart = () => {
             ) : null}
 
 
-            {/* Promo Code Card - Gated strictly on 10-digit customer phone */}
+            {/* Promo Code Card / Login-Based Coupon Unlocking */}
             {(() => {
-              const custPhone = user?.phone || localStorage.getItem('customer_phone') || sessionStorage.getItem('customer_phone') || '';
-              const hasValidPhone = String(custPhone).replace(/\D/g, '').length >= 10;
-              if (!hasValidPhone) return null;
+              if (!isCustomerLoggedIn) {
+                return (
+                  <div 
+                    className="card rounded-4 border-0 shadow-sm p-4 text-center my-3"
+                    style={{
+                      background: 'linear-gradient(135deg, #FFF5F5 0%, #FFFFFF 100%)',
+                      border: '1.5px dashed #F87171'
+                    }}
+                    data-testid="coupon-unlock-banner"
+                  >
+                    <div className="fs-1 mb-2">🎁</div>
+                    <h5 className="fw-bold text-dark mb-1" style={{ fontSize: '18px' }}>Unlock Exclusive Coupons</h5>
+                    <p className="text-secondary small mb-3 mx-auto" style={{ maxWidth: '400px', fontSize: '13px' }}>
+                      Login to access restaurant offers, membership discounts and special coupons.
+                    </p>
+                    <div>
+                      <button 
+                        type="button" 
+                        className="btn btn-danger rounded-pill px-4 py-2 fw-bold shadow-xs"
+                        style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
+                        data-testid="coupon-login-now-btn"
+                        onClick={() => {
+                          try {
+                            sessionStorage.setItem('foodie_cart', JSON.stringify(cartItems));
+                            sessionStorage.setItem('foodie_guest_cart', JSON.stringify(cartItems));
+                            sessionStorage.setItem('foodie_guest_cart_temp', JSON.stringify(cartItems));
+                            localStorage.setItem('foodie_guest_cart', JSON.stringify(cartItems));
+                            window.dispatchEvent(new CustomEvent('foodie_cart_updated'));
+                          } catch (e) {}
+                          navigate('/customer/login', { state: { from: '/customer/cart', preserveCart: true } });
+                        }}
+                      >
+                        Login Now
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
 
               return (
                 <div className="card rounded-3 border-0 shadow-sm p-3 bg-white mb-4">

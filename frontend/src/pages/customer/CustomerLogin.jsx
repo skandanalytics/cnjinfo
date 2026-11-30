@@ -373,6 +373,13 @@ export const CustomerLogin = () => {
         return;
       }
 
+      // If returning to a specific destination (e.g. Cart to unlock coupons), return immediately
+      if (destination) {
+        setShowDiningOption(false);
+        navigate(destination, { replace: true });
+        return;
+      }
+
       // No dining option has been selected previously -> Prompt user
       setShowDiningOption(true);
     } catch (err) {

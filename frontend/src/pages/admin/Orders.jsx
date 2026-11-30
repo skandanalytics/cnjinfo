@@ -945,22 +945,22 @@ export const Orders = () => {
                   let stVariant = 'bg-secondary-subtle text-secondary';
                   let stLabel = order.status || 'Pending';
                   if (['pending', 'placed', 'new'].includes(st)) {
-                    stVariant = 'bg-secondary-subtle text-secondary border';
+                    stVariant = 'text-secondary bg-light';
                     stLabel = 'Pending';
                   } else if (['preparing', 'cooking', 'in_kitchen'].includes(st)) {
-                    stVariant = 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+                    stVariant = 'text-warning-emphasis bg-warning-subtle';
                     stLabel = 'Preparing';
                   } else if (['ready', 'prepared'].includes(st)) {
-                    stVariant = 'bg-info-subtle text-info-emphasis border border-info-subtle';
+                    stVariant = 'text-info-emphasis bg-info-subtle';
                     stLabel = 'Ready';
                   } else if (['serving', 'served'].includes(st)) {
-                    stVariant = 'bg-primary-light text-danger border border-danger-subtle';
+                    stVariant = 'text-danger bg-danger-subtle';
                     stLabel = 'Serving';
                   } else if (['completed', 'delivered', 'done', 'settled'].includes(st)) {
-                    stVariant = 'bg-success-subtle text-success border border-success-subtle';
+                    stVariant = 'text-success bg-success-subtle';
                     stLabel = 'Completed';
                   } else if (['cancelled', 'canceled', 'rejected'].includes(st)) {
-                    stVariant = 'bg-danger-subtle text-danger border border-danger-subtle';
+                    stVariant = 'text-danger bg-danger-subtle';
                     stLabel = 'Cancelled';
                   }
 
@@ -1050,22 +1050,22 @@ export const Orders = () => {
                         <td className="py-3">
                           <div className="d-flex flex-column align-items-start gap-1">
                             {isCounterPaid ? (
-                              <span className="badge rounded-pill fw-semibold px-2.5 py-1 d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px', backgroundColor: '#DCFCE7', color: '#16A34A', border: '1px solid #BBF7D0' }}>
+                              <span className="badge rounded-pill fw-medium px-2 py-0.5 d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px', backgroundColor: '#DCFCE7', color: '#16A34A' }}>
                                 <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16A34A' }} />
                                 Counter Paid
                               </span>
                             ) : isPaid ? (
-                              <span className="badge rounded-pill fw-semibold px-2.5 py-1 d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px', backgroundColor: '#DCFCE7', color: '#16A34A', border: '1px solid #BBF7D0' }}>
+                              <span className="badge rounded-pill fw-medium px-2 py-0.5 d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px', backgroundColor: '#DCFCE7', color: '#16A34A' }}>
                                 <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16A34A' }} />
                                 Paid
                               </span>
                             ) : (String(order.paymentStatus || order.payment_status || '').toUpperCase() === 'PENDING' || String(order.payment_method || '').toUpperCase() === 'UPI') ? (
-                              <span className="badge rounded-pill fw-semibold px-2.5 py-1 d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px', backgroundColor: '#FEF3C7', color: '#B45309', border: '1px solid #FCD34D' }}>
+                              <span className="badge rounded-pill fw-medium px-2 py-0.5 d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px', backgroundColor: '#FEF3C7', color: '#B45309' }}>
                                 <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#D97706' }} />
                                 Pending Verification
                               </span>
                             ) : (
-                              <span className="badge rounded-pill fw-semibold px-2.5 py-1 d-inline-flex align-items-center gap-1.5 mt-0.5" style={{ fontSize: '11px', backgroundColor: '#FEE2E2', color: '#DC2626', border: '1px solid #FECACA' }}>
+                              <span className="badge rounded-pill fw-medium px-2 py-0.5 d-inline-flex align-items-center gap-1.5 mt-0.5" style={{ fontSize: '11px', backgroundColor: '#FEE2E2', color: '#DC2626' }}>
                                 <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#DC2626' }} />
                                 Unpaid
                               </span>
@@ -1122,22 +1122,22 @@ export const Orders = () => {
                         let subStVariant = 'bg-secondary-subtle text-secondary';
                         let subStLabel = sub.status || 'Pending';
                         if (['pending', 'placed', 'new'].includes(subSt)) {
-                          subStVariant = 'bg-secondary-subtle text-secondary border';
+                          subStVariant = 'text-secondary bg-light';
                           subStLabel = 'Pending';
                         } else if (['preparing', 'cooking', 'in_kitchen'].includes(subSt)) {
-                          subStVariant = 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+                          subStVariant = 'text-warning-emphasis bg-warning-subtle';
                           subStLabel = 'Preparing';
                         } else if (['ready', 'prepared'].includes(subSt)) {
-                          subStVariant = 'bg-info-subtle text-info-emphasis border border-info-subtle';
+                          subStVariant = 'text-info-emphasis bg-info-subtle';
                           subStLabel = 'Ready';
                         } else if (['serving', 'served'].includes(subSt)) {
-                          subStVariant = 'bg-primary-light text-danger border border-danger-subtle';
+                          subStVariant = 'text-danger bg-danger-subtle';
                           subStLabel = 'Serving';
                         } else if (['completed', 'delivered', 'done', 'settled'].includes(subSt)) {
-                          subStVariant = 'bg-success-subtle text-success border border-success-subtle';
+                          subStVariant = 'text-success bg-success-subtle';
                           subStLabel = 'Completed';
                         } else if (['cancelled', 'canceled', 'rejected'].includes(subSt)) {
-                          subStVariant = 'bg-danger-subtle text-danger border border-danger-subtle';
+                          subStVariant = 'text-danger bg-danger-subtle';
                           subStLabel = 'Cancelled';
                         }
 

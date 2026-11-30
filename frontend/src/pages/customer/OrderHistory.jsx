@@ -12,6 +12,7 @@ import BackButton from '../../components/common/BackButton';
 import { normalizeFoodType } from '../../utils/filters';
 import { EBillModal } from '../../components/orders/EBillModal';
 import { formatOrderDisplayNumber, consolidateCustomerOrders, sanitizeCustomizationText } from '../../utils/orderNumber';
+import TakeOrderIcon from '../../components/common/TakeOrderIcon';
 
 export const OrderHistory = () => {
   const navigate = useNavigate();
@@ -320,6 +321,7 @@ export const OrderHistory = () => {
                         className="btn btn-outline-danger rounded-pill px-3 py-1.5 fw-bold d-flex align-items-center gap-2"
                         style={{ borderColor: '#F20D2D', color: '#F20D2D', fontSize: '12px', backgroundColor: '#FFFFFF' }}
                       >
+                        <TakeOrderIcon size={14} />
                         <span>Order Again</span>
                       </button>
                     )}

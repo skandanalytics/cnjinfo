@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { FiEdit2, FiEye, FiRotateCw, FiTrash2 } from 'react-icons/fi';
+import { FiEdit2, FiEye, FiTrash2 } from 'react-icons/fi';
+import TakeOrderIcon from '../common/TakeOrderIcon';
 
 export function getShortTableNumber(val) {
   if (!val && val !== 0) return '1';
@@ -72,13 +73,13 @@ export const TableCard = ({
           }
         }}
         style={{
-          aspectRatio: '1 / 1',
+          minHeight: isOccupied ? '150px' : '142px',
           borderRadius: '12px',
           backgroundColor: statusConfig.bg,
           border: `1.5px solid ${isHovered ? statusConfig.text : statusConfig.border}`,
           boxShadow: isHovered ? '0 4px 12px rgba(0, 0, 0, 0.08)' : undefined,
           transform: 'none',
-          padding: '8px',
+          padding: '10px 10px 8px 10px',
           cursor: isInactive ? 'not-allowed' : 'pointer',
           userSelect: 'none',
           overflow: 'hidden',
@@ -94,8 +95,8 @@ export const TableCard = ({
           <span />
         </div>
 
-        {/* Center: Large Table Number & Order ID ONLY (No Available / Occupied text badge) */}
-        <div className="d-flex flex-column align-items-center justify-content-center flex-grow-1 my-1">
+        {/* Center: Large Table Number & Status Dot (Available) OR Order ID (Occupied) */}
+        <div className="d-flex flex-column align-items-center justify-content-center flex-grow-1 my-auto py-1">
           <span 
             className="fw-bold" 
             style={{ 
@@ -109,14 +110,23 @@ export const TableCard = ({
             {displayTableNum}
           </span>
           {displayOrderId && (
-            <span className="badge bg-danger-subtle text-danger fw-semibold mt-1.5" style={{ fontSize: '11px', maxWidth: '90%' }}>
+            <span className="badge bg-danger-subtle text-danger fw-semibold" style={{ fontSize: '10.5px', maxWidth: '90%', marginTop: '8px' }}>
               {displayOrderId}
+            </span>
+          )}
+          {!isOccupied && (
+            <span 
+              className="status-dot" 
+              style={{ fontSize: '8px', color: statusConfig.text, marginTop: '6px', lineHeight: 1 }}
+              title="Available"
+            >
+              ●
             </span>
           )}
         </div>
 
         {/* Bottom: Action row for Employee */}
-        <div className="d-flex align-items-center justify-content-center w-100 pt-1" onClick={(e) => e.stopPropagation()}>
+        <div className="d-flex align-items-center justify-content-center w-100 pt-2 mt-auto" onClick={(e) => e.stopPropagation()}>
           {isOccupied ? (
             <div className="d-flex align-items-center gap-1.5 w-100">
               <button
@@ -142,7 +152,7 @@ export const TableCard = ({
                   style={{ fontSize: '11.5px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
                   title="Add Items / Continue Order"
                 >
-                  <FiRotateCw size={11} />
+                  <TakeOrderIcon size={12} />
                 </button>
               )}
             </div>
@@ -156,6 +166,7 @@ export const TableCard = ({
               className="btn btn-sm btn-success rounded-pill w-100 fw-semibold py-1 shadow-2xs d-flex align-items-center justify-content-center gap-1 text-white"
               style={{ fontSize: '11.5px', backgroundColor: '#16A34A', borderColor: '#16A34A' }}
             >
+              <TakeOrderIcon size={12} />
               <span>Take Order</span>
             </button>
           )}
@@ -193,13 +204,13 @@ export const TableCard = ({
         }
       }}
       style={{
-        aspectRatio: '1 / 1',
+        minHeight: isOccupied ? '154px' : '146px',
         borderRadius: '12px',
         backgroundColor: statusConfig.bg,
         border: `1.5px solid ${isHovered ? statusConfig.text : statusConfig.border}`,
         boxShadow: isHovered ? '0 4px 12px rgba(0, 0, 0, 0.08)' : undefined,
         transform: 'none',
-        padding: '8px',
+        padding: '10px 10px 8px 10px',
         cursor: isInactive ? 'not-allowed' : 'pointer',
         userSelect: 'none',
         overflow: 'hidden',
@@ -209,11 +220,11 @@ export const TableCard = ({
     >
       {/* Top action row: Seats Count on Left, QR Icon on Right (Available Only for Admin) */}
       <div className="d-flex justify-content-between align-items-center w-100">
-        <span className="badge rounded-pill fw-medium text-secondary bg-white border shadow-2xs" style={{ fontSize: '11px' }}>
+        <span className="badge rounded-pill fw-medium text-secondary bg-white border shadow-2xs" style={{ fontSize: '11px', padding: '3px 8px' }}>
           {capacity} Seats
         </span>
 
-        {/* QR Code Icon: Visible on Available Tables for Admin / Super Admin */}
+        {/* QR Code Icon: Visible on Available Tables for Admin / Super Admin with proper padding */}
         {!isOccupied && onViewQR ? (
           <button
             type="button"
@@ -221,21 +232,21 @@ export const TableCard = ({
               e.stopPropagation();
               onViewQR(table);
             }}
-            className="btn btn-sm btn-link text-primary p-0 border-0 table-qr-btn"
+            className="btn btn-sm btn-link text-primary p-0 border-0 table-qr-btn d-inline-flex align-items-center justify-content-center"
             title="View Table QR Code"
             aria-label="View QR Code"
             data-testid="table-qr-btn"
-            style={{ fontSize: '15px', lineHeight: 1 }}
+            style={{ fontSize: '15px', lineHeight: 1, padding: '2px', width: '22px', height: '22px' }}
           >
             <i className="bi bi-qr-code" />
           </button>
         ) : (
-          <span />
+          <span style={{ width: '22px', height: '22px' }} />
         )}
       </div>
 
-      {/* Center: Large Table Number & Order ID ONLY (No Available / Occupied text badge) */}
-      <div className="d-flex flex-column align-items-center justify-content-center flex-grow-1 my-1">
+      {/* Center: Large Table Number & Status Dot (Available) OR Order ID (Occupied) */}
+      <div className="d-flex flex-column align-items-center justify-content-center flex-grow-1 my-auto py-1">
         <span
           className="fw-bold"
           style={{
@@ -249,17 +260,28 @@ export const TableCard = ({
           {displayTableNum}
         </span>
 
-        {/* Occupied: Order ID ONLY. Available: Clean, no badges */}
+        {/* Occupied: Order ID ONLY with 8-10px separation. Redundant 'Occupied' text is completely removed */}
         {isOccupied && displayOrderId && (
-          <span className="badge bg-danger-subtle text-danger fw-semibold mt-1.5" style={{ fontSize: '11px', maxWidth: '90%' }}>
+          <span className="badge bg-danger-subtle text-danger fw-semibold" style={{ fontSize: '10.5px', maxWidth: '95%', marginTop: '8px' }}>
             {displayOrderId}
+          </span>
+        )}
+
+        {/* Available: Status Dot (●) below table number */}
+        {!isOccupied && (
+          <span 
+            className="status-dot" 
+            style={{ fontSize: '8px', color: statusConfig.text, marginTop: '6px', lineHeight: 1 }}
+            title="Available"
+          >
+            ●
           </span>
         )}
       </div>
 
       {/* Bottom Action Buttons: Edit, View, Delete / Order Again */}
       <div 
-        className="d-flex align-items-center justify-content-center gap-2 w-100 pt-1.5 border-top" 
+        className="d-flex align-items-center justify-content-center gap-2 w-100 pt-2.5 pb-0.5 mt-auto border-top" 
         style={{ borderColor: `${statusConfig.border}80` }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -271,7 +293,7 @@ export const TableCard = ({
               onEdit(table);
             }}
             className="btn btn-sm bg-white rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-2xs border text-secondary table-edit-btn"
-            style={{ width: '28px', height: '28px', borderColor: '#CBD5E1' }}
+            style={{ width: '28px', height: '28px', minWidth: '28px', minHeight: '28px', flexShrink: 0, borderRadius: '50%', borderColor: '#CBD5E1' }}
             title="Edit Table"
             aria-label="Edit Table"
           >
@@ -292,7 +314,7 @@ export const TableCard = ({
             }
           }}
           className="btn btn-sm bg-white rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-2xs border text-secondary table-view-btn"
-          style={{ width: '28px', height: '28px', borderColor: '#CBD5E1' }}
+          style={{ width: '28px', height: '28px', minWidth: '28px', minHeight: '28px', flexShrink: 0, borderRadius: '50%', borderColor: '#CBD5E1' }}
           title={isOccupied ? "View Order Details" : "Take Order"}
           aria-label={isOccupied ? "View Order Details" : "Take Order"}
         >
@@ -307,11 +329,11 @@ export const TableCard = ({
               onOrderAgain(table);
             }}
             className="btn btn-sm bg-white rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-2xs border text-secondary table-order-again-btn"
-            style={{ width: '28px', height: '28px', borderColor: '#CBD5E1' }}
+            style={{ width: '28px', height: '28px', minWidth: '28px', minHeight: '28px', flexShrink: 0, borderRadius: '50%', borderColor: '#CBD5E1' }}
             title="Order Again / Continue"
             aria-label="Order Again"
           >
-            <FiRotateCw size={12} className="text-danger" />
+            <TakeOrderIcon size={13} className="text-danger" />
           </button>
         )}
 
@@ -323,7 +345,7 @@ export const TableCard = ({
               onDelete(table);
             }}
             className="btn btn-sm bg-white rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-2xs border text-danger table-delete-btn"
-            style={{ width: '28px', height: '28px', borderColor: '#CBD5E1' }}
+            style={{ width: '28px', height: '28px', minWidth: '28px', minHeight: '28px', flexShrink: 0, borderRadius: '50%', borderColor: '#CBD5E1' }}
             title="Delete Table"
             aria-label="Delete Table"
           >

@@ -221,12 +221,13 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
                   <select
                     value={selectedBranch}
                     onChange={(e) => setSelectedBranch(e.target.value)}
-                    className="form-select form-select-sm border-0 bg-transparent fw-bold text-dark ps-2 pe-4 py-1 shadow-none"
+                    className="form-select form-select-sm border-0 bg-transparent fw-bold text-dark ps-2 pe-5 py-1 shadow-none"
                     style={{
                       fontSize: '13px',
                       height: '34px',
-                      minWidth: isMobile ? '135px' : '180px',
-                      maxWidth: isMobile ? '160px' : '280px',
+                      minWidth: isMobile ? '145px' : '200px',
+                      maxWidth: isMobile ? '180px' : '300px',
+                      paddingRight: '32px',
                       cursor: 'pointer',
                       outline: 'none',
                       marginLeft: '2px',

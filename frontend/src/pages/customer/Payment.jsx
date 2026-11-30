@@ -190,6 +190,33 @@ export const Payment = () => {
     tableInfo = cartReview.cart.table;
   }
 
+  // Fallback for guest or when cartReview is null (Bug 16)
+  if (!pricing || !pricing.total_amount) {
+    try {
+      const rawStored = sessionStorage.getItem('foodie_cart') || localStorage.getItem('foodie_cart') || sessionStorage.getItem('foodie_guest_cart');
+      const storedItems = rawStored ? JSON.parse(rawStored) : [];
+      if (Array.isArray(storedItems) && storedItems.length > 0) {
+        items = storedItems;
+        const subtotal = storedItems.reduce((acc, it) => {
+          const pr = Number(it.price || it.final_price || it.line_total || it.unitPrice || 0);
+          const q = Number(it.quantity || it.qty || 1);
+          return acc + (pr * q);
+        }, 0);
+        const gst = Math.round(subtotal * 0.05 * 100) / 100;
+        const tot = subtotal + gst;
+        pricing = {
+          items_subtotal: subtotal,
+          taxable_amount: subtotal,
+          gst_rate: 5,
+          gst_amount: gst,
+          total_amount: tot
+        };
+      }
+    } catch (e) {
+      console.warn('Fallback cart calculation error:', e);
+    }
+  }
+
   const totalAmount = pricing?.total_amount || 0;
 
   const handleProceedClick = (e) => {
@@ -207,7 +234,14 @@ export const Payment = () => {
 
     // Case 1: Mode A - Paying for an existing pre-placed order
     if (existingOrderId) {
-      if (paymentMethod === 'COUNTER') {
+      // Bug 16: If customer is not authenticated and phone is missing, redirect to login
+    const currentPhone = user?.phone || sessionStorage.getItem('customer_mobile') || localStorage.getItem('customer_mobile');
+    if (!currentPhone && !user) {
+      navigate('/customer/login?redirect=/customer/payment');
+      return;
+    }
+
+    if (paymentMethod === 'COUNTER') {
         navigate(`/customer/order-confirmation?order=${existingOrderId}`, {
           replace: true,
           state: { orderId: existingOrderId, paymentResult: { status: 'PENDING', method: 'COUNTER' } },

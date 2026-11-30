@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import Badge from '../common/Badge';
 import formatCurrency from '../../utils/formatCurrency';
 import { FiClock, FiLayers, FiEye, FiShoppingBag, FiChevronDown, FiChevronRight } from 'react-icons/fi';
+import { FaWhatsapp } from 'react-icons/fa';
+import { shareBillViaWhatsApp } from '../../utils/invoiceEngine';
 import { formatOrderDisplayNumber } from '../../utils/orderNumber';
 
 export const OrderCard = ({
@@ -25,6 +27,11 @@ export const OrderCard = ({
   const dinerCount = order.diners ?? order.number_of_diners ?? null;
   const dinerLabel = dinerCount ? `${dinerCount} ${Number(dinerCount) === 1 ? 'Diner' : 'Diners'}` : null;
   const hasSuborders = Array.isArray(suborders) && suborders.length > 0;
+
+  const isOrderPaid = isSelfService || String(order.paymentStatus || order.payment_status || '').toUpperCase() === 'PAID' || String(order.paymentStatus || order.payment_status || '').toUpperCase() === 'COUNTER_PAID' || order.is_paid || order.isPaid;
+  const isOrderCompleted = String(order.status || '').toUpperCase() === 'COMPLETED' || String(order.status || '').toUpperCase() === 'SETTLED' || isOrderPaid;
+  const rawCustomerDigits = String(order.customerPhone || order.customer_phone || order.phone || order.customer?.phone || '').replace(/\D/g, '');
+  const hasCustomerPhone = rawCustomerDigits.length >= 10;
 
   return (
     <div className="card rounded-3 shadow-sm p-4 bg-white foodie-card mb-3">
@@ -116,6 +123,26 @@ export const OrderCard = ({
           <div className="text-secondary small">Total Amount</div>
           <h4 className="fw-bold text-danger mt-1 mb-3">{formatCurrency(order.total)}</h4>
           <div className="d-flex align-items-center justify-content-start justify-content-md-end flex-wrap" style={{ gap: '10px' }}>
+            {(isOrderCompleted || isOrderPaid) && (
+              <button 
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const res = shareBillViaWhatsApp(order);
+                  if (!res.success) {
+                    window.alert(res.reason || 'Customer mobile number required.');
+                  }
+                }}
+                disabled={!hasCustomerPhone}
+                className={`btn ${hasCustomerPhone ? 'btn-outline-success' : 'btn-outline-secondary opacity-50'} btn-sm rounded-pill px-3 py-1.5 fw-bold d-inline-flex align-items-center justify-content-center gap-1.5`}
+                style={{ fontSize: '12px', height: '32px' }}
+                title={!hasCustomerPhone ? "Customer mobile number required." : "Share Tax Invoice via WhatsApp"}
+                data-testid="ordercard-whatsapp-btn"
+              >
+                <FaWhatsapp size={13} className="flex-shrink-0" />
+                <span>WhatsApp Bill</span>
+              </button>
+            )}
             <button 
               type="button"
               onClick={(e) => { e.stopPropagation(); if(onViewEBill) onViewEBill(order); }}
@@ -163,7 +190,12 @@ export const OrderCard = ({
               const subItemsCount = sub.items_count !== undefined ? sub.items_count : (sub.items ? sub.items.length : null);
               const subTime = sub.time || (sub.created_at ? new Date(sub.created_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) : '');
 
-              return (
+              const isOrderPaid = isSelfService || String(order.paymentStatus || order.payment_status || '').toUpperCase() === 'PAID' || String(order.paymentStatus || order.payment_status || '').toUpperCase() === 'COUNTER_PAID' || order.is_paid || order.isPaid;
+  const isOrderCompleted = String(order.status || '').toUpperCase() === 'COMPLETED' || String(order.status || '').toUpperCase() === 'SETTLED' || isOrderPaid;
+  const rawCustomerDigits = String(order.customerPhone || order.customer_phone || order.phone || order.customer?.phone || '').replace(/\D/g, '');
+  const hasCustomerPhone = rawCustomerDigits.length >= 10;
+
+  return (
                 <div 
                   key={sub.id || idx}
                   className="d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between p-2.5 rounded-2 bg-white border shadow-xs gap-2"

@@ -101,7 +101,7 @@ def run_all_mandatory_tests():
     assert "branchStatusFilter[group.branchId]" in pos_file, "POS must have status filter inside branch"
     assert "branchSelectedCategory" in pos_file, "POS must have category chips"
     assert "branchFoodTypeFilter" in pos_file, "POS must have food type toggle buttons"
-    assert "visibleDishes.map((dish, dIdx) => renderDishCard(dish, dIdx))" in pos_file, "POS must render dish cards directly"
+    assert "visibleDishes.map((dish, dIdx) => renderDishCard(dish, dIdx))" in pos_file or "catGroup.dishes.map((dish, dIdx) => renderDishCard(dish, dIdx))" in pos_file, "POS must render dish cards"
     print("  [TEST 4] ✓ PASS: Take Order -> Full POS Experience Visible inside expanded branch.")
     passed += 1
 

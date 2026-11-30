@@ -239,12 +239,33 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = (options = {}) => {
-    const scope = options.scope;
-    const clearCustomer = scope !== 'staff';
-    const clearStaff = scope !== 'customer';
+    let scope = options.scope;
+    if (!scope) {
+      if (user?.role === 'customer') {
+        scope = 'customer';
+      } else if (user?.role === 'admin' || user?.role === 'employee' || user?.role === 'staff') {
+        scope = 'staff';
+      } else {
+        const path = typeof window !== 'undefined' ? window.location.pathname : '';
+        scope = path.startsWith('/admin') || path.startsWith('/employee') ? 'staff' : 'customer';
+      }
+    }
+    const clearCustomer = scope === 'customer' || scope === 'both';
+    const clearStaff = scope === 'staff' || scope === 'both';
 
     if (clearStaff) {
       import('../services/adminApi').then(({ staffLogout }) => staffLogout()).catch(() => {});
+      sessionStorage.removeItem('foodie_token_admin');
+      sessionStorage.removeItem('foodie_auth_admin');
+      sessionStorage.removeItem('foodie_staff_access');
+      sessionStorage.removeItem('foodie_staff_refresh');
+      sessionStorage.removeItem('foodie_staff_ordering');
+      localStorage.removeItem('foodie_token_admin');
+      localStorage.removeItem('foodie_auth_admin');
+      localStorage.removeItem('foodie_staff_access');
+      localStorage.removeItem('foodie_staff_refresh');
+      localStorage.removeItem('foodie_staff_ordering');
+      localStorage.removeItem('foodie_admin_last_activity');
     }
 
     if (clearCustomer) {
@@ -261,60 +282,40 @@ export const AuthProvider = ({ children }) => {
           localStorage.removeItem(`foodie_cart_${user.id}`);
         }
       } catch (e) {}
-      sessionStorage.removeItem('foodie_token_customer');
-      sessionStorage.removeItem('foodie_auth_customer');
-      sessionStorage.removeItem('foodie_customer_refresh');
-      sessionStorage.removeItem('foodie_customer_phone');
-      sessionStorage.removeItem('foodie_last_placed_order');
-      sessionStorage.removeItem('foodie_last_order_items');
-      sessionStorage.removeItem('foodie_all_placed_orders');
-      sessionStorage.removeItem('foodie_guest_token');
-      sessionStorage.removeItem('foodie_guest_cart');
-      sessionStorage.removeItem('foodie_guest_cart_temp');
-      sessionStorage.removeItem('foodie_guest_cart_unmerged');
-      sessionStorage.removeItem('foodie_cart');
-      localStorage.removeItem('foodie_token_customer');
-      localStorage.removeItem('foodie_auth_customer');
-      localStorage.removeItem('foodie_customer_refresh');
-      localStorage.removeItem('foodie_customer_phone');
-      localStorage.removeItem('foodie_last_placed_order');
-      localStorage.removeItem('foodie_last_order_items');
-      localStorage.removeItem('foodie_customer_order_ids');
-      localStorage.removeItem('foodie_all_placed_orders');
-      localStorage.removeItem('foodie_guest_cart');
-      localStorage.removeItem('foodie_guest_cart_temp');
-      localStorage.removeItem('foodie_guest_cart_unmerged');
-      localStorage.removeItem('foodie_cart');
+
+      // Comprehensive customer storage cleanup (Bug 15)
+      const customerKeys = [
+        'foodie_token_customer', 'foodie_auth_customer', 'foodie_customer_refresh',
+        'foodie_customer_phone', 'customer_mobile', 'customer_name', 'foodie_phone',
+        'foodie_last_placed_order', 'foodie_last_order_items', 'foodie_all_placed_orders',
+        'foodie_guest_token', 'foodie_guest_cart', 'foodie_guest_cart_temp', 'foodie_guest_cart_unmerged',
+        'foodie_cart', 'foodie_selected_table', 'foodie_table_number', 'foodie_table',
+        'foodie_last_dine_in_table', 'foodie_order_type', 'foodie_cached_server_cart',
+        'foodie_selected_payment_method', 'foodie_applied_coupon', 'foodie_coupon_code',
+        'foodie_order_id', 'foodie_checkout_key', 'foodie_guest_registered', 'foodie_customer_jwt'
+      ];
+      customerKeys.forEach(k => {
+        sessionStorage.removeItem(k);
+        localStorage.removeItem(k);
+      });
     }
 
-    if (clearStaff) {
-      sessionStorage.removeItem('foodie_token_admin');
-      sessionStorage.removeItem('foodie_auth_admin');
-      sessionStorage.removeItem('foodie_staff_access');
-      sessionStorage.removeItem('foodie_staff_refresh');
-      sessionStorage.removeItem('foodie_staff_ordering');
-      localStorage.removeItem('foodie_token_admin');
-      localStorage.removeItem('foodie_auth_admin');
-      localStorage.removeItem('foodie_staff_access');
-      localStorage.removeItem('foodie_staff_refresh');
-      localStorage.removeItem('foodie_staff_ordering');
-      localStorage.removeItem('foodie_admin_last_activity');
+    if (clearStaff && (!user || user.role !== 'customer')) {
+      sessionStorage.removeItem('foodie_token');
+      sessionStorage.removeItem('foodie_auth');
+      localStorage.removeItem('foodie_token');
+      localStorage.removeItem('foodie_auth');
+      setAuthState({ user: null, isAuthenticated: false });
+    } else if (clearCustomer && user?.role === 'customer') {
+      setAuthState({ user: null, isAuthenticated: false });
+    } else if (scope === 'both') {
+      sessionStorage.removeItem('foodie_token');
+      sessionStorage.removeItem('foodie_auth');
+      localStorage.removeItem('foodie_token');
+      localStorage.removeItem('foodie_auth');
+      setAuthState({ user: null, isAuthenticated: false });
     }
 
-    sessionStorage.removeItem('foodie_token');
-    sessionStorage.removeItem('foodie_auth');
-    sessionStorage.removeItem('foodie_cart');
-    sessionStorage.removeItem('foodie_guest_token');
-    sessionStorage.removeItem('foodie_guest_cart');
-    sessionStorage.removeItem('foodie_guest_cart_temp');
-    sessionStorage.removeItem('foodie_guest_cart_unmerged');
-    localStorage.removeItem('foodie_token');
-    localStorage.removeItem('foodie_auth');
-    localStorage.removeItem('foodie_cart');
-    localStorage.removeItem('foodie_guest_cart');
-    localStorage.removeItem('foodie_guest_cart_temp');
-    localStorage.removeItem('foodie_guest_cart_unmerged');
-    setAuthState({ user: null, isAuthenticated: false });
     try {
       window.dispatchEvent(new CustomEvent('foodie_logout'));
       window.dispatchEvent(new CustomEvent('foodie_orders_updated'));

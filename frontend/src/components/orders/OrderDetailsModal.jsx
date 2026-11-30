@@ -5,11 +5,14 @@ import formatCurrency from '../../utils/formatCurrency';
 import { sanitizeCustomizationText } from '../../utils/orderNumber';
 import { cleanDisplayPhone } from '../../utils/phoneUtils';
 import { useAuth } from '../../hooks/useAuth';
-import { FiChevronRight, FiClock, FiCreditCard, FiDollarSign, FiEye, FiInfo, FiPercent, FiPlus, FiRotateCcw, FiTag, FiX } from 'react-icons/fi';
+import { FiChevronRight, FiClock, FiCreditCard, FiDollarSign, FiDownload, FiEye, FiInfo, FiPercent, FiPlus, FiPrinter, FiRotateCcw, FiTag, FiX } from 'react-icons/fi';
+import { FaWhatsapp } from 'react-icons/fa';
+import { getInvoiceData, shareBillViaWhatsApp, printThermalReceipt } from '../../utils/invoiceEngine';
 import AvailableCouponsModal from './AvailableCouponsModal';
 import PaymentModal from '../common/PaymentModal';
 import OrderRejectionModal from './OrderRejectionModal';
 import ManualRefundModal from './ManualRefundModal';
+import TakeOrderIcon from '../common/TakeOrderIcon';
 
 export const OrderDetailsModal = ({
   isOpen,
@@ -53,6 +56,8 @@ export const OrderDetailsModal = ({
   const [refundLoading, setRefundLoading] = useState(false);
   const [refundError, setRefundError] = useState('');
   const [notice, setNotice] = useState(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [showPrintMenu, setShowPrintMenu] = useState(false);
   const [currentOrder, setCurrentOrder] = useState(order || null);
   const loadedCouponOrderIdRef = useRef(null);
 
@@ -410,6 +415,28 @@ export const OrderDetailsModal = ({
     couponDiscount: appliedCouponDiscount,
   };
 
+  const invoiceInfo = getInvoiceData(currentOrder);
+  const invoiceNo = invoiceInfo?.invoiceNumber || (ord.display_order_number || ord.id);
+  const hasCustomerPhone = Boolean(invoiceInfo?.cleanDigitsPhone && invoiceInfo.cleanDigitsPhone.length >= 10);
+
+  const handleDownloadPdf = async () => {
+    if (!currentOrder) return;
+    setDownloadingPdf(true);
+    try {
+      const { downloadInvoice, isStaffScreen } = await import('../../services/adminApi');
+      if (isStaffScreen()) {
+        await downloadInvoice(currentOrder);
+      } else {
+        const { downloadCustomerInvoice } = await import('../../services/customerCheckout');
+        await downloadCustomerInvoice(currentOrder);
+      }
+    } catch (e) {
+      window.alert(e.message || 'The invoice could not be downloaded.');
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   const getActionButtons = () => {
     // Hide ALL action buttons in sub-order view
     const isSubOrder = Boolean(ord.isSubOrder || ord.parent_order_id || (ord.continuation_index && Number(ord.continuation_index) > 0));
@@ -431,6 +458,49 @@ export const OrderDetailsModal = ({
             <span>{isCompleted ? 'View E-Bill' : 'View Bill'}</span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => {
+              const res = shareBillViaWhatsApp(currentOrder);
+              if (!res.success) {
+                window.alert(res.reason || 'Customer mobile number required.');
+              }
+            }}
+            disabled={!hasCustomerPhone}
+            title={!hasCustomerPhone ? "Customer mobile number required." : "Share Tax Invoice via WhatsApp"}
+            className={`btn ${hasCustomerPhone ? 'btn-outline-success' : 'btn-outline-secondary opacity-50'} fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-3.5 shadow-2xs`}
+            style={{ height: '38px', fontSize: '13px', gap: '6px' }}
+            data-testid="whatsapp-bill-btn"
+          >
+            <FaWhatsapp size={15} />
+            <span>WhatsApp Bill</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => printThermalReceipt(currentOrder, { width: '80mm' })}
+            className="btn btn-outline-dark fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-3.5 shadow-2xs"
+            style={{ height: '38px', fontSize: '13px', gap: '6px' }}
+            title="Print 80mm Thermal Receipt"
+            data-testid="print-bill-btn"
+          >
+            <FiPrinter size={15} />
+            <span>Print Bill</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            disabled={downloadingPdf}
+            className="btn btn-outline-secondary fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-3 shadow-2xs"
+            style={{ height: '38px', fontSize: '13px', gap: '6px' }}
+            title="Download PDF Invoice"
+            data-testid="download-pdf-btn"
+          >
+            <FiDownload size={15} />
+            <span>{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
+          </button>
+
           {onContinueOrder && isDineIn && isActive && !isPaid && (
             <button
               type="button"
@@ -438,7 +508,7 @@ export const OrderDetailsModal = ({
               className="btn btn-danger fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-3.5 shadow-xs"
               style={{ height: '38px', fontSize: '13px', gap: '8px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
             >
-              <FiPlus size={15} />
+              <TakeOrderIcon size={16} />
               <span>Continue Order</span>
             </button>
           )}
@@ -527,9 +597,12 @@ export const OrderDetailsModal = ({
       )}
       {/* Branch & Order Info Header Banner */}
       <div className="d-flex align-items-center justify-content-between p-2.5 bg-light-subtle rounded-3 mb-3 border">
-        <div className="small">
+        <div className="small d-flex align-items-center flex-wrap gap-1">
           <span className="text-secondary fw-semibold">Order: </span>
-          <strong className="text-dark">#{ord.display_order_number || ord.display_number || ord.id}</strong>
+          <strong className="text-dark font-monospace">#{ord.display_order_number || ord.display_number || ord.id}</strong>
+          <span className="mx-2 text-muted">•</span>
+          <span className="text-secondary fw-semibold">Invoice: </span>
+          <strong className="text-dark font-monospace">#{invoiceNo}</strong>
           <span className="mx-2 text-muted">•</span>
           <span className="text-secondary fw-semibold">Branch: </span>
           <strong className="text-dark">{ord.branchName || ord.branch_name || (ord.branchId || ord.branch ? `Branch #${ord.branchId || ord.branch}` : 'KB Headquarters')}</strong>
@@ -679,7 +752,7 @@ export const OrderDetailsModal = ({
                   {appliedCouponsList.length > 1 ? `${appliedCouponsList.length} Coupons Applied` : 'Coupon Applied'}
                 </span>
               )}
-              {!isPaid && !isCompleted && String(ord.status || '').toLowerCase() !== 'cancelled' && (
+              {hasCustomerPhone && !isPaid && !isCompleted && String(ord.status || '').toLowerCase() !== 'cancelled' && (
                 <button
                   type="button"
                   onClick={() => {
@@ -697,7 +770,7 @@ export const OrderDetailsModal = ({
           </div>
 
           {/* REQ-5 & REQ-33 & REQ-50: Applied coupons and promo coupon input - always show applied coupons if any */}
-          {(appliedCouponsList.length > 0 || (!isPaid && !isCompleted && String(ord.status || '').toLowerCase() !== 'cancelled')) && (
+          {hasCustomerPhone && (appliedCouponsList.length > 0 || (!isPaid && !isCompleted && String(ord.status || '').toLowerCase() !== 'cancelled')) && (
             <div className="p-3 my-3 bg-light rounded-3 border">
               {appliedCouponsList.length > 0 && (
                 <div className={`d-flex flex-column gap-2 ${!isPaid && !isCompleted && appliedCouponsList.length < 2 ? 'mb-2.5 pb-2 border-bottom' : ''}`}>
@@ -884,6 +957,18 @@ export const OrderDetailsModal = ({
           <h6 className="fw-bold text-dark mb-3">Order Details</h6>
           <div className="p-3 border rounded-3 bg-light mb-4 small">
             <div className="mb-2 d-flex align-items-center justify-content-between">
+              <span className="text-secondary">Invoice Number:</span>
+              <strong className="text-dark font-monospace">#{invoiceNo}</strong>
+            </div>
+            <div className="mb-2 d-flex align-items-center justify-content-between">
+              <span className="text-secondary">Order Number:</span>
+              <strong className="text-dark font-monospace">#{ord.display_order_number || ord.display_number || ord.id}</strong>
+            </div>
+            <div className="mb-2 d-flex align-items-center justify-content-between">
+              <span className="text-secondary">Branch Name:</span>
+              <strong className="text-dark">{ord.branchName || ord.branch_name || (ord.branchId || ord.branch ? `Branch #${ord.branchId || ord.branch}` : 'KB Headquarters')}</strong>
+            </div>
+            <div className="mb-2 d-flex align-items-center justify-content-between">
               <span className="text-secondary">Order Type:</span>
               <strong className="text-danger">{isSelfService ? 'Self Service' : (isTakeaway ? 'Takeaway' : 'Table Dine-In')}</strong>
             </div>
@@ -901,18 +986,14 @@ export const OrderDetailsModal = ({
                 )}
               </>
             )}
-            {cleanDisplayPhone(ord.customer_phone || ord.customerPhone || ord.customer?.phone) && (
-              <div className="mb-2 d-flex align-items-center justify-content-between">
-                <span className="text-secondary">Customer Phone:</span>
-                <strong className="text-dark">{cleanDisplayPhone(ord.customer_phone || ord.customerPhone || ord.customer?.phone)}</strong>
-              </div>
-            )}
-            {(ord.customer_name || ord.customerName || ord.customer?.name) && (
-              <div className="mb-2 d-flex align-items-center justify-content-between">
-                <span className="text-secondary">Customer Name:</span>
-                <strong className="text-dark">{ord.customer_name || ord.customerName || ord.customer?.name}</strong>
-              </div>
-            )}
+            <div className="mb-2 d-flex align-items-center justify-content-between">
+              <span className="text-secondary">Customer Name:</span>
+              <strong className="text-dark">{ord.customer_name || ord.customerName || ord.customer?.name || '-'}</strong>
+            </div>
+            <div className="mb-2 d-flex align-items-center justify-content-between">
+              <span className="text-secondary">Customer Phone:</span>
+              <strong className="text-dark">{cleanDisplayPhone(ord.customer_phone || ord.customerPhone || ord.customer?.phone) || '-'}</strong>
+            </div>
             <div className="mb-2 d-flex align-items-center justify-content-between flex-wrap gap-1">
               <span className="text-secondary">Payment Status:</span>
               {isPaid ? (

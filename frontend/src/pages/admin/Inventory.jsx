@@ -215,47 +215,78 @@ export const Inventory = () => {
   const lowStockItems = useMemo(() => stockItems.filter(isLowStockItem), [stockItems]);
   const inStockItems = useMemo(() => stockItems.filter((item) => !isOutOfStockItem(item) && !isLowStockItem(item)), [stockItems]);
 
-  // Combine search, category, and highlighted stock status toggle filter
-  const filteredItems = stockItems.filter((item) => {
+  // Combine search, category, and highlighted stock status toggle filter with search priority
+  const filteredItems = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const matchesSearch = !term ||
-      item.name.toLowerCase().includes(term) ||
-      (item.category && item.category.toLowerCase().includes(term));
+    const list = stockItems.filter((item) => {
+      const foodType = String(item.foodType || item.type || (item.is_veg === false ? 'non-veg' : 'veg')).toLowerCase();
+      const matchesSearch = !term ||
+        item.name.toLowerCase().includes(term) ||
+        foodType.includes(term) ||
+        (item.category && item.category.toLowerCase().includes(term));
 
-    let matchesCategory = true;
-    if (categoryFilter !== 'All') {
-      const itemCatNorm = normalizeCategoryName(item.category || '');
-      const filterCatNorm = normalizeCategoryName(categoryFilter);
-      const itemFeCatNorm = normalizeCategoryName(getFrontendCategoryName(item.category || ''));
-      const filterFeCatNorm = normalizeCategoryName(getFrontendCategoryName(categoryFilter));
+      let matchesCategory = true;
+      if (categoryFilter !== 'All') {
+        const itemCatNorm = normalizeCategoryName(item.category || '');
+        const filterCatNorm = normalizeCategoryName(categoryFilter);
+        const itemFeCatNorm = normalizeCategoryName(getFrontendCategoryName(item.category || ''));
+        const filterFeCatNorm = normalizeCategoryName(getFrontendCategoryName(categoryFilter));
 
-      matchesCategory = 
-        item.category === categoryFilter ||
-        itemCatNorm === filterCatNorm ||
-        itemFeCatNorm === filterCatNorm ||
-        itemCatNorm === filterFeCatNorm ||
-        itemFeCatNorm === filterFeCatNorm ||
-        (itemCatNorm.includes(filterCatNorm) && filterCatNorm.length > 3) ||
-        (filterCatNorm.includes(itemCatNorm) && itemCatNorm.length > 3);
+        matchesCategory = 
+          item.category === categoryFilter ||
+          itemCatNorm === filterCatNorm ||
+          itemFeCatNorm === filterCatNorm ||
+          itemCatNorm === filterFeCatNorm ||
+          itemFeCatNorm === filterFeCatNorm ||
+          (itemCatNorm.includes(filterCatNorm) && filterCatNorm.length > 3) ||
+          (filterCatNorm.includes(itemCatNorm) && itemCatNorm.length > 3);
+      }
+
+      const isOut = isOutOfStockItem(item);
+      const isLow = isLowStockItem(item);
+      const isIn = !isOut && !isLow;
+
+      let matchesStatus = true;
+      if (stockStatusFilter === 'OUT_OF_STOCK') {
+        matchesStatus = isOut;
+      } else if (stockStatusFilter === 'LOW_STOCK') {
+        matchesStatus = isLow;
+      } else if (stockStatusFilter === 'IN_STOCK') {
+        matchesStatus = isIn;
+      } else if (stockStatusFilter === 'ALERTS') {
+        matchesStatus = isOut || isLow;
+      }
+
+      return matchesSearch && matchesCategory && matchesStatus;
+    });
+
+    if (term) {
+      list.sort((a, b) => {
+        const getPriority = (item) => {
+          const name = String(item.name || '').toLowerCase();
+          const foodType = String(item.foodType || item.type || (item.is_veg === false ? 'non-veg' : 'veg')).toLowerCase();
+          const cat = String(item.category || '').toLowerCase();
+
+          // Priority 1: Dish Name (starts with term first, then includes)
+          if (name.startsWith(term)) return 1;
+          if (name.includes(term)) return 2;
+          // Priority 2: Food Type
+          if (foodType.startsWith(term)) return 3;
+          if (foodType.includes(term)) return 4;
+          // Priority 3: Category Name
+          if (cat.startsWith(term)) return 5;
+          if (cat.includes(term)) return 6;
+          return 7;
+        };
+        const pA = getPriority(a);
+        const pB = getPriority(b);
+        if (pA !== pB) return pA - pB;
+        return (a.name || '').localeCompare(b.name || '');
+      });
     }
 
-    const isOut = isOutOfStockItem(item);
-    const isLow = isLowStockItem(item);
-    const isIn = !isOut && !isLow;
-
-    let matchesStatus = true;
-    if (stockStatusFilter === 'OUT_OF_STOCK') {
-      matchesStatus = isOut;
-    } else if (stockStatusFilter === 'LOW_STOCK') {
-      matchesStatus = isLow;
-    } else if (stockStatusFilter === 'IN_STOCK') {
-      matchesStatus = isIn;
-    } else if (stockStatusFilter === 'ALERTS') {
-      matchesStatus = isOut || isLow;
-    }
-
-    return matchesSearch && matchesCategory && matchesStatus;
-  });
+    return list;
+  }, [stockItems, search, categoryFilter, stockStatusFilter]);
 
   return (
     <AdminLayout>

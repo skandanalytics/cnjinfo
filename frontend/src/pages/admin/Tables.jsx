@@ -39,7 +39,7 @@ export const Tables = () => {
   const statusFilterParam = (searchParams.get('status') || searchParams.get('filter') || '').toLowerCase();
   const isAvailableOnly = statusFilterParam === 'available';
 
-  const { branchesLoading, hasBranches, branches, selectedBranch } = useBranch();
+  const { branchesLoading, hasBranches, branches, selectedBranch, setSelectedBranch } = useBranch();
   const isSuperAdmin = user?.backendRole === 'SUPER_ADMIN' || user?.is_superuser || (user?.role === 'admin' && !user?.branchId);
   const isEmployeeRole = user?.role === 'employee' || ['CASHIER', 'CHEF', 'STAFF', 'WAITER', 'EMPLOYEE'].includes(user?.backendRole?.toUpperCase());
   const canManageTables = !isEmployeeRole && Boolean(
@@ -52,6 +52,7 @@ export const Tables = () => {
   const [loading, setLoading] = useState(true);
   const [hasDishes, setHasDishes] = useState(true);
   const [targetBranchId, setTargetBranchId] = useState(null);
+  const isAllBranchesMode = Boolean(selectedBranch === 'ALL' || !targetBranchId || targetBranchId === 'ALL');
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingTable, setEditingTable] = useState(null);
   const [deletingTable, setDeletingTable] = useState(null);
@@ -447,6 +448,36 @@ export const Tables = () => {
       navigate(`${targetUrl}?${params.toString()}`);
       return;
     }
+    // Bug 8 & 17: Check branch dishes & Global Branch Context Transfer
+    try {
+      const branchDishesRes = await productService.getDishes({ branch: targetBranchId });
+      const branchDishes = Array.isArray(branchDishesRes) 
+        ? branchDishesRes 
+        : (branchDishesRes?.results || branchDishesRes?.data || []);
+      
+      if (!branchDishes || branchDishes.length === 0) {
+        setTableNotice({
+          title: 'No Dishes Configured',
+          message: 'Please add dishes to this branch before continuing.',
+        });
+        return;
+      }
+    } catch (err) {
+      console.warn('Error checking branch dishes:', err);
+    }
+
+    // Switch working branch context to the selected table's branch (Bug 17 - Approved Option A)
+    if (targetBranchId && targetBranchId !== 'ALL') {
+      try {
+        if (typeof setWorkingBranchId === 'function') setWorkingBranchId(targetBranchId);
+        if (typeof setSelectedBranch === 'function') setSelectedBranch(targetBranchId);
+        localStorage.setItem('foodie_selected_branch', String(targetBranchId));
+        localStorage.setItem('foodie_working_branch_id', String(targetBranchId));
+      } catch (e) {
+        console.warn('Could not update working branch context:', e);
+      }
+    }
+
     const bQuery = (targetBranchId && targetBranchId !== 'ALL') ? `&branch=${targetBranchId}` : '';
     navigate(`${targetUrl}?table=${table.id}${bQuery}`);
   };
@@ -544,7 +575,7 @@ export const Tables = () => {
     groups.get(key).tables.push(t);
     return groups;
   }, new Map());
-  const showBranchHeadings = branchGroups.size > 1;
+  const showBranchHeadings = isAllBranchesMode || selectedBranch === 'ALL' || branchGroups.size > 1 || Boolean(searchQuery.trim());
 
   if ((loading || branchesLoading) && (!tables || tables.length === 0)) {
     return (
@@ -717,8 +748,8 @@ export const Tables = () => {
           />
         ) : (
           Array.from(branchGroups.entries()).map(([branchKey, group]) => (
-            <div key={branchKey} className="mb-4">
-              {showBranchHeadings && <h6 className="fw-bold text-dark mb-3">{group.name}</h6>}
+            <div key={branchKey} style={{ marginBottom: '32px' }}>
+              {showBranchHeadings && <h6 className="fw-bold text-dark" style={{ marginBottom: '16px' }}>{group.name}</h6>}
               <div className="tables-grid">
                 {group.tables.map((table) => {
                   const activeOrderForTable = getActiveOrderForTable(table);

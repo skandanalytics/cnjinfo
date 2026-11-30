@@ -13,6 +13,7 @@ import { mapOrder } from '../../services/adminApi';
 import { normalizeFoodType } from '../../utils/filters';
 import EBillModal from '../../components/orders/EBillModal';
 import { formatOrderDisplayNumber, consolidateCustomerOrders, sanitizeCustomizationText } from '../../utils/orderNumber';
+import TakeOrderIcon from '../../components/common/TakeOrderIcon';
 
 export const OrderTracking = () => {
   const { orderId } = useParams();
@@ -625,6 +626,7 @@ export const OrderTracking = () => {
                       className="btn btn-outline-danger w-100 py-2.5 fw-bold rounded-pill d-flex align-items-center justify-content-center gap-2"
                       style={{ borderColor: '#F20D2D', color: '#F20D2D', fontSize: '13px', backgroundColor: '#FFFFFF' }}
                     >
+                      <TakeOrderIcon size={16} />
                       <span>Order Again</span>
                     </button>
                   </>

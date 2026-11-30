@@ -33,6 +33,7 @@ import {
   FiChevronDown, FiChevronRight
 } from 'react-icons/fi';
 import { getShortTableNumber } from '../../components/tables/TableCard';
+import TakeOrderIcon from '../../components/common/TakeOrderIcon';
 
 const PREPARATION_PRESETS = [
   'Less Spicy', 'Extra Spicy', 'No Onion', 'No Garlic', 
@@ -275,6 +276,35 @@ export const Pos = () => {
   const previousParentOrderRef = useRef(null);
   const [trackedOrder, setTrackedOrder] = useState(null);
   const [showTrackedOrderModal, setShowTrackedOrderModal] = useState(false);
+
+  // Body scroll locking when any modal in POS is open
+  useEffect(() => {
+    const isAnyModalOpen = Boolean(
+      customizingItem ||
+      showTablePicker ||
+      showCouponModal ||
+      showPaymentModal ||
+      placedOrder ||
+      showClearConfirm ||
+      viewingEBill ||
+      showTrackedOrderModal
+    );
+    if (!isAnyModalOpen) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [
+    customizingItem,
+    showTablePicker,
+    showCouponModal,
+    showPaymentModal,
+    placedOrder,
+    showClearConfirm,
+    viewingEBill,
+    showTrackedOrderModal
+  ]);
 
   // Initialize and load branches
   useEffect(() => {
@@ -958,19 +988,6 @@ export const Pos = () => {
 
   const isBranchExpanded = (bId) => {
     return Boolean(expandedBranches[String(bId)]);
-  };
-
-  const toggleCategoryAccordion = (bId, catName) => {
-    const key = `${bId}_${catName}`;
-    setExpandedCategories(prev => ({
-      ...prev,
-      [key]: prev[key] === undefined ? false : !prev[key]
-    }));
-  };
-
-  const isCategoryExpanded = (bId, catName) => {
-    const key = `${bId}_${catName}`;
-    return expandedCategories[key] !== false;
   };
 
   const branchAccordionData = useMemo(() => {
@@ -2162,8 +2179,9 @@ export const Pos = () => {
                   <FiChevronLeft size={20} className="text-secondary" />
                 </button>
                 <div>
-                  <h4 className="fw-bold text-dark mb-0" style={{ fontSize: '24px', letterSpacing: '-0.3px' }}>
-                    Take Order
+                  <h4 className="fw-bold text-dark mb-0 d-flex align-items-center gap-2" style={{ fontSize: '24px', letterSpacing: '-0.3px' }}>
+                    <TakeOrderIcon size={24} className="text-danger flex-shrink-0" />
+                    <span>Take Order</span>
                   </h4>
                   <div className="d-flex align-items-center gap-2 mt-0.5">
                     {!isAllBranchesMode && (
@@ -2452,22 +2470,22 @@ export const Pos = () => {
                             backgroundColor: isLockedOut ? '#E2E8F0' : '#F8FAFC' 
                           }}
                         >
-                          <div className="d-flex align-items-center gap-2.5">
+                            <div className="d-flex align-items-center gap-2.5">
                             <span className="text-secondary d-flex align-items-center" style={{ fontSize: '13px' }}>
                               {isExpanded ? '▾' : '▸'}
                             </span>
-                            <h5 className="fw-bold mb-0 text-dark">{group.branchName}</h5>
-                            <span className="badge bg-danger-subtle text-danger rounded-pill px-2.5 py-1 fw-bold" style={{ fontSize: '11px' }}>
+                            <h5 className="fw-bold mb-0 text-dark me-2">{group.branchName}</h5>
+                            <span className="text-secondary small fw-medium" style={{ fontSize: '13px' }}>
                               {group.dishes.length} {group.dishes.length === 1 ? 'dish' : 'dishes'}
                             </span>
                             {isLockedOut && (
-                              <span className="badge bg-secondary text-white rounded-pill px-2 py-0.5 fw-semibold" style={{ fontSize: '10px' }}>
-                                Locked
+                              <span className="badge bg-secondary text-white rounded-pill px-2 py-0.5 fw-semibold d-inline-flex align-items-center gap-1 ms-2" style={{ fontSize: '10px' }}>
+                                🔒 Locked
                               </span>
                             )}
                           </div>
                           <span className="small text-muted fw-semibold">
-                            {isLockedOut ? 'Locked' : (isExpanded ? 'Collapse ▲' : 'Expand ▼')}
+                            {isLockedOut ? '🔒 Disabled' : (isExpanded ? 'Collapse ▲' : 'Expand ▼')}
                           </span>
                         </div>
 
@@ -2721,41 +2739,34 @@ export const Pos = () => {
                                   );
                                 }
 
-                                // Direct Dishes Grid (matches Image 2 UX - no nested category accordions)
-                                const catMap = new Map();
-                                visibleDishes.forEach(d => {
-                                  const cName = d.category || 'General';
-                                  if (!catMap.has(cName)) catMap.set(cName, []);
-                                  catMap.get(cName).push(d);
-                                });
-                                const catGroups = Array.from(catMap.entries()).map(([name, catDishes]) => ({
-                                  name,
-                                  dishes: catDishes
-                                }));
-
-                                return posViewMode === 'table' ? (
-                                  <div className="card rounded-4 border shadow-sm overflow-hidden mb-3 bg-white" style={{ borderColor: '#E2E8F0' }}>
-                                    <div className="table-responsive">
-                                      <table className="table align-middle mb-0">
-                                        <thead>
-                                          <tr className="small fw-semibold text-secondary" style={{ fontSize: '12px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                                            <th className="ps-3 py-3" style={{ width: '32%', minWidth: '160px' }}>Dish Name</th>
-                                            <th className="py-3" style={{ width: '13%' }}>Original Price</th>
-                                            <th className="py-3" style={{ width: '13%' }}>Discount</th>
-                                            <th className="py-3" style={{ width: '14%' }}>Final Price</th>
-                                            <th className="py-3" style={{ width: '14%' }}>Availability</th>
-                                            <th className="text-end pe-3 py-3" style={{ width: '14%' }}>Actions</th>
-                                          </tr>
-                                        </thead>
-                                        <tbody>
-                                          {visibleDishes.map((dish) => renderDishRow(dish))}
-                                        </tbody>
-                                      </table>
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <div className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-3 g-3 mt-1">
-                                    {visibleDishes.map((dish, dIdx) => renderDishCard(dish, dIdx))}
+                                // Direct dish rendering without duplicate category accordions (Bug 1)
+                                return (
+                                  <div className="mt-1">
+                                    {posViewMode === 'table' ? (
+                                      <div className="card rounded-4 border shadow-sm overflow-hidden mb-0 bg-white" style={{ borderColor: '#E2E8F0' }}>
+                                        <div className="table-responsive">
+                                          <table className="table align-middle mb-0">
+                                            <thead>
+                                              <tr className="small fw-semibold text-secondary" style={{ fontSize: '12px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                                                <th className="ps-3 py-3" style={{ width: '32%', minWidth: '160px' }}>Dish Name</th>
+                                                <th className="py-3" style={{ width: '13%' }}>Original Price</th>
+                                                <th className="py-3" style={{ width: '13%' }}>Discount</th>
+                                                <th className="py-3" style={{ width: '14%' }}>Final Price</th>
+                                                <th className="py-3" style={{ width: '14%' }}>Availability</th>
+                                                <th className="text-end pe-3 py-3" style={{ width: '14%' }}>Actions</th>
+                                              </tr>
+                                            </thead>
+                                            <tbody>
+                                              {visibleDishes.map((dish) => renderDishRow(dish))}
+                                            </tbody>
+                                          </table>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <div className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-3 g-3">
+                                        {visibleDishes.map((dish, dIdx) => renderDishCard(dish, dIdx))}
+                                      </div>
+                                    )}
                                   </div>
                                 );
                               })()
@@ -3027,8 +3038,8 @@ export const Pos = () => {
                 </div>
               </div>
 
-              {/* 3. Apply Coupon Bar (Takeaway only; Dine-in coupons applied at Complete Session; gated on valid phone) */}
-              {orderType === 'TAKEAWAY' && (String(customerPhone || '').replace(/\D/g, '').length === 10) && (
+              {/* 3. Apply Coupon Bar (Shown when customer phone exists; hidden when no mobile number) */}
+              {Boolean(customerPhone && String(customerPhone).trim().length > 0) && (
                 <>
                   <div 
                     className="d-flex flex-column gap-2 p-2.5 shadow-xs"
@@ -3168,19 +3179,7 @@ export const Pos = () => {
                           key={`${item.dish.id}-${idx}`}
                           className="d-flex align-items-center justify-content-between p-2 rounded-3 border border-light-subtle bg-white shadow-xs gap-2 flex-shrink-0"
                         >
-                          {/* Thumbnail */}
-                          <div 
-                            className="rounded-3 overflow-hidden flex-shrink-0 bg-light d-flex align-items-center justify-content-center"
-                            style={{ width: '42px', height: '42px' }}
-                          >
-                            {item.dish.image ? (
-                              <img src={item.dish.image} alt={item.dish.name} className="w-100 h-100 object-fit-cover" />
-                            ) : (
-                              <span>🍲</span>
-                            )}
-                          </div>
-
-                          {/* Info & Item Instructions */}
+                          {/* Info & Item Instructions (Thumbnail removed per Order Summary specs) */}
                           <div className="flex-grow-1 min-w-0 text-start">
                             <div 
                               className="fw-bold text-dark mb-1" 
@@ -3199,8 +3198,8 @@ export const Pos = () => {
                                 Branch: {item.dish.branch_name || item.dish.branch?.name || (branches || []).find(b => String(b.id) === String(item.dish.branch_id || item.dish.branch))?.name || 'Main'}
                               </div>
                             )}
-                            <div className="d-flex align-items-baseline gap-1.5 flex-wrap">
-                              <span className="fw-bold text-danger" style={{ fontSize: '12px' }}>
+                            <div className="d-flex align-items-baseline gap-3 flex-wrap">
+                              <span className="fw-bold text-danger" style={{ fontSize: '12.5px' }}>
                                 {formatCurrency(itemUnitPrice)}
                               </span>
                               {item.dish.hasDiscount && originalPrice > sellingPrice && (

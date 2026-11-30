@@ -567,7 +567,7 @@ export const PaymentModal = ({
                     {selectedMethod === 'COUNTER' && (
                       <div className="p-4 rounded-3 border bg-white text-center h-100 d-flex flex-column justify-content-center align-items-center shadow-xs">
                         <div className="rounded-circle bg-warning-subtle text-warning-emphasis d-inline-flex p-3 mb-2">
-                          <FiDollarSign size={32} />
+                          <span className="fw-bold fs-2" style={{ lineHeight: 1 }}>₹</span>
                         </div>
                         <h6 className="fw-bold text-dark mb-1">Cash Payment at Counter</h6>
                         <p className="text-secondary small mb-3" style={{ fontSize: '12.5px', maxWidth: '320px' }}>
