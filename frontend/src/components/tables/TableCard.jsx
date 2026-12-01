@@ -57,149 +57,13 @@ export const TableCard = ({
   }[currentStatus] || { bg: '#F8FAFC', border: '#E2E8F0', text: '#64748B', badgeBg: '#F1F5F9' };
 
   // ==========================================
-  // EMPLOYEE / STAFF VIEW (Sprint I & Master Hotfix Mode)
-  // Simplified, zero QR clutter, zero management actions
-  // Hover: subtle elevation only, zero layout shifts, zero network calls
-  // ==========================================
-  if (!canManage) {
-    return (
-      <div
-        className={`card shadow-xs position-relative d-flex flex-column justify-content-between table-card-employee ${isInactive ? 'opacity-75' : ''}`}
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
-        onClick={() => {
-          if (!isInactive && onSelect) {
-            onSelect(table);
-          }
-        }}
-        style={{
-          minHeight: isOccupied ? '150px' : '142px',
-          borderRadius: '12px',
-          backgroundColor: statusConfig.bg,
-          border: `1.5px solid ${isHovered ? statusConfig.text : statusConfig.border}`,
-          boxShadow: isHovered ? '0 4px 12px rgba(0, 0, 0, 0.08)' : undefined,
-          transform: 'none',
-          padding: '10px 10px 8px 10px',
-          cursor: isInactive ? 'not-allowed' : 'pointer',
-          userSelect: 'none',
-          overflow: 'hidden',
-          transition: 'box-shadow 0.15s ease-in-out, border-color 0.15s ease-in-out'
-        }}
-        title={`Table ${displayTableNum} (${currentStatus})`}
-      >
-        {/* Top row: Seats count on Left, Blank on Right (Zero QR for Employee) */}
-        <div className="d-flex justify-content-between align-items-center w-100">
-          <span className="badge rounded-pill fw-medium text-secondary bg-white border shadow-2xs" style={{ fontSize: '11px' }}>
-            {capacity} Seats
-          </span>
-          <span />
-        </div>
-
-        {/* Center: Large Table Number & Status Dot (Available) OR Order ID (Occupied) */}
-        <div className="d-flex flex-column align-items-center justify-content-center flex-grow-1 my-auto py-1">
-          <span 
-            className="fw-bold" 
-            style={{ 
-              fontSize: '28px', 
-              letterSpacing: '-0.5px',
-              color: statusConfig.text,
-              lineHeight: 1,
-              whiteSpace: 'nowrap'
-            }}
-          >
-            {displayTableNum}
-          </span>
-          {displayOrderId && (
-            <span className="badge bg-danger-subtle text-danger fw-semibold" style={{ fontSize: '10.5px', maxWidth: '90%', marginTop: '8px' }}>
-              {displayOrderId}
-            </span>
-          )}
-          {!isOccupied && (
-            <span 
-              className="status-dot" 
-              style={{ fontSize: '8px', color: statusConfig.text, marginTop: '6px', lineHeight: 1 }}
-              title="Available"
-            >
-              ●
-            </span>
-          )}
-        </div>
-
-        {/* Bottom: Action row for Employee */}
-        <div 
-          className="d-flex align-items-center justify-content-center w-100 pt-2.5 pb-0.5 mt-auto border-top" 
-          style={{ borderColor: `${statusConfig.border}80` }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {isOccupied ? (
-            <div className="d-flex align-items-center gap-1.5 w-100">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (onTrackOrder) onTrackOrder(table);
-                }}
-                className="btn btn-sm btn-white border flex-grow-1 rounded-pill fw-semibold py-1 shadow-2xs d-flex align-items-center justify-content-center gap-1 text-dark"
-                style={{ fontSize: '11.5px', backgroundColor: '#FFFFFF' }}
-              >
-                <FiEye size={12} className="text-muted" />
-                <span>Track</span>
-              </button>
-              {onOrderAgain && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOrderAgain(table);
-                  }}
-                  className="btn btn-sm btn-danger rounded-pill fw-semibold py-1 px-2.5 shadow-2xs d-flex align-items-center justify-content-center gap-1 text-white"
-                  style={{ fontSize: '11.5px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
-                  title="Add Items / Continue Order"
-                >
-                  <TakeOrderIcon size={12} />
-                </button>
-              )}
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (onSelect) onSelect(table);
-              }}
-              className="btn btn-sm btn-success rounded-pill w-100 fw-semibold py-1 shadow-2xs d-flex align-items-center justify-content-center gap-1 text-white"
-              style={{ fontSize: '11.5px', backgroundColor: '#16A34A', borderColor: '#16A34A' }}
-            >
-              <TakeOrderIcon size={12} />
-              <span>Take Order</span>
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // ==========================================
-  // CERTIFIED ADMIN / SUPER ADMIN VIEW
-  // Available Table:
-  // - Top Left: Seats count (e.g. 4 Seats)
-  // - Top Right: QR Code icon (Admin/Super Admin only)
-  // - Center: Large Table Number (e.g. 01)
-  // - Background: Soft green (#F0FDF4) with border (#BBF7D0)
-  // - Bottom: Action Buttons (Edit, View, Delete)
-  // - NO "Table" text header, NO "Available" badge
-  // Occupied Table:
-  // - Top Left: Seats count
-  // - Top Right: Blank / No QR icon
-  // - Center: Large Table Number
-  // - Background: Soft red (#FEF2F2) with border (#FECACA)
-  // - Info Area: Display Order ID only (e.g. "Order #403")
-  // - NO customer name, NO customer phone, NO "Occupied" badge
-  // - Bottom: Action Buttons (View Order, Order Again / Take Order)
+  // UNIFIED ADMIN & EMPLOYEE TABLE CARD VIEW
+  // Single source of truth matching Admin Tables card design.
+  // Management actions (Edit, Delete, QR) are gated by `canManage`.
   // ==========================================
   return (
     <div
-      className={`card shadow-xs position-relative d-flex flex-column justify-content-between table-card-admin ${isInactive ? 'opacity-75' : ''}`}
+      className={`card shadow-xs position-relative d-flex flex-column justify-content-between ${canManage ? 'table-card-admin' : 'table-card-employee'} ${isInactive ? 'opacity-75' : ''}`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onClick={() => {
@@ -229,7 +93,7 @@ export const TableCard = ({
         </span>
 
         {/* QR Code Icon: Visible on Available Tables for Admin / Super Admin with proper padding */}
-        {!isOccupied && onViewQR ? (
+        {canManage && !isOccupied && onViewQR ? (
           <button
             type="button"
             onClick={(e) => {
@@ -283,13 +147,13 @@ export const TableCard = ({
         )}
       </div>
 
-      {/* Bottom Action Buttons: Edit, View, Delete / Order Again */}
+      {/* Bottom Action Buttons: Edit (Admin), View/Take Order, Order Again, Delete (Admin) */}
       <div 
         className="d-flex align-items-center justify-content-center gap-2 w-100 pt-2.5 pb-0.5 mt-auto border-top" 
         style={{ borderColor: `${statusConfig.border}80` }}
         onClick={(e) => e.stopPropagation()}
       >
-        {onEdit && (
+        {canManage && onEdit && (
           <button
             type="button"
             onClick={(e) => {
@@ -341,7 +205,7 @@ export const TableCard = ({
           </button>
         )}
 
-        {!isOccupied && onDelete && (
+        {canManage && !isOccupied && onDelete && (
           <button
             type="button"
             onClick={(e) => {
