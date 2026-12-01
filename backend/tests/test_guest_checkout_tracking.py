@@ -104,8 +104,10 @@ class GuestCheckoutOrdersTrackingTests(TestCase):
         )
         with open(cart_path, "r", encoding="utf-8") as f:
             src = f.read()
-        self.assertIn("if (!hasCustomerPhone) {\n                return null;", src)
-        self.assertNotIn("coupon-unlock-banner", src)
+        self.assertIn("coupon-login-prompt", src)
+        self.assertIn("Login to unlock coupons and exclusive offers.", src)
+        self.assertIn("Sign In / Register", src)
+        self.assertIn("navigate('/customer/login'", src)
 
     def test_5_order_confirmation_has_track_and_my_orders(self):
         conf_path = os.path.abspath(

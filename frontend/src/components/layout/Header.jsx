@@ -330,7 +330,8 @@ export const Header = () => {
                     </button>
                   ) : (
                     <Link 
-                      to="/customer/welcome" 
+                      to="/customer/login" 
+                      state={{ from: `${location.pathname}${location.search || ''}` }}
                       className="btn btn-danger w-100 rounded-pill btn-sm fw-bold py-1.5"
                       style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
                       onClick={() => setShowDropdown(false)}
