@@ -368,9 +368,21 @@ class OrderPaymentStatusView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request, pk):
-        order = Order.objects.filter(pk=pk).first()
+        order = Order.objects.select_related("parent_order").filter(pk=pk).first()
         if not order:
             return Response({"detail": "Order not found.", "code": "order_not_found"}, status=status.HTTP_404_NOT_FOUND)
+
+        if not request.user or not request.user.is_authenticated:
+            guest_token = request.META.get("HTTP_X_GUEST_TOKEN") or ""
+            if len(guest_token) < 20:
+                return Response({"detail": "Order not found.", "code": "order_not_found"}, status=status.HTTP_404_NOT_FOUND)
+            from apps.carts.services import hash_token
+            gh = hash_token(guest_token)
+            owns = (order.guest_token and order.guest_token == gh) or (
+                order.parent_order_id and order.parent_order and order.parent_order.guest_token == gh
+            )
+            if not owns:
+                return Response({"detail": "Order not found.", "code": "order_not_found"}, status=status.HTTP_404_NOT_FOUND)
 
         latest_payment = Payment.objects.filter(order=order).order_by("-id").first()
         is_paid = (order.payment_status == Order.PaymentStatus.PAID) or (latest_payment and latest_payment.status == Payment.Status.SUCCESS)

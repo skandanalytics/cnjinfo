@@ -90,7 +90,7 @@ const OptionButton = ({ active, onClick, icon, title, hint, testId }) => (
 
 export const Checkout = () => {
   const navigate = useNavigate();
-  const { setTable } = useCart();
+  const { cartItems, setTable } = useCart();
   const [orderType, setType] = useState(() => (hasDineInTable() || getOrderType() === TAKEAWAY ? getOrderType() : null));
   const [cartView, setCartView] = useState(null);
   const [tableChoices, setTableChoices] = useState([]);
@@ -381,10 +381,11 @@ export const Checkout = () => {
     sessionStorage.getItem('foodie_table_occupied_by_other') === '1' ||
     localStorage.getItem('foodie_table_occupied_by_other') === '1'
   );
-  const items = cartView?.items || [];
+  const items = (cartView?.items && cartView.items.length > 0) ? cartView.items : (cartItems || []);
   const canProceed = Boolean(
     orderType &&
-    cartView?.can_checkout &&
+    items.length > 0 &&
+    cartView?.can_checkout !== false &&
     !(orderType === DINE_IN && isOccupiedByOther) &&
     (orderType === TAKEAWAY || cartView?.table || hasScannedTable() || getSelectedTableId())
   ) && !busy;

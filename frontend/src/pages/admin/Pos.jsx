@@ -1803,7 +1803,7 @@ export const Pos = () => {
 
         <td className="py-2.5">
           {hasDiscount ? (
-            <span className="badge bg-success-subtle text-success rounded-pill px-2 py-0.5 fw-semibold" style={{ fontSize: '11px' }}>
+            <span className="fw-semibold text-success small" style={{ fontSize: '11.5px' }}>
               {discountPercent > 0 ? `${discountPercent}% OFF` : `-${formatCurrency(discountAmount)}`}
             </span>
           ) : (
@@ -1818,19 +1818,26 @@ export const Pos = () => {
         </td>
 
         <td className="py-2.5">
-          {isOutOfStock ? (
-            <span className="badge bg-danger-subtle text-danger rounded-pill px-2.5 py-1 fw-bold" style={{ fontSize: '11px' }}>
-              Out of Stock
+          <div className="d-inline-flex align-items-center" style={{ gap: '6px' }}>
+            <span 
+              style={{ 
+                width: '6px', 
+                height: '6px', 
+                borderRadius: '50%', 
+                backgroundColor: isOutOfStock ? '#DC2626' : isLowStock ? '#D97706' : '#16A34A',
+                flexShrink: 0
+              }} 
+            />
+            <span 
+              className="fw-semibold small" 
+              style={{ 
+                fontSize: '11.5px', 
+                color: isOutOfStock ? '#DC2626' : isLowStock ? '#D97706' : '#16A34A' 
+              }}
+            >
+              {isOutOfStock ? 'Out of Stock' : isLowStock ? `${dish.stock} Left` : 'In Stock'}
             </span>
-          ) : isLowStock ? (
-            <span className="badge bg-warning-subtle text-warning-emphasis rounded-pill px-2.5 py-1 fw-semibold" style={{ fontSize: '11px' }}>
-              {dish.stock} Left
-            </span>
-          ) : (
-            <span className="badge bg-success-subtle text-success rounded-pill px-2.5 py-1 fw-semibold" style={{ fontSize: '11px' }}>
-              In Stock
-            </span>
-          )}
+          </div>
         </td>
 
         <td className="text-end pe-3 py-2.5">
@@ -3148,12 +3155,12 @@ export const Pos = () => {
                 {/* Items Scrollable List */}
                 <div className="flex-grow-1 min-h-0 overflow-y-auto pe-1 d-flex flex-column gap-2" style={{ overscrollBehavior: 'contain' }}>
                   {cartItems.length === 0 ? (
-                    <div className="p-3 text-center rounded-3 bg-light text-muted border border-dashed my-auto">
-                      <FiShoppingBag size={26} className="mb-1 text-secondary opacity-50" />
-                      <p className="small mb-0 fw-bold text-dark" style={{ fontSize: '12.5px' }}>No dishes in order ticket.</p>
-                      <p className="text-secondary small mb-0 mt-0.5" style={{ fontSize: '11px' }}>Select dishes from the menu to start order.</p>
+                    <div className="p-4 text-center rounded-3 bg-light text-muted border border-dashed my-auto d-flex flex-column align-items-center justify-content-center" style={{ minHeight: '160px' }}>
+                      <FiShoppingBag size={28} className="mb-2 text-secondary opacity-50" />
+                      <p className="small mb-0 fw-bold text-dark" style={{ fontSize: '13px' }}>No dishes in order ticket.</p>
+                      <p className="text-secondary small mb-0 mt-1" style={{ fontSize: '11.5px' }}>Select dishes from the menu to start order.</p>
                       {hasSavedCart && (
-                        <div className="mt-2">
+                        <div className="mt-3">
                           <button
                             type="button"
                             onClick={handleContinueSavedCart}
@@ -3492,7 +3499,7 @@ export const Pos = () => {
                 <label className="fw-bold text-dark small mb-1.5 d-block" style={{ fontSize: '12px' }}>
                   Select Preparation Note
                 </label>
-                <div className="d-flex flex-wrap gap-1.5">
+                <div className="d-flex flex-wrap gap-2">
                   {PREPARATION_PRESETS.map((preset, idx) => {
                     const isSelected = (customizingItem.specialInstructions || '').includes(preset);
                     return (
@@ -3506,10 +3513,10 @@ export const Pos = () => {
                             : (current ? `${current}, ${preset}` : preset);
                           setCustomizingItem(prev => ({ ...prev, specialInstructions: updated }));
                         }}
-                        className={`btn btn-xs rounded-pill px-2.5 py-1 ${
+                        className={`btn btn-xs rounded-pill px-3 py-1.5 ${
                           isSelected ? 'btn-danger text-white' : 'btn-outline-secondary border-light-subtle'
                         }`}
-                        style={{ fontSize: '11px' }}
+                        style={{ fontSize: '11.5px' }}
                       >
                         {preset}
                       </button>

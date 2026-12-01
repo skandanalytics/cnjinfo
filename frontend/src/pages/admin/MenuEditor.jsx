@@ -579,7 +579,7 @@ export const MenuEditor = () => {
         </td>
 
         <td className="text-end pe-3 py-2.5">
-          <div className="d-flex align-items-center justify-content-end gap-2.5">
+          <div className="d-flex align-items-center justify-content-end gap-2 gap-2.5" style={{ gap: '10px' }}>
             {isAdmin && (
               <>
                 <button

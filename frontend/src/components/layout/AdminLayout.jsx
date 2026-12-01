@@ -411,9 +411,11 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
                   <div className="small fw-bold" style={{ lineHeight: '1.2', fontSize: '12px', color: 'var(--text-primary)' }}>
                     {user?.name || (user?.role === 'admin' ? 'foodieadmin' : 'Staff')}
                   </div>
-                  <div className="text-secondary" style={{ fontSize: '10px', lineHeight: '1' }}>
-                    {user?.backendRole === 'SUPER_ADMIN' ? 'Super Admin' : (user?.backendRole === 'MANAGER' ? 'Manager' : (user?.role === 'admin' ? 'Admin' : 'Staff'))}
-                  </div>
+                  {user?.role === 'admin' && (
+                    <div className="text-secondary" style={{ fontSize: '10px', lineHeight: '1' }}>
+                      {user?.backendRole === 'SUPER_ADMIN' ? 'Super Admin' : (user?.backendRole === 'MANAGER' ? 'Manager' : 'Admin')}
+                    </div>
+                  )}
                 </div>
                 <FiChevronDown size={14} className="text-muted ms-1" />
               </div>

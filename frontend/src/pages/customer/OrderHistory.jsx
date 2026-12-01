@@ -128,10 +128,10 @@ export const OrderHistory = () => {
           )}
         </div>
 
-        {(!currentPhone || showPhoneEdit) && (
+        {((!currentPhone && orders.length === 0) || showPhoneEdit) && (
           <form onSubmit={handlePhoneSubmit} className="card rounded-4 border-0 shadow-sm p-3 mb-4 bg-white">
             <label className="small fw-semibold text-secondary mb-1">
-              Enter Customer Mobile Number to View Orders:
+              Optional: Find Orders by Mobile Number
             </label>
             <div className="d-flex gap-2">
               <div className="input-group">

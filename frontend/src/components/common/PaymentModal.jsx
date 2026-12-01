@@ -15,6 +15,23 @@ import {
 } from 'react-icons/fi';
 import formatCurrency from '../../utils/formatCurrency';
 import api from '../../config/api';
+
+const CashIcon = ({ size = 16, className = "" }) => (
+  <span
+    className={className}
+    style={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      fontSize: `${size}px`,
+      fontWeight: 'bold',
+      lineHeight: 1,
+      fontFamily: 'system-ui, -apple-system, sans-serif'
+    }}
+  >
+    ₹
+  </span>
+);
 import { 
   startRazorpayStandardCheckout, 
   checkOrderPaymentStatus 
@@ -486,7 +503,7 @@ export const PaymentModal = ({
                       }`}
                       style={{ fontSize: '13px' }}
                     >
-                      <FiDollarSign size={16} className="flex-shrink-0" />
+                      <CashIcon size={16} className="flex-shrink-0" />
                       <span>Cash</span>
                     </button>
 

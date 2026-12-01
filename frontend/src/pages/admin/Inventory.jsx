@@ -525,7 +525,31 @@ export const Inventory = () => {
                           </span>
                         </td>
                         <td className="pe-4">
-                          <Badge status={isOutOfStockItem(item) ? 'Out of Stock' : isLowStockItem(item) ? 'Low Stock' : 'In Stock'} className="px-3 py-1.5" style={{ fontSize: '11.5px', gap: '8px' }} />
+                          {(() => {
+                            const isOut = isOutOfStockItem(item);
+                            const isLow = isLowStockItem(item);
+                            const dotColor = isOut ? '#DC2626' : isLow ? '#D97706' : '#16A34A';
+                            const label = isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'In Stock';
+                            return (
+                              <div className="d-inline-flex align-items-center" style={{ gap: '6px' }}>
+                                <span 
+                                  style={{ 
+                                    width: '7px', 
+                                    height: '7px', 
+                                    borderRadius: '50%', 
+                                    backgroundColor: dotColor,
+                                    flexShrink: 0 
+                                  }} 
+                                />
+                                <span 
+                                  className="fw-semibold small" 
+                                  style={{ fontSize: '12px', color: dotColor }}
+                                >
+                                  {label}
+                                </span>
+                              </div>
+                            );
+                          })()}
                         </td>
                         {canManageStock && (
                           <td className="text-end ps-3">

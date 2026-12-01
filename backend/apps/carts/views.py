@@ -305,13 +305,11 @@ class CartMergeView(CartBase):
 
 
 class CheckoutValidateView(CartBase):
-    """Final server-side review before an order is placed. Guests must log in. Staff may validate an
-    assisted cart. Everything is re-priced and re-validated here."""
+    """Final server-side review before an order is placed. Supports authenticated customers,
+    guests with X-Guest-Token, and staff validating an assisted cart.
+    Everything is re-priced and re-validated here."""
 
     def post(self, request):
-        if not request.user.is_authenticated:
-            return Response({"detail": "Please log in with your phone number to check out.",
-                             "code": "login_required"}, status=status.HTTP_401_UNAUTHORIZED)
         ident, err = self.identity(request)
         if err:
             return err
@@ -336,7 +334,10 @@ class CheckoutValidateView(CartBase):
         if keys_configured():  # online methods would fail with 503 payments_unconfigured otherwise
             methods = [{"code": "UPI", "label": "UPI"}, {"code": "CARD", "label": "Card"}] + methods
         from apps.accounts.phone import clean_display_phone
+        customer_data = None
+        if request.user.is_authenticated:
+            customer_data = {"name": request.user.name, "phone": clean_display_phone(request.user.phone)}
         return Response({
             "ready": True, "cart": view, "payment_methods": methods,
-            "customer": {"name": request.user.name, "phone": clean_display_phone(request.user.phone)},
+            "customer": customer_data,
         })

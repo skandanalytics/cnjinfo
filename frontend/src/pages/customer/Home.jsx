@@ -403,28 +403,16 @@ export const Home = () => {
           return true;
         };
 
-        const token = sessionStorage.getItem('foodie_token_customer') || localStorage.getItem('foodie_token_customer');
-        if (token) {
-          const api = (await import('../../services/api')).default;
-          const { mapOrder } = await import('../../services/adminApi');
-          const res = await api.get('/orders/', { bypassCache: true });
-          const rows = Array.isArray(res.data) ? res.data : (res.data?.results || []);
-          const activeList = rows
-            .map(mapOrder)
-            .filter(isOrderLive);
-          const consolidated = consolidateActiveOrders(activeList);
-          // Show ONLY latest active order on Home page (Requirement: Bug 7)
-          if (isMounted) setActiveOrders(consolidated.slice(0, 1));
-          return;
-        }
-
         const currentCustomer = JSON.parse(localStorage.getItem('foodie_auth_customer') || sessionStorage.getItem('foodie_auth_customer') || '{}').user || user;
         const activePhone = getCustomerPhone() || currentCustomer?.phone || user?.phone;
 
-        const orders = await orderService.getOrders(activePhone || 'GUEST', false).catch(() => []);
+        // Single source of truth for both logged-in and guest customers
+        const orders = await orderService.getOrders(activePhone || currentCustomer?.id || 'GUEST', false, true, { force: true }).catch(() => []);
+        const allConsolidated = consolidateActiveOrders(Array.isArray(orders) ? orders : []);
+        if (isMounted) setCustomerOrders(allConsolidated);
 
         const activeList = (orders || []).filter(ord => {
-          return isOrderLive(ord) && isOrderOwnedByCustomer(ord, currentCustomer);
+          return isOrderLive(ord) && (Boolean(sessionStorage.getItem('foodie_token_customer') || localStorage.getItem('foodie_token_customer')) || isOrderOwnedByCustomer(ord, currentCustomer));
         });
 
         const savedOrderId = sessionStorage.getItem('foodie_parent_order_id') || localStorage.getItem('foodie_parent_order_id') ||
@@ -887,6 +875,52 @@ export const Home = () => {
                 >
                   View Order History →
                 </button>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Recent Order Summary when no active order is running (ensures completed guest orders remain visible on Dashboard) */}
+        {!isEmployee && (!activeOrders || activeOrders.length === 0) && customerOrders && customerOrders.length > 0 && (() => {
+          const recentOrd = customerOrders[0];
+          const isPaid = String(recentOrd.payment_status || recentOrd.paymentStatus || '').toUpperCase() === 'PAID';
+          return (
+            <div className="card rounded-4 border border-light-subtle shadow-sm p-3 mb-4 bg-white text-start" data-testid="dashboard-recent-order">
+              <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div>
+                  <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                    <span className="badge bg-light text-dark border fw-bold rounded-pill px-2.5 py-1" style={{ fontSize: '11px' }}>
+                      Recent Order #{recentOrd.display_order_number || recentOrd.display_number || recentOrd.id}
+                    </span>
+                    <span className="badge bg-success-subtle text-success rounded-pill px-2.5 py-1 fw-semibold" style={{ fontSize: '11px' }}>
+                      {recentOrd.status || 'Completed'}
+                    </span>
+                    <span className={`badge rounded-pill px-2 py-0.5 fw-semibold ${isPaid ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'}`} style={{ fontSize: '10.5px' }}>
+                      {isPaid ? 'Paid' : 'Unpaid'}
+                    </span>
+                  </div>
+                  <div className="small text-secondary">
+                    Total: <strong className="text-dark">{formatCurrency(recentOrd.total || recentOrd.total_amount || 0)}</strong>
+                  </div>
+                </div>
+                <div className="d-flex align-items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/customer/order-tracking/${recentOrd.id}`, { state: { order: recentOrd } })}
+                    className="btn btn-sm btn-outline-danger rounded-pill px-3 py-1.5 fw-bold"
+                    style={{ fontSize: '12px' }}
+                  >
+                    Track Order
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/customer/orders')}
+                    className="btn btn-sm btn-danger rounded-pill px-3 py-1.5 fw-bold"
+                    style={{ fontSize: '12px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
+                  >
+                    My Orders →
+                  </button>
+                </div>
               </div>
             </div>
           );

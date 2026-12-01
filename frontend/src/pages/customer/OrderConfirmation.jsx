@@ -464,8 +464,19 @@ export const OrderConfirmation = () => {
               onClick={() => navigate(`/customer/order-tracking/${raw?.id || orderId}`, { state: { order: raw } })}
               className="btn btn-outline-danger rounded-pill px-3 py-2.5 fw-bold d-flex align-items-center justify-content-center gap-2 flex-grow-1"
               style={{ borderColor: '#F20D2D', color: '#F20D2D', fontSize: '13px', backgroundColor: '#FFFFFF' }}
+              data-testid="track-order-btn"
             >
               <span>Track Order</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/customer/orders')}
+              className="btn btn-outline-danger rounded-pill px-3 py-2.5 fw-bold d-flex align-items-center justify-content-center gap-2 flex-grow-1"
+              style={{ borderColor: '#F20D2D', color: '#F20D2D', fontSize: '13px', backgroundColor: '#FFFFFF' }}
+              data-testid="view-my-orders-btn"
+            >
+              <span>View My Orders</span>
             </button>
 
             {!isPaid && (

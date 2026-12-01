@@ -234,18 +234,17 @@ export const Payment = () => {
 
     // Case 1: Mode A - Paying for an existing pre-placed order
     if (existingOrderId) {
-      // Bug 16: If customer is not authenticated and phone is missing, redirect to login
-    const currentPhone = user?.phone || sessionStorage.getItem('customer_mobile') || localStorage.getItem('customer_mobile');
-    if (!currentPhone && !user) {
-      navigate('/customer/login?redirect=/customer/payment');
-      return;
-    }
-
-    if (paymentMethod === 'COUNTER') {
+      if (paymentMethod === 'COUNTER') {
         navigate(`/customer/order-confirmation?order=${existingOrderId}`, {
           replace: true,
           state: { orderId: existingOrderId, paymentResult: { status: 'PENDING', method: 'COUNTER' } },
         });
+        return;
+      }
+
+      const currentPhone = user?.phone || sessionStorage.getItem('customer_mobile') || localStorage.getItem('customer_mobile');
+      if (!currentPhone && !user && paymentMethod !== 'COUNTER') {
+        navigate('/customer/login?redirect=/customer/payment');
         return;
       }
 

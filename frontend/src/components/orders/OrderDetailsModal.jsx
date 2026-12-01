@@ -557,10 +557,10 @@ export const OrderDetailsModal = ({
                 variant="primary"
                 onClick={() => setIsPaymentModalOpen(true)}
                 disabled={loading || togglingServiceCharge || paymentProcessing}
-                className="rounded-pill px-3.5 d-inline-flex align-items-center justify-content-center gap-1.5 fw-bold shadow-xs"
+                className="rounded-pill px-3.5 d-inline-flex align-items-center justify-content-center fw-bold shadow-xs"
                 style={{ height: '38px', fontSize: '13px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
               >
-                <FiCreditCard size={15} />
+                <FiCreditCard size={15} style={{ marginRight: '8px' }} />
                 <span>Payment</span>
               </Button>
             )}
@@ -744,11 +744,11 @@ export const OrderDetailsModal = ({
             )}
           </div>
 
-          <div className="d-flex align-items-center justify-content-between mb-2.5">
+          <div className="d-flex align-items-center justify-content-between my-3 pt-2.5 border-top">
             <h6 className="fw-bold text-dark mb-0">Invoice calculations</h6>
             <div className="d-flex align-items-center gap-2">
               {hasAppliedCoupon && (
-                <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1" style={{ fontSize: '11px' }}>
+                <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1" style={{ fontSize: '11px', margin: '2px 0' }}>
                   {appliedCouponsList.length > 1 ? `${appliedCouponsList.length} Coupons Applied` : 'Coupon Applied'}
                 </span>
               )}
@@ -918,9 +918,9 @@ export const OrderDetailsModal = ({
                       role="switch"
                       checked={isServiceChargeActive}
                       onChange={(e) => handleToggleServiceCharge(e.target.checked)}
-                      disabled={togglingServiceCharge || loading || !isDineIn}
-                      title={!isDineIn ? "Service charge is only available for Dine-In" : (isServiceChargeActive ? "Disable service charge for this order" : "Enable service charge for this order")}
-                      style={{ width: '32px', height: '17px', cursor: (togglingServiceCharge || loading || !isDineIn) ? 'not-allowed' : 'pointer' }}
+                      disabled={togglingServiceCharge || loading}
+                      title={isServiceChargeActive ? "Disable service charge for this order" : "Enable service charge for this order"}
+                      style={{ width: '32px', height: '17px', cursor: (togglingServiceCharge || loading) ? 'not-allowed' : 'pointer' }}
                     />
                   </div>
                 )}
@@ -997,19 +997,19 @@ export const OrderDetailsModal = ({
             <div className="mb-2 d-flex align-items-center justify-content-between flex-wrap gap-1">
               <span className="text-secondary">Payment Status:</span>
               {isPaid ? (
-                <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px' }}>
+                <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-2" style={{ fontSize: '11px' }}>
                   <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16A34A', display: 'inline-block' }} />
-                  {String(ord.payment_status || '').toUpperCase() === 'COUNTER_PAID' ? 'Counter Paid' : 'Paid'}
+                  <span>{String(ord.payment_status || '').toUpperCase() === 'COUNTER_PAID' ? 'Counter Paid' : 'Paid'}</span>
                 </span>
               ) : (String(ord.payment_status || '').toUpperCase() === 'PENDING' || String(ord.payment_method || '').toUpperCase() === 'UPI') ? (
-                <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px' }}>
+                <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-2" style={{ fontSize: '11px' }}>
                   <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#D97706', display: 'inline-block' }} />
-                  Pending Verification (UPI)
+                  <span>Pending Verification (UPI)</span>
                 </span>
               ) : (
-                <span className="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px' }}>
+                <span className="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-2" style={{ fontSize: '11px' }}>
                   <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#DC2626', display: 'inline-block' }} />
-                  Unpaid
+                  <span>Unpaid</span>
                 </span>
               )}
             </div>

@@ -126,7 +126,11 @@ export const TableCard = ({
         </div>
 
         {/* Bottom: Action row for Employee */}
-        <div className="d-flex align-items-center justify-content-center w-100 pt-2 mt-auto" onClick={(e) => e.stopPropagation()}>
+        <div 
+          className="d-flex align-items-center justify-content-center w-100 pt-2.5 pb-0.5 mt-auto border-top" 
+          style={{ borderColor: `${statusConfig.border}80` }}
+          onClick={(e) => e.stopPropagation()}
+        >
           {isOccupied ? (
             <div className="d-flex align-items-center gap-1.5 w-100">
               <button

@@ -684,6 +684,7 @@ const formatOrderObject = (order, allItems = [], allFoods = [], allTables = [], 
     customer_phone: order.customer_phone || order.customerPhone || order.user || '',
     customerName: order.customer_name || order.customerName || '',
     customer_name: order.customer_name || order.customerName || '',
+    is_guest_order: Boolean(order?.is_guest_order),
     takenBy: (localTableData ? localTableData.takenBy : null) || order.takenBy || order.employee || null,
     restaurant: Number(order.restaurant?.id || order.restaurant_id || order.restaurant || 1),
     restaurant_id: Number(order.restaurant_id || order.restaurant?.id || order.restaurant || 1),
@@ -759,6 +760,9 @@ export const isOrderOwnedByCustomer = (ord, customerUser) => {
   } catch (e) { }
 
   // 4. Guest order check
+  if (ord.is_guest_order && (sessionStorage.getItem('foodie_guest_token') || localStorage.getItem('foodie_guest_token'))) {
+    return true;
+  }
   try {
     const guestIds = JSON.parse(localStorage.getItem('foodie_guest_order_ids') || '[]');
     if (ordId && guestIds.map(String).includes(ordId)) return true;
@@ -812,7 +816,8 @@ export const orderService = {
       }
     }
 
-    if (!hasCustomerToken && !isAdminContext && !targetPhone) {
+    const hasGuestToken = typeof window !== 'undefined' && Boolean(sessionStorage.getItem('foodie_guest_token') || localStorage.getItem('foodie_guest_token'));
+    if (!hasCustomerToken && !isAdminContext && !targetPhone && !hasGuestToken) {
       let hasLocalOrders = false;
       try {
         const guestArr = JSON.parse(localStorage.getItem('foodie_guest_order_ids') || '[]');
@@ -958,6 +963,7 @@ export const orderService = {
           return false;
         }
 
+        if (ord.is_guest_order && hasGuestToken) return true;
         if (ordId && guestOrderIds.has(ordId)) return true;
 
         return false;

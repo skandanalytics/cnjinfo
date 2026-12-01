@@ -940,27 +940,27 @@ export const Orders = () => {
                   const cleanPhone = cleanDisplayPhone(order.customerPhone || order.customer_phone);
                   const customerDisplay = order.customerName || order.customer_name || (cleanPhone ? cleanPhone : '-');
 
-                  // Status Badge Variant
+                  // Status Indicator Configuration (Informational, distinct from action buttons)
                   const st = String(order.status || order.backendStatus || '').toLowerCase().trim();
-                  let stVariant = 'bg-secondary-subtle text-secondary';
+                  let stColor = '#64748B';
                   let stLabel = order.status || 'Pending';
                   if (['pending', 'placed', 'new'].includes(st)) {
-                    stVariant = 'text-secondary bg-light';
+                    stColor = '#64748B';
                     stLabel = 'Pending';
                   } else if (['preparing', 'cooking', 'in_kitchen'].includes(st)) {
-                    stVariant = 'text-warning-emphasis bg-warning-subtle';
+                    stColor = '#D97706';
                     stLabel = 'Preparing';
                   } else if (['ready', 'prepared'].includes(st)) {
-                    stVariant = 'text-info-emphasis bg-info-subtle';
+                    stColor = '#2563EB';
                     stLabel = 'Ready';
                   } else if (['serving', 'served'].includes(st)) {
-                    stVariant = 'text-danger bg-danger-subtle';
+                    stColor = '#EA580C';
                     stLabel = 'Serving';
                   } else if (['completed', 'delivered', 'done', 'settled'].includes(st)) {
-                    stVariant = 'text-success bg-success-subtle';
+                    stColor = '#16A34A';
                     stLabel = 'Completed';
                   } else if (['cancelled', 'canceled', 'rejected'].includes(st)) {
-                    stVariant = 'text-danger bg-danger-subtle';
+                    stColor = '#DC2626';
                     stLabel = 'Cancelled';
                   }
 
@@ -1043,35 +1043,36 @@ export const Orders = () => {
                           {formatCurrency(adj.total || adj.total_amount)}
                         </td>
                         <td className="py-3">
-                          <span className={`badge rounded-pill fw-semibold px-2.5 py-1 ${stVariant}`} style={{ fontSize: '11px' }}>
-                            ● {stLabel}
+                          <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '12px', color: stColor }}>
+                            <span style={{ width: '6.5px', height: '6.5px', borderRadius: '50%', backgroundColor: stColor, display: 'inline-block' }} />
+                            <span>{stLabel}</span>
                           </span>
                         </td>
                         <td className="py-3">
                           <div className="d-flex flex-column align-items-start gap-1">
                             {isCounterPaid ? (
-                              <span className="badge rounded-pill fw-medium px-2 py-0.5 d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px', backgroundColor: '#DCFCE7', color: '#16A34A' }}>
-                                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16A34A' }} />
-                                Counter Paid
+                              <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11.5px', color: '#16A34A' }}>
+                                <span style={{ width: '6.5px', height: '6.5px', borderRadius: '50%', backgroundColor: '#16A34A', display: 'inline-block' }} />
+                                <span>Counter Paid</span>
                               </span>
                             ) : isPaid ? (
-                              <span className="badge rounded-pill fw-medium px-2 py-0.5 d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px', backgroundColor: '#DCFCE7', color: '#16A34A' }}>
-                                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16A34A' }} />
-                                Paid
+                              <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11.5px', color: '#16A34A' }}>
+                                <span style={{ width: '6.5px', height: '6.5px', borderRadius: '50%', backgroundColor: '#16A34A', display: 'inline-block' }} />
+                                <span>Paid</span>
                               </span>
                             ) : (String(order.paymentStatus || order.payment_status || '').toUpperCase() === 'PENDING' || String(order.payment_method || '').toUpperCase() === 'UPI') ? (
-                              <span className="badge rounded-pill fw-medium px-2 py-0.5 d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px', backgroundColor: '#FEF3C7', color: '#B45309' }}>
-                                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#D97706' }} />
-                                Pending Verification
+                              <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11.5px', color: '#D97706' }}>
+                                <span style={{ width: '6.5px', height: '6.5px', borderRadius: '50%', backgroundColor: '#D97706', display: 'inline-block' }} />
+                                <span>Pending Verification</span>
                               </span>
                             ) : (
-                              <span className="badge rounded-pill fw-medium px-2 py-0.5 d-inline-flex align-items-center gap-1.5 mt-0.5" style={{ fontSize: '11px', backgroundColor: '#FEE2E2', color: '#DC2626' }}>
-                                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#DC2626' }} />
-                                Unpaid
+                              <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11.5px', color: '#DC2626' }}>
+                                <span style={{ width: '6.5px', height: '6.5px', borderRadius: '50%', backgroundColor: '#DC2626', display: 'inline-block' }} />
+                                <span>Unpaid</span>
                               </span>
                             )}
                             {(order.paymentMethodName || order.payment_method) && !isCounterPaid && (
-                              <span className="text-secondary small fw-medium" style={{ fontSize: '10.5px' }}>
+                              <span className="text-secondary small fw-medium mt-0.5" style={{ fontSize: '10.5px', paddingLeft: '8px' }}>
                                 {String(order.paymentMethodName || order.payment_method).toUpperCase()}
                               </span>
                             )}
@@ -1117,27 +1118,27 @@ export const Orders = () => {
                         const subCustomer = sub.customerName || sub.customer_name || customerDisplay;
                         const subTime = sub.time || (sub.created_at ? new Date(sub.created_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) : '');
 
-                        // Suborder status styling
+                        // Suborder status styling (Informational status indicator)
                         const subSt = String(sub.status || sub.backendStatus || '').toLowerCase().trim();
-                        let subStVariant = 'bg-secondary-subtle text-secondary';
+                        let subStColor = '#64748B';
                         let subStLabel = sub.status || 'Pending';
                         if (['pending', 'placed', 'new'].includes(subSt)) {
-                          subStVariant = 'text-secondary bg-light';
+                          subStColor = '#64748B';
                           subStLabel = 'Pending';
                         } else if (['preparing', 'cooking', 'in_kitchen'].includes(subSt)) {
-                          subStVariant = 'text-warning-emphasis bg-warning-subtle';
+                          subStColor = '#D97706';
                           subStLabel = 'Preparing';
                         } else if (['ready', 'prepared'].includes(subSt)) {
-                          subStVariant = 'text-info-emphasis bg-info-subtle';
+                          subStColor = '#2563EB';
                           subStLabel = 'Ready';
                         } else if (['serving', 'served'].includes(subSt)) {
-                          subStVariant = 'text-danger bg-danger-subtle';
+                          subStColor = '#EA580C';
                           subStLabel = 'Serving';
                         } else if (['completed', 'delivered', 'done', 'settled'].includes(subSt)) {
-                          subStVariant = 'text-success bg-success-subtle';
+                          subStColor = '#16A34A';
                           subStLabel = 'Completed';
                         } else if (['cancelled', 'canceled', 'rejected'].includes(subSt)) {
-                          subStVariant = 'text-danger bg-danger-subtle';
+                          subStColor = '#DC2626';
                           subStLabel = 'Cancelled';
                         }
 
@@ -1173,30 +1174,31 @@ export const Orders = () => {
                               {formatCurrency(subAdj.total || subAdj.total_amount)}
                             </td>
                             <td className="py-2.5">
-                              <span className={`badge rounded-pill fw-semibold px-2 py-0.5 ${subStVariant}`} style={{ fontSize: '10.5px' }}>
-                                ● {subStLabel}
+                              <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11px', color: subStColor }}>
+                                <span style={{ width: '5.5px', height: '5.5px', borderRadius: '50%', backgroundColor: subStColor, display: 'inline-block' }} />
+                                <span>{subStLabel}</span>
                               </span>
                             </td>
                             <td className="py-2.5">
-                              <div className="d-flex flex-column align-items-start gap-0.5">
+                              <div className="d-flex flex-column align-items-start gap-1">
                                 {subIsCounterPaid ? (
-                                  <span className="badge rounded-pill fw-semibold px-2 py-0.5 d-inline-flex align-items-center gap-1" style={{ fontSize: '10.5px', backgroundColor: '#DCFCE7', color: '#16A34A', border: '1px solid #BBF7D0' }}>
-                                    <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#16A34A' }} />
-                                    Counter Paid
+                                  <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11px', color: '#16A34A' }}>
+                                    <span style={{ width: '5.5px', height: '5.5px', borderRadius: '50%', backgroundColor: '#16A34A', display: 'inline-block' }} />
+                                    <span>Counter Paid</span>
                                   </span>
                                 ) : subIsPaid ? (
-                                  <span className="badge rounded-pill fw-semibold px-2 py-0.5 d-inline-flex align-items-center gap-1" style={{ fontSize: '10.5px', backgroundColor: '#DCFCE7', color: '#16A34A', border: '1px solid #BBF7D0' }}>
-                                    <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#16A34A' }} />
-                                    Paid
+                                  <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11px', color: '#16A34A' }}>
+                                    <span style={{ width: '5.5px', height: '5.5px', borderRadius: '50%', backgroundColor: '#16A34A', display: 'inline-block' }} />
+                                    <span>Paid</span>
                                   </span>
                                 ) : (
-                                  <span className="badge rounded-pill fw-semibold px-2 py-0.5 d-inline-flex align-items-center gap-1 mt-0.5" style={{ fontSize: '10.5px', backgroundColor: '#FEE2E2', color: '#DC2626', border: '1px solid #FECACA' }}>
-                                    <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#DC2626' }} />
-                                    Unpaid
+                                  <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11px', color: '#DC2626' }}>
+                                    <span style={{ width: '5.5px', height: '5.5px', borderRadius: '50%', backgroundColor: '#DC2626', display: 'inline-block' }} />
+                                    <span>Unpaid</span>
                                   </span>
                                 )}
                                 {(sub.payment_method || sub.paymentMethodName || order.payment_method) && (
-                                  <span className="text-muted small" style={{ fontSize: '10px' }}>
+                                  <span className="text-secondary small fw-medium mt-0.5" style={{ fontSize: '10px', paddingLeft: '7px' }}>
                                     {String(sub.payment_method || sub.paymentMethodName || order.payment_method).toUpperCase()}
                                   </span>
                                 )}

@@ -49,12 +49,11 @@ def _sees_every_order(user):
 class OrderListCreateView(APIView):
     def get_permissions(self):
         if self.request.method == "POST":
-            guest_token = self.request.META.get("HTTP_X_GUEST_TOKEN", "")
-            if len(guest_token) >= 20:
-                return [AllowAny()]
-            return [_CustomerOrStaff()]
+            return [AllowAny()]
         elif self.request.method == "GET":
             if self.request.query_params.get("phone") or self.request.query_params.get("mobile"):
+                return [AllowAny()]
+            if self.request.META.get("HTTP_X_GUEST_TOKEN"):
                 return [AllowAny()]
             return [_AnyActive()]
         return [_AnyActive()]
@@ -115,8 +114,13 @@ class OrderListCreateView(APIView):
                     qs = Order.objects.none()
         else:
             if not user.is_authenticated:
-                return Response({"detail": "Authentication credentials or phone number required."}, status=401)
-            if user.user_type == "CUSTOMER":
+                guest_token = request.META.get("HTTP_X_GUEST_TOKEN") or ""
+                if guest_token and len(guest_token) >= 20:
+                    from apps.carts.services import hash_token
+                    qs = Order.objects.filter(guest_token=hash_token(guest_token))
+                else:
+                    return Response({"detail": "Authentication credentials or guest session required."}, status=401)
+            elif user.user_type == "CUSTOMER":
                 qs = Order.objects.filter(customer=user)
             else:
                 emp = get_active_employee(user)
@@ -267,6 +271,11 @@ class _CustomerOrStaff:
 
 
 class OrderDetailView(APIView):
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [AllowAny()]
+        return [_AnyActive()]
+
     def get(self, request, pk):
         order = self._visible(request, pk)
         if order is None:
@@ -414,13 +423,18 @@ class OrderDetailView(APIView):
                 root.taxable_amount = food_after_coupon + root.takeaway_charge
                 root.gst_amount = money(root.taxable_amount * root.gst_rate / Decimal("100"))
 
-                if enabled and root.order_type != Order.Type.TAKEAWAY:
+                if enabled:
                     configured_rate = branch.service_charge_rate if branch else Decimal("0")
                     if configured_rate > Decimal("0"):
                         rate = configured_rate
                         service = money(food_after_coupon * rate / Decimal("100"))
                     else:
-                        rate, service = service_charge_for(food_after_coupon, configured_rate)
+                        tier_rate, tier_service = service_charge_for(food_after_coupon, configured_rate)
+                        if tier_rate > Decimal("0"):
+                            rate, service = tier_rate, tier_service
+                        else:
+                            rate = Decimal("5.00")
+                            service = money(food_after_coupon * rate / Decimal("100"))
                 else:
                     rate = Decimal("0.00")
                     service = Decimal("0.00")
@@ -515,7 +529,15 @@ class OrderDetailView(APIView):
             return None
         user = request.user
         if not user.is_authenticated:
-            return order
+            guest_token = request.META.get("HTTP_X_GUEST_TOKEN") or ""
+            if guest_token and len(guest_token) >= 20:
+                from apps.carts.services import hash_token
+                gh = hash_token(guest_token)
+                if order.guest_token and order.guest_token == gh:
+                    return order
+                if order.parent_order_id and order.parent_order and order.parent_order.guest_token == gh:
+                    return order
+            return None
         if user.user_type == "CUSTOMER":
             return order
         if order.branch_id is not None and not can_access_branch(user, order.branch_id):

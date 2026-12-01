@@ -2,7 +2,7 @@ from django.http import HttpResponse
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from apps.accounts.permissions import IsStaffMember, sees_every_order
 from apps.accounts.scoping import can_access_branch
@@ -20,7 +20,17 @@ def _visible(request, pk):
             order = Order.objects.select_related("branch", "parent_order").prefetch_related("items").filter(order_number=str(pk)).first()
     except Exception:
         return None
-    if order is None or not request.user.is_authenticated:
+    if order is None:
+        return None
+    if not request.user.is_authenticated:
+        guest_token = request.META.get("HTTP_X_GUEST_TOKEN") or ""
+        if guest_token and len(guest_token) >= 20:
+            from apps.carts.services import hash_token
+            gh = hash_token(guest_token)
+            if order.guest_token and order.guest_token == gh:
+                return order
+            if order.parent_order_id and order.parent_order and order.parent_order.guest_token == gh:
+                return order
         return None
     user = request.user
     if user.user_type == "CUSTOMER":
@@ -45,6 +55,8 @@ def _visible(request, pk):
 
 
 class InvoiceDownloadView(APIView):
+    permission_classes = [AllowAny]
+
     def get(self, request, pk):
         order = _visible(request, pk)
         if order is None:
@@ -65,7 +77,7 @@ class InvoiceDownloadView(APIView):
 
 
 class BillPreviewView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
 
     def get(self, request, pk):
         order = _visible(request, pk)

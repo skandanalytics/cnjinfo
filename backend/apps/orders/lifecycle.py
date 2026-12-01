@@ -364,6 +364,7 @@ def serialize_order(order):
         "diners": diner_count,
         "customer_phone": contact_data.get("customer_phone", ""),
         "customer_name": contact_data.get("customer_name", ""),
+        "is_guest_order": bool(getattr(order, "guest_token", None) and not order.customer_id),
         "placed_by": order.placed_by_id or (getattr(safe_placed_by, "id", None) if safe_placed_by else None),
         "placed_by_name": order.placed_by_name or (getattr(safe_placed_by, "name", None) if safe_placed_by else None),
         "items": items, "history": history,
@@ -381,10 +382,13 @@ def serialize_order(order):
     }
 
 
-def _owns_order(order, user):
-    if not user or not getattr(user, 'is_authenticated', False):
-        return True
-    return order.customer_id == user.id or order.placed_by_id == user.id
+def _owns_order(order, user, guest_token=None):
+    if user and getattr(user, 'is_authenticated', False):
+        return order.customer_id == user.id or order.placed_by_id == user.id
+    if guest_token and len(str(guest_token)) >= 20:
+        from apps.carts.services import hash_token
+        return bool(order.guest_token and order.guest_token == hash_token(guest_token))
+    return False
 
 
 def is_continuation_eligible(order):
@@ -476,7 +480,7 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
     if idempotency_key:
         existing = Order.objects.filter(idempotency_key=idempotency_key).first()
         if existing:
-            if is_authenticated and not _owns_order(existing, user):
+            if not _owns_order(existing, user, guest_token=guest_token):
                 raise OrderError("This checkout key was already used.", "idempotency_conflict", 409)
             return existing, False
 
@@ -561,6 +565,10 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
                     is_same_customer = True
                 elif getattr(user, 'phone', None) and active_root.customer_phone == user.phone:
                     is_same_customer = True
+                elif guest_token and len(str(guest_token)) >= 20:
+                    from apps.carts.services import hash_token
+                    if active_root.guest_token and active_root.guest_token == hash_token(guest_token):
+                        is_same_customer = True
                 elif assisted:
                     is_same_customer = True
 
@@ -590,10 +598,18 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
         (parent_order.customer_phone if parent_order else '')
     )
 
+    order_guest_hash = None
+    if not assisted and guest_token and len(str(guest_token)) >= 20:
+        from apps.carts.services import hash_token
+        order_guest_hash = hash_token(guest_token)
+    elif not assisted and parent_order and parent_order.guest_token:
+        order_guest_hash = parent_order.guest_token
+
     order = Order(
         order_number=f"TMP{uuid4().hex[:12]}",
         branch=branch, branch_name=branch.name,
         customer=order_customer, customer_phone=order_customer_phone,
+        guest_token=order_guest_hash,
         table=cart.table or (parent_order.table if parent_order else None),
         table_label=(f"{cart.table.table_number}" if cart.table_id else ("Self Service" if cart.order_type == "SELF_SERVICE" else (parent_order.table_label if parent_order else "Takeaway"))),
         order_type=cart.order_type,
@@ -620,7 +636,7 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
     except IntegrityError:
         if idempotency_key:
             existing = Order.objects.get(idempotency_key=idempotency_key)
-            if not _owns_order(existing, user):
+            if not _owns_order(existing, user, guest_token=guest_token):
                 raise OrderError("This checkout key was already used.", "idempotency_conflict", 409)
             return existing, False
         raise

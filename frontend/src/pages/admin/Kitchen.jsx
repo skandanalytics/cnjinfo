@@ -666,7 +666,7 @@ export const Kitchen = () => {
                   
                 </div>
 
-                <div className="p-2.5 d-flex flex-column gap-2.5 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
+                <div className="p-2.5 d-flex flex-column gap-3 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
                   {pendingOrders.length === 0 ? (
                     <div className="card border-0 bg-white rounded-0 p-4 text-center mt-1 shadow-2xs w-100">
                       <i className="bi bi-check2-circle text-muted fs-1 mb-2"></i>
@@ -713,7 +713,7 @@ export const Kitchen = () => {
                           </div>
 
                           {/* Items List */}
-                          <div className="d-flex flex-column gap-1 py-2 border-top border-bottom" style={{ borderColor: '#F1F5F9' }}>
+                          <div className="d-flex flex-column gap-1 py-2">
                             {itemsList.map((i, idx) => {
                               const extras = getCustomizationsList(i);
                               const instructions = getInstructions(i);
@@ -793,7 +793,7 @@ export const Kitchen = () => {
                   
                 </div>
 
-                <div className="p-2.5 d-flex flex-column gap-2.5 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
+                <div className="p-2.5 d-flex flex-column gap-3 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
                   {preparingOrders.length === 0 ? (
                     <div className="card border-0 bg-white rounded-0 p-4 text-center mt-1 shadow-2xs w-100">
                       <div className="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-2 text-warning" style={{ width: '48px', height: '48px', backgroundColor: '#FEF3C7' }}>
@@ -841,7 +841,7 @@ export const Kitchen = () => {
                             )}
                           </div>
 
-                          <div className="d-flex flex-column gap-1 py-2 border-top border-bottom" style={{ borderColor: '#F1F5F9' }}>
+                          <div className="d-flex flex-column gap-1 py-2">
                             {itemsList.map((i, idx) => {
                               const extras = getCustomizationsList(i);
                               const instructions = getInstructions(i);
@@ -919,7 +919,7 @@ export const Kitchen = () => {
                   
                 </div>
 
-                <div className="p-2.5 d-flex flex-column gap-2.5 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
+                <div className="p-2.5 d-flex flex-column gap-3 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
                   {readyOrders.length === 0 ? (
                     <div className="card border-0 bg-white rounded-0 p-4 text-center mt-1 shadow-2xs w-100">
                       <div className="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-2 text-info" style={{ width: '48px', height: '48px', backgroundColor: '#E0F2FE' }}>
@@ -967,7 +967,7 @@ export const Kitchen = () => {
                             )}
                           </div>
 
-                          <div className="d-flex flex-column gap-1 py-2 border-top border-bottom" style={{ borderColor: '#F1F5F9' }}>
+                          <div className="d-flex flex-column gap-1 py-2">
                             {itemsList.map((i, idx) => {
                               const extras = getCustomizationsList(i);
                               const instructions = getInstructions(i);
@@ -1045,7 +1045,7 @@ export const Kitchen = () => {
                   
                 </div>
 
-                <div className="p-2.5 d-flex flex-column gap-2.5 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
+                <div className="p-2.5 d-flex flex-column gap-3 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
                   {completedOrders.length === 0 ? (
                     <div className="card border-0 bg-white rounded-0 p-4 text-center mt-1 shadow-2xs w-100">
                       <div className="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-2 text-success" style={{ width: '48px', height: '48px', backgroundColor: '#DCFCE7' }}>
@@ -1095,7 +1095,7 @@ export const Kitchen = () => {
                             )}
                           </div>
 
-                          <div className="d-flex flex-column gap-1 py-2 border-top border-bottom" style={{ borderColor: '#F1F5F9' }}>
+                          <div className="d-flex flex-column gap-1 py-2">
                             {itemsList.map((i, idx) => {
                               const extras = getCustomizationsList(i);
                               const instructions = getInstructions(i);

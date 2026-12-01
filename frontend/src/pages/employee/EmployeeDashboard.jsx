@@ -22,7 +22,8 @@ export const EmployeeDashboard = () => {
 
   const [tables, setTables] = useState([]);
   const [tablesLoading, setTablesLoading] = useState(true);
-  const [filterDate, setFilterDate] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
 
   const fetchTablesSilently = async () => {
     try {
@@ -103,7 +104,7 @@ export const EmployeeDashboard = () => {
   };
 
   const dateFilteredOrders = orders.filter(o => {
-    if (!filterDate) return true;
+    if (!fromDate && !toDate) return true;
     const orderTime = o.placedAt || o.rawCreatedAt || o.created_at || o.createdAt || o.date || o.time;
     if (!orderTime) return true;
 
@@ -111,18 +112,18 @@ export const EmployeeDashboard = () => {
       const d = new Date(orderTime);
       if (!isNaN(d.getTime())) {
         const localDateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        return localDateStr === filterDate;
+        if (fromDate && localDateStr < fromDate) return false;
+        if (toDate && localDateStr > toDate) return false;
+        return true;
       }
       
       const strTime = String(orderTime);
-      const parts = filterDate.split('-');
-      if (parts.length === 3) {
-        const [y, m, d] = parts;
-        return strTime.includes(filterDate) || strTime.includes(`${d}/${m}/${y}`) || strTime.includes(`${d}-${m}-${y}`);
-      }
+      if (fromDate && strTime < fromDate) return false;
+      if (toDate && strTime > toDate) return false;
+      return true;
     } catch(e) {}
     
-    return String(orderTime).includes(filterDate) || String(o.date).includes(filterDate);
+    return true;
   });
 
   const activeOrders = dateFilteredOrders.filter(o => !isCompleted(o.status) && !isCancelled(o.status));
@@ -169,28 +170,61 @@ export const EmployeeDashboard = () => {
               <TakeOrderIcon size={15} />
               <span>Take Order</span>
             </button>
-            <span className="small text-secondary fw-semibold ms-2">Filter Date:</span>
-            <div className="position-relative d-inline-block" style={{ width: '160px' }}>
-              <input
-                type="date"
-                className="form-control form-control-sm rounded-pill px-3 py-1.5 border-light-subtle shadow-xs position-absolute w-100 h-100"
-                style={{ left: 0, top: 0, cursor: 'pointer', zIndex: 2, opacity: 0 }}
-                value={filterDate}
-                max={new Date().toISOString().slice(0, 10)}
-                onChange={(e) => setFilterDate(e.target.value)}
-              />
-              <div className="form-control form-control-sm rounded-pill px-3 py-1.5 border-light-subtle shadow-xs d-flex justify-content-between align-items-center bg-white" style={{ zIndex: 1 }}>
-                <span className={filterDate ? 'text-dark' : 'text-muted'}>
-                  {filterDate ? filterDate.split('-').reverse().join('/') : 'dd/mm/yyyy'}
-                </span>
-                <i className="bi bi-calendar3 text-secondary small"></i>
+            <div className="d-flex align-items-center gap-1.5 ms-sm-2">
+              <span className="small text-secondary fw-semibold">From:</span>
+              <div className="position-relative d-inline-block" style={{ width: '145px' }}>
+                <input
+                  type="date"
+                  className="form-control form-control-sm rounded-pill px-3 py-1.5 border-light-subtle shadow-xs position-absolute w-100 h-100"
+                  style={{ left: 0, top: 0, cursor: 'pointer', zIndex: 2, opacity: 0 }}
+                  value={fromDate}
+                  max={toDate || new Date().toISOString().slice(0, 10)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFromDate(val);
+                    if (toDate && val > toDate) setToDate(val);
+                  }}
+                />
+                <div className="form-control form-control-sm rounded-pill px-3 py-1.5 border-light-subtle shadow-xs d-flex justify-content-between align-items-center bg-white" style={{ zIndex: 1 }}>
+                  <span className={fromDate ? 'text-dark' : 'text-muted'} style={{ fontSize: '11.5px' }}>
+                    {fromDate ? fromDate.split('-').reverse().join('/') : 'dd/mm/yyyy'}
+                  </span>
+                  <i className="bi bi-calendar3 text-secondary small"></i>
+                </div>
               </div>
             </div>
-            {filterDate && (
+
+            <div className="d-flex align-items-center gap-1.5">
+              <span className="small text-secondary fw-semibold">To:</span>
+              <div className="position-relative d-inline-block" style={{ width: '145px' }}>
+                <input
+                  type="date"
+                  className="form-control form-control-sm rounded-pill px-3 py-1.5 border-light-subtle shadow-xs position-absolute w-100 h-100"
+                  style={{ left: 0, top: 0, cursor: 'pointer', zIndex: 2, opacity: 0 }}
+                  value={toDate}
+                  min={fromDate}
+                  max={new Date().toISOString().slice(0, 10)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (fromDate && val < fromDate) setFromDate(val);
+                    setToDate(val);
+                  }}
+                />
+                <div className="form-control form-control-sm rounded-pill px-3 py-1.5 border-light-subtle shadow-xs d-flex justify-content-between align-items-center bg-white" style={{ zIndex: 1 }}>
+                  <span className={toDate ? 'text-dark' : 'text-muted'} style={{ fontSize: '11.5px' }}>
+                    {toDate ? toDate.split('-').reverse().join('/') : 'dd/mm/yyyy'}
+                  </span>
+                  <i className="bi bi-calendar3 text-secondary small"></i>
+                </div>
+              </div>
+            </div>
+
+            {(fromDate || toDate) && (
               <button
-                onClick={() => setFilterDate('')}
-                className="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 small"
-                title="Clear Date Filter"
+                onClick={() => { setFromDate(''); setToDate(''); }}
+                className="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-1 small"
+                title="Clear Date Filters"
+                style={{ fontSize: '11.5px' }}
               >
                 Clear
               </button>
