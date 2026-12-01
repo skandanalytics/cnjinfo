@@ -997,19 +997,16 @@ export const OrderDetailsModal = ({
             <div className="mb-2 d-flex align-items-center justify-content-between flex-wrap gap-1">
               <span className="text-secondary">Payment Status:</span>
               {isPaid ? (
-                <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-2" style={{ fontSize: '11px' }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16A34A', display: 'inline-block' }} />
-                  <span>{String(ord.payment_status || '').toUpperCase() === 'COUNTER_PAID' ? 'Counter Paid' : 'Paid'}</span>
+                <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 fw-bold" style={{ fontSize: '11px' }}>
+                  {String(ord.payment_status || '').toUpperCase() === 'COUNTER_PAID' ? 'Counter Paid' : 'Paid'}
                 </span>
               ) : (String(ord.payment_status || '').toUpperCase() === 'PENDING' || String(ord.payment_method || '').toUpperCase() === 'UPI') ? (
-                <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-2" style={{ fontSize: '11px' }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#D97706', display: 'inline-block' }} />
-                  <span>Pending Verification (UPI)</span>
+                <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2.5 py-1 fw-bold" style={{ fontSize: '11px' }}>
+                  Pending Verification (UPI)
                 </span>
               ) : (
-                <span className="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-2" style={{ fontSize: '11px' }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#DC2626', display: 'inline-block' }} />
-                  <span>Unpaid</span>
+                <span className="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2.5 py-1 fw-bold" style={{ fontSize: '11px' }}>
+                  Unpaid
                 </span>
               )}
             </div>

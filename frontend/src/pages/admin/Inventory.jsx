@@ -368,7 +368,7 @@ export const Inventory = () => {
                   </div>
                 </div>
                 <div className="mt-2 small fw-bold text-secondary" style={{ fontSize: '11px' }}>
-                  {stockStatusFilter === 'ALL' ? '● Showing all items' : 'Click to show all'}
+                  {stockStatusFilter === 'ALL' ? 'Showing all items' : 'Click to show all'}
                 </div>
               </div>
             </div>
@@ -531,23 +531,12 @@ export const Inventory = () => {
                             const dotColor = isOut ? '#DC2626' : isLow ? '#D97706' : '#16A34A';
                             const label = isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'In Stock';
                             return (
-                              <div className="d-inline-flex align-items-center" style={{ gap: '6px' }}>
-                                <span 
-                                  style={{ 
-                                    width: '7px', 
-                                    height: '7px', 
-                                    borderRadius: '50%', 
-                                    backgroundColor: dotColor,
-                                    flexShrink: 0 
-                                  }} 
-                                />
-                                <span 
-                                  className="fw-semibold small" 
-                                  style={{ fontSize: '12px', color: dotColor }}
-                                >
-                                  {label}
-                                </span>
-                              </div>
+                              <span 
+                                className="fw-semibold small" 
+                                style={{ fontSize: '12px', color: dotColor }}
+                              >
+                                {label}
+                              </span>
                             );
                           })()}
                         </td>

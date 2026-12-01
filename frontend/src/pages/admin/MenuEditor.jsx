@@ -95,30 +95,23 @@ export const MenuEditor = () => {
     return expandedCategories[key] !== false; // Default expanded
   };
 
-  // Filter branches containing dishes and sort A-Z for All Branches mode
-  const branchesWithDishes = useMemo(() => {
+  // Show ALL branches (including empty branches with 0 categories / 0 dishes) sorted A-Z for All Branches mode
+  const allMenuBranches = useMemo(() => {
     if (!isAllBranchesMode) return [];
-    const list = (branches || []).filter(b => {
-      const bDishes = (dishes || []).filter(d => {
-        const bId = d.branch?.id || d.branch_id || d.branchId || d.branch;
-        return String(bId) === String(b.id);
-      });
-      return bDishes.length > 0;
-    });
-    return [...list].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-  }, [isAllBranchesMode, branches, dishes]);
+    return [...(branches || [])].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  }, [isAllBranchesMode, branches]);
 
-  // Auto-expand first branch containing dishes in All Branches mode
+  // Auto-expand first branch in All Branches mode
   useEffect(() => {
-    if (!isAllBranchesMode || branchesWithDishes.length === 0) return;
+    if (!isAllBranchesMode || allMenuBranches.length === 0) return;
     setExpandedBranches(prev => {
       const hasAnyExpanded = Object.values(prev).some(Boolean);
-      if (!hasAnyExpanded && branchesWithDishes[0]) {
-        return { [String(branchesWithDishes[0].id)]: true };
+      if (!hasAnyExpanded && allMenuBranches[0]) {
+        return { [String(allMenuBranches[0].id)]: true };
       }
       return prev;
     });
-  }, [isAllBranchesMode, branchesWithDishes]);
+  }, [isAllBranchesMode, allMenuBranches]);
 
   const fetchDetails = async (showLoading = true) => {
     if (showLoading) setLoading(true);
@@ -817,12 +810,12 @@ export const MenuEditor = () => {
       {/* ALL BRANCHES ACCORDION VIEW vs SPECIFIC BRANCH VIEW */}
       {isAllBranchesMode ? (
         <div className="d-flex flex-column gap-3 pb-4">
-          {branchesWithDishes.length === 0 ? (
+          {allMenuBranches.length === 0 ? (
             <div className="text-center py-5 text-muted bg-white rounded-4 border shadow-xs p-4">
-              No branches currently contain menu dishes.
+              No branches found.
             </div>
           ) : (
-            branchesWithDishes.map((b) => {
+            allMenuBranches.map((b) => {
             const isExpanded = isBranchExpanded(b.id);
             const branchCategories = (allMenus || [])
               .filter(c => {
@@ -1191,107 +1184,57 @@ export const MenuEditor = () => {
                       </div>
                     )}
 
-                    {/* Category Hierarchy: Branch -> Category -> Dish */}
+                    {/* Dishes Grid / List directly below Category Filter Bar */}
                     {filteredBranchDishes.length === 0 ? (
                       <div className="p-4 text-center bg-light rounded-3 text-muted small">
                         {allBranchDishes.length === 0
                           ? 'No dishes configured for this branch.'
                           : 'No dishes match the selected category or filters in this branch.'}
                       </div>
+                    ) : viewMode === 'list' ? (
+                      <div className="card rounded-4 border shadow-sm overflow-hidden mb-0 bg-white" style={{ borderColor: '#E2E8F0' }}>
+                        <div className="table-responsive">
+                          <table className="table align-middle mb-0">
+                            <thead>
+                              <tr className="small fw-semibold text-secondary" style={{ fontSize: '12px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                                <th className="ps-3 py-3" style={{ width: '32%', minWidth: '160px' }}>Dish Name</th>
+                                <th className="py-3" style={{ width: '14%' }}>Category</th>
+                                <th className="py-3" style={{ width: '13%' }}>Price</th>
+                                <th className="py-3" style={{ width: '13%' }}>Final Price</th>
+                                <th className="py-3" style={{ width: '14%' }}>Status</th>
+                                <th className="text-end pe-3 py-3" style={{ width: '14%' }}>Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {filteredBranchDishes.map((dish) => renderMenuDishRow(dish, b.name, b.id))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
                     ) : (
-                      (() => {
-                        const catMap = new Map();
-                        filteredBranchDishes.forEach(d => {
-                          const cName = d.category || 'General';
-                          if (!catMap.has(cName)) catMap.set(cName, []);
-                          catMap.get(cName).push(d);
-                        });
-                        const catGroups = Array.from(catMap.entries()).map(([name, catDishes]) => ({
-                          name,
-                          dishes: catDishes
-                        }));
-                        catGroups.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-
-                        return (
-                          <div className="d-flex flex-column gap-3">
-                            {catGroups.map((catGroup) => {
-                              const isCatExpanded = isCategoryExpanded(b.id, catGroup.name);
-                              return (
-                                <div key={catGroup.name} className="card rounded-3 border shadow-xs overflow-hidden bg-white" style={{ borderColor: '#E2E8F0' }}>
-                                  <div
-                                    className="d-flex align-items-center justify-content-between p-2.5 px-3 bg-light cursor-pointer user-select-none transition-all"
-                                    onClick={() => toggleCategoryAccordion(b.id, catGroup.name)}
-                                    style={{ cursor: 'pointer', backgroundColor: '#F8FAFC', borderBottom: isCatExpanded ? '1px solid #E2E8F0' : 'none' }}
-                                  >
-                                    <div className="d-flex align-items-center gap-2">
-                                      <span className="text-secondary d-flex align-items-center">
-                                        {isCatExpanded ? <FiChevronDown size={16} /> : <FiChevronRight size={16} />}
-                                      </span>
-                                      <span className="fw-bold text-dark" style={{ fontSize: '13.5px' }}>{catGroup.name}</span>
-                                      <span className="badge bg-secondary-subtle text-secondary rounded-pill px-2 py-0.5 fw-semibold" style={{ fontSize: '11px' }}>
-                                        {catGroup.dishes.length} {catGroup.dishes.length === 1 ? 'dish' : 'dishes'}
-                                      </span>
-                                    </div>
-                                    <span className="small text-muted fw-medium" style={{ fontSize: '11.5px' }}>
-                                      {isCatExpanded ? 'Collapse ▲' : 'Expand ▼'}
-                                    </span>
-                                  </div>
-
-                                  {isCatExpanded && (
-                                    <div className="p-3">
-                                      {viewMode === 'list' ? (
-                                        <div className="card rounded-4 border shadow-sm overflow-hidden mb-0 bg-white" style={{ borderColor: '#E2E8F0' }}>
-                                          <div className="table-responsive">
-                                            <table className="table align-middle mb-0">
-                                              <thead>
-                                                <tr className="small fw-semibold text-secondary" style={{ fontSize: '12px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                                                  <th className="ps-3 py-3" style={{ width: '32%', minWidth: '160px' }}>Dish Name</th>
-                                                  <th className="py-3" style={{ width: '14%' }}>Category</th>
-                                                  <th className="py-3" style={{ width: '13%' }}>Price</th>
-                                                  <th className="py-3" style={{ width: '13%' }}>Final Price</th>
-                                                  <th className="py-3" style={{ width: '14%' }}>Status</th>
-                                                  <th className="text-end pe-3 py-3" style={{ width: '14%' }}>Actions</th>
-                                                </tr>
-                                              </thead>
-                                              <tbody>
-                                                {catGroup.dishes.map((dish) => renderMenuDishRow(dish, b.name, b.id))}
-                                              </tbody>
-                                            </table>
-                                          </div>
-                                        </div>
-                                      ) : (
-                                        <div className="row g-3">
-                                          {catGroup.dishes.map((dish) => (
-                                            <div key={dish.id} className="col-12 col-sm-6 col-md-4 col-lg-3">
-                                              <DishCard
-                                                dish={{
-                                                  ...dish,
-                                                  branch_name: b.name
-                                                }}
-                                                onEdit={() => {
-                                                  setSelectedBranchForModal(b.id);
-                                                  setEditingDish(dish);
-                                                }}
-                                                onDelete={() => {
-                                                  setSelectedBranchForModal(b.id);
-                                                  setDishDeleteError('');
-                                                  setDeletingDishId(dish.id);
-                                                }}
-                                                isAdmin={isAdmin}
-                                                onRestock={handleRestock}
-                                              />
-                                            </div>
-                                          ))}
-                                        </div>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
+                      <div className="row g-3">
+                        {filteredBranchDishes.map((dish) => (
+                          <div key={dish.id} className="col-12 col-sm-6 col-md-4 col-lg-3">
+                            <DishCard
+                              dish={{
+                                ...dish,
+                                branch_name: b.name
+                              }}
+                              onEdit={() => {
+                                setSelectedBranchForModal(b.id);
+                                setEditingDish(dish);
+                              }}
+                              onDelete={() => {
+                                setSelectedBranchForModal(b.id);
+                                setDishDeleteError('');
+                                setDeletingDishId(dish.id);
+                              }}
+                              isAdmin={isAdmin}
+                              onRestock={handleRestock}
+                            />
                           </div>
-                        );
-                      })()
+                        ))}
+                      </div>
                     )}
                   </div>
                 )}

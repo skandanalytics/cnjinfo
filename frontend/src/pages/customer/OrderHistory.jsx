@@ -261,18 +261,15 @@ export const OrderHistory = () => {
                     </div>
                     <div>
                       {String(ord.payment_status || ord.paymentStatus || '').toUpperCase() === 'PAID' ? (
-                        <span className="badge bg-success-subtle text-success rounded-pill px-2.5 py-0.5 fw-semibold d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px' }}>
-                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16A34A' }} />
+                        <span className="badge bg-success-subtle text-success rounded-pill px-2.5 py-0.5 fw-semibold" style={{ fontSize: '11px' }}>
                           Paid
                         </span>
                       ) : (String(ord.payment_status || ord.paymentStatus || '').toUpperCase() === 'PENDING' || String(ord.payment_method || '').toUpperCase() === 'UPI') ? (
-                        <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2.5 py-0.5 fw-semibold d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px' }}>
-                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#D97706' }} />
+                        <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2.5 py-0.5 fw-semibold" style={{ fontSize: '11px' }}>
                           Pending Verification (UPI)
                         </span>
                       ) : (
-                        <span className="badge bg-secondary-subtle text-secondary rounded-pill px-2.5 py-0.5 fw-semibold d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px' }}>
-                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#64748B' }} />
+                        <span className="badge bg-secondary-subtle text-secondary rounded-pill px-2.5 py-0.5 fw-semibold" style={{ fontSize: '11px' }}>
                           Unpaid
                         </span>
                       )}

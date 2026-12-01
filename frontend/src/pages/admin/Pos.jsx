@@ -1818,26 +1818,15 @@ export const Pos = () => {
         </td>
 
         <td className="py-2.5">
-          <div className="d-inline-flex align-items-center" style={{ gap: '6px' }}>
-            <span 
-              style={{ 
-                width: '6px', 
-                height: '6px', 
-                borderRadius: '50%', 
-                backgroundColor: isOutOfStock ? '#DC2626' : isLowStock ? '#D97706' : '#16A34A',
-                flexShrink: 0
-              }} 
-            />
-            <span 
-              className="fw-semibold small" 
-              style={{ 
-                fontSize: '11.5px', 
-                color: isOutOfStock ? '#DC2626' : isLowStock ? '#D97706' : '#16A34A' 
-              }}
-            >
-              {isOutOfStock ? 'Out of Stock' : isLowStock ? `${dish.stock} Left` : 'In Stock'}
-            </span>
-          </div>
+          <span 
+            className="fw-semibold small" 
+            style={{ 
+              fontSize: '11.5px', 
+              color: isOutOfStock ? '#DC2626' : isLowStock ? '#D97706' : '#16A34A' 
+            }}
+          >
+            {isOutOfStock ? 'Out of Stock' : isLowStock ? `${dish.stock} Left` : 'In Stock'}
+          </span>
         </td>
 
         <td className="text-end pe-3 py-2.5">
@@ -2032,15 +2021,7 @@ export const Pos = () => {
                 )}
               </div>
 
-              <div className="d-inline-flex align-items-center mt-1" style={{ gap: '6px' }} title={isOutOfStock ? 'Out of Stock' : isLowStock ? 'Low Stock' : 'In Stock'}>
-                <span 
-                  style={{ 
-                    width: '6px', 
-                    height: '6px', 
-                    borderRadius: '50%', 
-                    backgroundColor: isOutOfStock ? '#DC2626' : isLowStock ? '#D97706' : '#16A34A' 
-                  }} 
-                />
+              <div className="mt-1" title={isOutOfStock ? 'Out of Stock' : isLowStock ? 'Low Stock' : 'In Stock'}>
                 <span 
                   className="small fw-semibold" 
                   style={{ 

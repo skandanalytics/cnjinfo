@@ -343,15 +343,6 @@ export const Orders = () => {
         title="Click to mark table as Cleaned"
         aria-label="Mark Table Cleaned"
       >
-        <span
-          style={{
-            width: '7px',
-            height: '7px',
-            borderRadius: '50%',
-            backgroundColor: '#DC2626',
-            display: 'inline-block'
-          }}
-        />
         {isCleaning ? 'Cleaning...' : 'Ready To Clean'}
       </button>
     );
@@ -1027,9 +1018,9 @@ export const Orders = () => {
                         </td>
                         <td className="py-3" style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
                           <span 
-                            className="badge rounded-pill px-2.5 py-1" 
+                            className="fw-semibold" 
                             style={{ 
-                              backgroundColor: isSelfService ? 'rgba(16, 185, 129, 0.1)' : isTakeaway ? 'rgba(37, 99, 235, 0.1)' : 'rgba(242, 13, 45, 0.08)', 
+                              fontSize: '12.5px',
                               color: isSelfService ? '#059669' : isTakeaway ? '#2563EB' : 'var(--primary-color)' 
                             }}
                           >
@@ -1043,36 +1034,31 @@ export const Orders = () => {
                           {formatCurrency(adj.total || adj.total_amount)}
                         </td>
                         <td className="py-3">
-                          <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '12px', color: stColor }}>
-                            <span style={{ width: '6.5px', height: '6.5px', borderRadius: '50%', backgroundColor: stColor, display: 'inline-block' }} />
-                            <span>{stLabel}</span>
+                          <span className="fw-semibold" style={{ fontSize: '12px', color: stColor }}>
+                            {stLabel}
                           </span>
                         </td>
                         <td className="py-3">
                           <div className="d-flex flex-column align-items-start gap-1">
                             {isCounterPaid ? (
-                              <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11.5px', color: '#16A34A' }}>
-                                <span style={{ width: '6.5px', height: '6.5px', borderRadius: '50%', backgroundColor: '#16A34A', display: 'inline-block' }} />
-                                <span>Counter Paid</span>
+                              <span className="fw-semibold" style={{ fontSize: '11.5px', color: '#16A34A' }}>
+                                Counter Paid
                               </span>
                             ) : isPaid ? (
-                              <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11.5px', color: '#16A34A' }}>
-                                <span style={{ width: '6.5px', height: '6.5px', borderRadius: '50%', backgroundColor: '#16A34A', display: 'inline-block' }} />
-                                <span>Paid</span>
+                              <span className="fw-semibold" style={{ fontSize: '11.5px', color: '#16A34A' }}>
+                                Paid
                               </span>
                             ) : (String(order.paymentStatus || order.payment_status || '').toUpperCase() === 'PENDING' || String(order.payment_method || '').toUpperCase() === 'UPI') ? (
-                              <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11.5px', color: '#D97706' }}>
-                                <span style={{ width: '6.5px', height: '6.5px', borderRadius: '50%', backgroundColor: '#D97706', display: 'inline-block' }} />
-                                <span>Pending Verification</span>
+                              <span className="fw-semibold" style={{ fontSize: '11.5px', color: '#D97706' }}>
+                                Pending Verification
                               </span>
                             ) : (
-                              <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11.5px', color: '#DC2626' }}>
-                                <span style={{ width: '6.5px', height: '6.5px', borderRadius: '50%', backgroundColor: '#DC2626', display: 'inline-block' }} />
-                                <span>Unpaid</span>
+                              <span className="fw-semibold" style={{ fontSize: '11.5px', color: '#DC2626' }}>
+                                Unpaid
                               </span>
                             )}
                             {(order.paymentMethodName || order.payment_method) && !isCounterPaid && (
-                              <span className="text-secondary small fw-medium mt-0.5" style={{ fontSize: '10.5px', paddingLeft: '8px' }}>
+                              <span className="text-secondary small fw-medium mt-0.5" style={{ fontSize: '10.5px' }}>
                                 {String(order.paymentMethodName || order.payment_method).toUpperCase()}
                               </span>
                             )}
@@ -1174,31 +1160,27 @@ export const Orders = () => {
                               {formatCurrency(subAdj.total || subAdj.total_amount)}
                             </td>
                             <td className="py-2.5">
-                              <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11px', color: subStColor }}>
-                                <span style={{ width: '5.5px', height: '5.5px', borderRadius: '50%', backgroundColor: subStColor, display: 'inline-block' }} />
-                                <span>{subStLabel}</span>
+                              <span className="fw-semibold" style={{ fontSize: '11px', color: subStColor }}>
+                                {subStLabel}
                               </span>
                             </td>
                             <td className="py-2.5">
                               <div className="d-flex flex-column align-items-start gap-1">
                                 {subIsCounterPaid ? (
-                                  <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11px', color: '#16A34A' }}>
-                                    <span style={{ width: '5.5px', height: '5.5px', borderRadius: '50%', backgroundColor: '#16A34A', display: 'inline-block' }} />
-                                    <span>Counter Paid</span>
+                                  <span className="fw-semibold" style={{ fontSize: '11px', color: '#16A34A' }}>
+                                    Counter Paid
                                   </span>
                                 ) : subIsPaid ? (
-                                  <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11px', color: '#16A34A' }}>
-                                    <span style={{ width: '5.5px', height: '5.5px', borderRadius: '50%', backgroundColor: '#16A34A', display: 'inline-block' }} />
-                                    <span>Paid</span>
+                                  <span className="fw-semibold" style={{ fontSize: '11px', color: '#16A34A' }}>
+                                    Paid
                                   </span>
                                 ) : (
-                                  <span className="d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11px', color: '#DC2626' }}>
-                                    <span style={{ width: '5.5px', height: '5.5px', borderRadius: '50%', backgroundColor: '#DC2626', display: 'inline-block' }} />
-                                    <span>Unpaid</span>
+                                  <span className="fw-semibold" style={{ fontSize: '11px', color: '#DC2626' }}>
+                                    Unpaid
                                   </span>
                                 )}
                                 {(sub.payment_method || sub.paymentMethodName || order.payment_method) && (
-                                  <span className="text-secondary small fw-medium mt-0.5" style={{ fontSize: '10px', paddingLeft: '7px' }}>
+                                  <span className="text-secondary small fw-medium mt-0.5" style={{ fontSize: '10px' }}>
                                     {String(sub.payment_method || sub.paymentMethodName || order.payment_method).toUpperCase()}
                                   </span>
                                 )}

@@ -3,7 +3,7 @@ import React from 'react';
 export const Badge = ({
   status,
   className = '',
-  withDot = true,
+  withDot = false,
   style: customStyle = {},
   ...props
 }) => {
