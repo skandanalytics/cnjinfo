@@ -222,7 +222,7 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
                   backgroundColor: 'var(--surface-color, #FFFFFF)'
                 }}
               >
-                <FiMapPin className="text-danger flex-shrink-0" size={16} />
+                <FiMapPin className="text-danger flex-shrink-0" size={16} aria-hidden="true" />
                 <span className="text-secondary fw-semibold small d-none d-sm-inline me-1" style={{ fontSize: '12.5px', whiteSpace: 'nowrap' }}>
                   Working Branch:
                 </span>
@@ -230,16 +230,15 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
                   <select
                     value={selectedBranch}
                     onChange={(e) => setSelectedBranch(e.target.value)}
-                    className="form-select form-select-sm border-0 bg-transparent fw-bold text-dark ps-2 pe-5 py-1 shadow-none"
+                    className="form-select form-select-sm border-0 bg-transparent fw-bold text-dark ps-1 pe-4 py-1 shadow-none"
                     style={{
                       fontSize: '13px',
                       height: '34px',
-                      minWidth: isMobile ? '145px' : '200px',
-                      maxWidth: isMobile ? '180px' : '300px',
-                      paddingRight: '32px',
+                      minWidth: isMobile ? '120px' : '190px',
+                      maxWidth: isMobile ? '155px' : '290px',
+                      paddingRight: '26px',
                       cursor: 'pointer',
                       outline: 'none',
-                      marginLeft: '2px',
                     }}
                     aria-label="Select Working Branch"
                     title="Switch Working Branch"

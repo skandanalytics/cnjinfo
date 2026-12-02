@@ -99,3 +99,255 @@ Traceback (most recent call last):
     from apps.accounts.permissions import is_admin_level
 ImportError: cannot import name 'is_admin_level' from 'apps.accounts.permissions' (D:\curser\foodie-push\backend\apps\accounts\permissions.py)
 [2026-12-02 03:44:50,372] ERROR [django.request:253] Service Unavailable: /api/orders/267/pay/
+[2026-12-02 16:09:32,855] ERROR [django.request:253] Internal Server Error: /api/orders/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\orders\api.py", line 81, in post
+    order, created = create_from_cart(request.user, ser.validated_data["branch"],
+                     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                      ser.validated_data["idempotency_key"],
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+                                      customer_name=ser.validated_data.get("customer_name", ""),
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                      guest_token=guest_token)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ybali\AppData\Local\Python\pythoncore-3.15-64\Lib\contextlib.py", line 116, in inner
+    return func(*args, **kwds)
+  File "D:\curser\foodie-push\backend\apps\orders\lifecycle.py", line 648, in create_from_cart
+    today_end = today_start + timedelta(days=1)
+                              ^^^^^^^^^
+NameError: name 'timedelta' is not defined
+[2026-12-02 16:09:35,393] ERROR [django.request:253] Internal Server Error: /api/orders/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\orders\api.py", line 81, in post
+    order, created = create_from_cart(request.user, ser.validated_data["branch"],
+                     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                      ser.validated_data["idempotency_key"],
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+                                      customer_name=ser.validated_data.get("customer_name", ""),
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                      guest_token=guest_token)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ybali\AppData\Local\Python\pythoncore-3.15-64\Lib\contextlib.py", line 116, in inner
+    return func(*args, **kwds)
+  File "D:\curser\foodie-push\backend\apps\orders\lifecycle.py", line 648, in create_from_cart
+    today_end = today_start + timedelta(days=1)
+                              ^^^^^^^^^
+NameError: name 'timedelta' is not defined
+[2026-12-02 16:09:35,767] ERROR [django.request:253] Internal Server Error: /api/orders/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\orders\api.py", line 81, in post
+    order, created = create_from_cart(request.user, ser.validated_data["branch"],
+                     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                      ser.validated_data["idempotency_key"],
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+                                      customer_name=ser.validated_data.get("customer_name", ""),
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                      guest_token=guest_token)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ybali\AppData\Local\Python\pythoncore-3.15-64\Lib\contextlib.py", line 116, in inner
+    return func(*args, **kwds)
+  File "D:\curser\foodie-push\backend\apps\orders\lifecycle.py", line 648, in create_from_cart
+    today_end = today_start + timedelta(days=1)
+                              ^^^^^^^^^
+NameError: name 'timedelta' is not defined
+[2026-12-02 16:09:36,140] ERROR [django.request:253] Internal Server Error: /api/orders/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\orders\api.py", line 81, in post
+    order, created = create_from_cart(request.user, ser.validated_data["branch"],
+                     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                      ser.validated_data["idempotency_key"],
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+                                      customer_name=ser.validated_data.get("customer_name", ""),
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                      guest_token=guest_token)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ybali\AppData\Local\Python\pythoncore-3.15-64\Lib\contextlib.py", line 116, in inner
+    return func(*args, **kwds)
+  File "D:\curser\foodie-push\backend\apps\orders\lifecycle.py", line 648, in create_from_cart
+    today_end = today_start + timedelta(days=1)
+                              ^^^^^^^^^
+NameError: name 'timedelta' is not defined
+[2026-12-02 16:09:37,050] ERROR [django.request:253] Internal Server Error: /api/orders/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\orders\api.py", line 81, in post
+    order, created = create_from_cart(request.user, ser.validated_data["branch"],
+                     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                      ser.validated_data["idempotency_key"],
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+                                      customer_name=ser.validated_data.get("customer_name", ""),
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                      guest_token=guest_token)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ybali\AppData\Local\Python\pythoncore-3.15-64\Lib\contextlib.py", line 116, in inner
+    return func(*args, **kwds)
+  File "D:\curser\foodie-push\backend\apps\orders\lifecycle.py", line 648, in create_from_cart
+    today_end = today_start + timedelta(days=1)
+                              ^^^^^^^^^
+NameError: name 'timedelta' is not defined
+[2026-12-02 16:09:37,434] ERROR [django.request:253] Internal Server Error: /api/orders/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\orders\api.py", line 81, in post
+    order, created = create_from_cart(request.user, ser.validated_data["branch"],
+                     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                      ser.validated_data["idempotency_key"],
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+                                      customer_name=ser.validated_data.get("customer_name", ""),
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                      guest_token=guest_token)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ybali\AppData\Local\Python\pythoncore-3.15-64\Lib\contextlib.py", line 116, in inner
+    return func(*args, **kwds)
+  File "D:\curser\foodie-push\backend\apps\orders\lifecycle.py", line 648, in create_from_cart
+    today_end = today_start + timedelta(days=1)
+                              ^^^^^^^^^
+NameError: name 'timedelta' is not defined
+[2026-12-02 16:09:38,174] ERROR [django.request:253] Internal Server Error: /api/orders/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\orders\api.py", line 81, in post
+    order, created = create_from_cart(request.user, ser.validated_data["branch"],
+                     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                      ser.validated_data["idempotency_key"],
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+                                      customer_name=ser.validated_data.get("customer_name", ""),
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                      guest_token=guest_token)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ybali\AppData\Local\Python\pythoncore-3.15-64\Lib\contextlib.py", line 116, in inner
+    return func(*args, **kwds)
+  File "D:\curser\foodie-push\backend\apps\orders\lifecycle.py", line 648, in create_from_cart
+    today_end = today_start + timedelta(days=1)
+                              ^^^^^^^^^
+NameError: name 'timedelta' is not defined

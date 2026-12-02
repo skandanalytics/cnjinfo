@@ -100,7 +100,7 @@ export const Sidebar = () => {
         >
           <NavLink 
             to={isEmployee ? "/employee/dashboard" : "/admin/dashboard"}
-            className="d-flex align-items-center gap-2.5 text-decoration-none"
+            className="d-flex align-items-center gap-3 text-decoration-none"
             style={{ cursor: 'pointer' }}
             onClick={handleLinkClick}
           >

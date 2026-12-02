@@ -597,7 +597,7 @@ export const Kitchen = () => {
         ) : (
           <>
             {/* Mobile Stage Selector Tabs (Visible only on < 768px) */}
-            <div className="d-flex d-md-none gap-1.5 mb-3 overflow-x-auto pb-1" style={{ WebkitOverflowScrolling: 'touch' }}>
+            <div className="d-flex d-md-none gap-2.5 mb-3 overflow-x-auto pb-1" style={{ WebkitOverflowScrolling: 'touch' }}>
               <button
                 type="button"
                 onClick={() => setActiveStageTab('ALL')}
@@ -701,8 +701,10 @@ export const Kitchen = () => {
                                 fontSize: '11px' 
                               }}
                             >
-                              {isSelfService ? <FiCoffee size={12} /> : isTakeaway ? <FiShoppingBag size={12} /> : <FiUser size={12} />}
-                              <span>{isSelfService ? 'Self Service' : isTakeaway ? 'Takeaway' : `Dine-in · Table ${formatTableBadge(ord.table)}`}</span>
+                              <span className="d-inline-flex align-items-center gap-2">
+                                {isSelfService ? <FiCoffee size={12} /> : isTakeaway ? <FiShoppingBag size={12} /> : <FiUser size={12} />}
+                                <span>{isSelfService ? 'Self Service' : isTakeaway ? 'Takeaway' : `Dine-in · Table ${formatTableBadge(ord.table)}`}</span>
+                              </span>
                             </span>
 
                             {isSelfService && (
@@ -830,8 +832,10 @@ export const Kitchen = () => {
                                 fontSize: '11px' 
                               }}
                             >
-                              {isSelfService ? <FiCoffee size={12} /> : isTakeaway ? <FiShoppingBag size={12} /> : <FiUser size={12} />}
-                              <span>{isSelfService ? 'Self Service' : isTakeaway ? 'Takeaway' : `Dine-in · Table ${formatTableBadge(ord.table)}`}</span>
+                              <span className="d-inline-flex align-items-center gap-2">
+                                {isSelfService ? <FiCoffee size={12} /> : isTakeaway ? <FiShoppingBag size={12} /> : <FiUser size={12} />}
+                                <span>{isSelfService ? 'Self Service' : isTakeaway ? 'Takeaway' : `Dine-in · Table ${formatTableBadge(ord.table)}`}</span>
+                              </span>
                             </span>
 
                             {isSelfService && (
@@ -956,8 +960,10 @@ export const Kitchen = () => {
                                 fontSize: '11px' 
                               }}
                             >
-                              {isSelfService ? <FiCoffee size={12} /> : isTakeaway ? <FiShoppingBag size={12} /> : <FiUser size={12} />}
-                              <span>{isSelfService ? 'Self Service' : isTakeaway ? 'Takeaway' : `Dine-in · Table ${formatTableBadge(ord.table)}`}</span>
+                              <span className="d-inline-flex align-items-center gap-2">
+                                {isSelfService ? <FiCoffee size={12} /> : isTakeaway ? <FiShoppingBag size={12} /> : <FiUser size={12} />}
+                                <span>{isSelfService ? 'Self Service' : isTakeaway ? 'Takeaway' : `Dine-in · Table ${formatTableBadge(ord.table)}`}</span>
+                              </span>
                             </span>
 
                             {isSelfService && (
@@ -1084,8 +1090,10 @@ export const Kitchen = () => {
                                 fontSize: '11px' 
                               }}
                             >
-                              {isSelfService ? <FiCoffee size={12} /> : isTakeaway ? <FiShoppingBag size={12} /> : <FiUser size={12} />}
-                              <span>{isSelfService ? 'Self Service' : isTakeaway ? 'Takeaway' : `Dine-in · Table ${formatTableBadge(ord.table)}`}</span>
+                              <span className="d-inline-flex align-items-center gap-2">
+                                {isSelfService ? <FiCoffee size={12} /> : isTakeaway ? <FiShoppingBag size={12} /> : <FiUser size={12} />}
+                                <span>{isSelfService ? 'Self Service' : isTakeaway ? 'Takeaway' : `Dine-in · Table ${formatTableBadge(ord.table)}`}</span>
+                              </span>
                             </span>
 
                             {isSelfService && (

@@ -191,50 +191,30 @@ export const RevenueChart = ({
           <line x1={paddingX} y1={paddingY + innerHeight / 2} x2={svgWidth - paddingX} y2={paddingY + innerHeight / 2} stroke="var(--border-subtle)" strokeDasharray="3 3" strokeWidth="1" />
           <line x1={paddingX} y1={baselineY} x2={svgWidth - paddingX} y2={baselineY} stroke="var(--border-color)" strokeWidth="1.5" />
 
-          {/* Area Fill */}
-          {areaPath && (
-            <path d={areaPath} fill="url(#foodieCurveGradient)" />
-          )}
-
-          {/* Smooth Red Curve Stroke */}
-          {curveLine && (
-            <path 
-              d={curveLine} 
-              fill="none" 
-              stroke="#F20D2D" 
-              strokeWidth="3.5" 
-              strokeLinecap="round" 
-              strokeLinejoin="round" 
-            />
-          )}
-
-          {/* Interactive Data Points */}
+          {/* Responsive Bar Graph */}
           {points.map((pt, idx) => {
             const isHovered = hoveredIndex === idx;
             const isPeak = pt.sales > 0 && pt.sales === peakItem?.sales;
+            const slotWidth = points.length > 0 ? innerWidth / points.length : innerWidth;
+            const barWidth = Math.min(36, Math.max(12, slotWidth * 0.55));
+            const barX = paddingX + idx * slotWidth + (slotWidth - barWidth) / 2;
+            const barHeight = maxSales > 0 ? Math.max(pt.sales > 0 ? 6 : 2, (pt.sales / maxSales) * innerHeight) : 2;
+            const barY = baselineY - barHeight;
 
             return (
               <g key={idx} className="cursor-pointer">
-                {/* Invisible larger hit area for hover */}
-                <circle 
-                  cx={pt.x} 
-                  cy={pt.y} 
-                  r="16" 
-                  fill="transparent" 
+                <rect
+                  x={barX}
+                  y={barY}
+                  width={barWidth}
+                  height={barHeight}
+                  rx="6"
+                  ry="6"
+                  fill={isHovered || isPeak ? '#F20D2D' : '#FB7185'}
+                  opacity={pt.sales > 0 ? (isHovered ? 1 : 0.88) : 0.25}
                   onMouseEnter={() => setHoveredIndex(idx)}
                   onMouseLeave={() => setHoveredIndex(null)}
-                  style={{ cursor: 'pointer' }}
-                />
-                
-                {/* Visible Data Point Dot */}
-                <circle 
-                  cx={pt.x} 
-                  cy={pt.y} 
-                  r={isHovered ? 7 : (isPeak ? 5 : 4)} 
-                  fill={isHovered || isPeak ? '#F20D2D' : 'var(--surface-color)'}
-                  stroke="#F20D2D"
-                  strokeWidth={isHovered ? 3 : 2}
-                  style={{ transition: 'all 0.2s ease', pointerEvents: 'none' }}
+                  style={{ transition: 'all 0.2s ease', cursor: 'pointer' }}
                 />
               </g>
             );

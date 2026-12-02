@@ -101,18 +101,15 @@ export const OrderCard = ({
             {isSelfService || String(order.paymentStatus || order.payment_status || '').toUpperCase() === 'COUNTER_PAID' ? (
               <span className="fw-semibold ms-1" style={{ color: '#16A34A', fontSize: '12.5px' }}>Counter Paid</span>
             ) : String(order.paymentStatus || order.payment_status || '').toUpperCase() === 'PAID' || order.is_paid || order.isPaid ? (
-              <span className="badge rounded-pill fw-semibold px-2.5 py-1 d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px', backgroundColor: '#DCFCE7', color: '#16A34A', border: '1px solid #BBF7D0' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16A34A' }} />
+              <span className="badge rounded-pill fw-semibold px-2.5 py-1 d-inline-flex align-items-center" style={{ fontSize: '11px', backgroundColor: '#DCFCE7', color: '#16A34A', border: '1px solid #BBF7D0' }}>
                 Paid
               </span>
             ) : (String(order.paymentStatus || order.payment_status || '').toUpperCase() === 'PENDING' || String(order.payment_method || '').toUpperCase() === 'UPI') ? (
-              <span className="badge rounded-pill fw-semibold px-2.5 py-1 d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px', backgroundColor: '#FEF3C7', color: '#B45309', border: '1px solid #FCD34D' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#D97706' }} />
+              <span className="badge rounded-pill fw-semibold px-2.5 py-1 d-inline-flex align-items-center" style={{ fontSize: '11px', backgroundColor: '#FEF3C7', color: '#B45309', border: '1px solid #FCD34D' }}>
                 Pending Verification
               </span>
             ) : (
-              <span className="badge rounded-pill fw-semibold px-2.5 py-1 d-inline-flex align-items-center gap-1.5" style={{ fontSize: '11px', backgroundColor: '#FEE2E2', color: '#DC2626', border: '1px solid #FECACA' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#DC2626' }} />
+              <span className="badge rounded-pill fw-semibold px-2.5 py-1 d-inline-flex align-items-center" style={{ fontSize: '11px', backgroundColor: '#FEE2E2', color: '#DC2626', border: '1px solid #FECACA' }}>
                 Unpaid
               </span>
             )}

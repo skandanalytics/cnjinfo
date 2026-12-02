@@ -170,63 +170,56 @@ export const EmployeeDashboard = () => {
               <TakeOrderIcon size={15} />
               <span>Take Order</span>
             </button>
-            <div className="d-flex align-items-center gap-1.5 ms-sm-2">
-              <span className="small text-secondary fw-semibold">From:</span>
-              <div className="position-relative d-inline-block" style={{ width: '145px' }}>
-                <input
-                  type="date"
-                  className="form-control form-control-sm rounded-pill px-3 py-1.5 border-light-subtle shadow-xs position-absolute w-100 h-100"
-                  style={{ left: 0, top: 0, cursor: 'pointer', zIndex: 2, opacity: 0 }}
-                  value={fromDate}
-                  max={toDate || new Date().toISOString().slice(0, 10)}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setFromDate(val);
-                    if (toDate && val > toDate) setToDate(val);
-                  }}
-                />
-                <div className="form-control form-control-sm rounded-pill px-3 py-1.5 border-light-subtle shadow-xs d-flex justify-content-between align-items-center bg-white" style={{ zIndex: 1 }}>
-                  <span className={fromDate ? 'text-dark' : 'text-muted'} style={{ fontSize: '11.5px' }}>
-                    {fromDate ? fromDate.split('-').reverse().join('/') : 'dd/mm/yyyy'}
-                  </span>
-                  <i className="bi bi-calendar3 text-secondary small"></i>
-                </div>
-              </div>
+            <div
+              className="d-flex align-items-center px-3 py-1.5 rounded-pill border shadow-xs bg-white text-dark small fw-semibold"
+              style={{ height: '38px', backgroundColor: 'var(--surface-color)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}
+            >
+              <span className="text-secondary small fw-medium me-2">From:</span>
+              <input
+                type="date"
+                value={fromDate}
+                max={toDate || new Date().toISOString().slice(0, 10)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setFromDate(val);
+                  if (toDate && val > toDate) setToDate(val);
+                }}
+                className="border-0 bg-transparent text-dark fw-bold shadow-none p-0"
+                style={{ fontSize: '13px', cursor: 'pointer', outline: 'none' }}
+                title="Select From Date"
+              />
             </div>
 
-            <div className="d-flex align-items-center gap-1.5">
-              <span className="small text-secondary fw-semibold">To:</span>
-              <div className="position-relative d-inline-block" style={{ width: '145px' }}>
-                <input
-                  type="date"
-                  className="form-control form-control-sm rounded-pill px-3 py-1.5 border-light-subtle shadow-xs position-absolute w-100 h-100"
-                  style={{ left: 0, top: 0, cursor: 'pointer', zIndex: 2, opacity: 0 }}
-                  value={toDate}
-                  min={fromDate}
-                  max={new Date().toISOString().slice(0, 10)}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (fromDate && val < fromDate) setFromDate(val);
-                    setToDate(val);
-                  }}
-                />
-                <div className="form-control form-control-sm rounded-pill px-3 py-1.5 border-light-subtle shadow-xs d-flex justify-content-between align-items-center bg-white" style={{ zIndex: 1 }}>
-                  <span className={toDate ? 'text-dark' : 'text-muted'} style={{ fontSize: '11.5px' }}>
-                    {toDate ? toDate.split('-').reverse().join('/') : 'dd/mm/yyyy'}
-                  </span>
-                  <i className="bi bi-calendar3 text-secondary small"></i>
-                </div>
-              </div>
+            <div
+              className="d-flex align-items-center px-3 py-1.5 rounded-pill border shadow-xs bg-white text-dark small fw-semibold"
+              style={{ height: '38px', backgroundColor: 'var(--surface-color)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}
+            >
+              <span className="text-secondary small fw-medium me-2">To:</span>
+              <input
+                type="date"
+                value={toDate}
+                min={fromDate}
+                max={new Date().toISOString().slice(0, 10)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (fromDate && val < fromDate) setFromDate(val);
+                  setToDate(val);
+                }}
+                className="border-0 bg-transparent text-dark fw-bold shadow-none p-0"
+                style={{ fontSize: '13px', cursor: 'pointer', outline: 'none' }}
+                title="Select To Date"
+              />
             </div>
 
             {(fromDate || toDate) && (
               <button
+                type="button"
                 onClick={() => { setFromDate(''); setToDate(''); }}
-                className="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-1 small"
+                className="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold shadow-xs"
+                style={{ height: '38px', fontSize: '12.5px' }}
                 title="Clear Date Filters"
-                style={{ fontSize: '11.5px' }}
               >
-                Clear
+                Reset
               </button>
             )}
           </div>

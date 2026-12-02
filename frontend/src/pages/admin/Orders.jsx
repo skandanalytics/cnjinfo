@@ -348,7 +348,7 @@ export const Orders = () => {
     );
   };
 
-  const tabs = ['All', 'Pending', 'Preparing', 'Ready', 'Serving', 'Completed', 'Cancelled'];
+  const tabs = ['All', 'Pending', 'Preparing', 'Ready', 'Serving', 'Completed'];
 
   const handleTabClick = (tab) => {
     setActiveTab(tab);

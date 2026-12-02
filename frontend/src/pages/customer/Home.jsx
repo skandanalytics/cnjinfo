@@ -831,22 +831,23 @@ export const Home = () => {
                     </div>
                   </div>
 
-                  <div className="d-flex align-items-center gap-2.5 flex-wrap ms-auto">
+                  <div className="d-flex align-items-center gap-3 flex-wrap ms-auto">
                     {!isCompleted && (
                       <button
                         type="button"
                         onClick={() => navigate(`/customer/order-tracking/${ord.id}`, { state: { order: ord } })}
-                        className="btn btn-sm btn-danger rounded-pill px-3 py-1.5 fw-bold shadow-sm"
+                        className="btn btn-sm btn-danger rounded-pill px-3.5 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2"
                         style={{ fontSize: '12px' }}
                       >
-                        Track Order →
+                        <span>Track Order</span>
+                        <span>→</span>
                       </button>
                     )}
 
                     <button
                       type="button"
                       onClick={() => handleViewBill(ord)}
-                      className={`btn btn-sm ${isCompleted ? 'btn-danger' : 'btn-outline-light'} rounded-pill px-3 py-1.5 fw-bold d-flex align-items-center gap-1.5 shadow-sm`}
+                      className={`btn btn-sm ${isCompleted ? 'btn-danger' : 'btn-outline-light'} rounded-pill px-3.5 py-2 fw-bold d-inline-flex align-items-center gap-2 shadow-sm`}
                       style={{
                         fontSize: '12px',
                         ...(isCompleted ? { backgroundColor: 'var(--primary-color, #dc3545)', borderColor: 'var(--primary-color, #dc3545)' } : {})
@@ -857,27 +858,15 @@ export const Home = () => {
                     </button>
 
                     {!isPaid && !isCompleted && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleContinueOrder(ord)}
-                          className="btn btn-sm btn-outline-light rounded-pill px-3 py-1.5 fw-bold d-flex align-items-center gap-1.5"
-                          style={{ fontSize: '12px' }}
-                        >
-                          <TakeOrderIcon size={14} />
-                          <span>Order Again</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/customer/payment?order=${ord.id}`)}
-                          className="btn btn-sm btn-success rounded-pill px-3.5 py-1.5 fw-bold shadow-sm d-flex align-items-center gap-1.5"
-                          style={{ fontSize: '12px' }}
-                        >
-                          <i className="bi bi-credit-card"></i>
-                          <span>Pay Bill</span>
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/customer/payment?order=${ord.id}`)}
+                        className="btn btn-sm btn-success rounded-pill px-3.5 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2"
+                        style={{ fontSize: '12px' }}
+                      >
+                        <i className="bi bi-credit-card"></i>
+                        <span>Pay Bill</span>
+                      </button>
                     )}
                   </div>
                 </div>
@@ -1023,7 +1012,7 @@ export const Home = () => {
           )}
 
           {(products || []).length > 0 && (availableFoodTypes.has('veg') || availableFoodTypes.has('non-veg') || availableFoodTypes.has('vegan')) && (
-            <div className="d-flex align-items-center gap-2 flex-wrap px-1 pt-2 border-top border-light-subtle w-100">
+            <div className="d-flex align-items-center gap-2.5 flex-wrap px-1 pt-2 border-top border-light-subtle w-100">
               <span className="small fw-semibold text-secondary me-1" style={{ fontSize: '12px' }}>Food Type:</span>
 
               {/* All Food Types Pill (Icon Only, Checkbox Toggle) */}

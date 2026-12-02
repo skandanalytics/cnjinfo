@@ -360,35 +360,6 @@ export const OrderHistory = () => {
                 <span className="fw-bold text-dark">Total Amount</span>
                 <span className="fw-bold fs-5 text-danger">{formatCurrency(selectedOrder.total || 0)}</span>
               </div>
-
-              <div className="d-flex gap-2 mt-4 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ord = selectedOrder;
-                    setSelectedOrder(null);
-                    setViewingBillOrder(ord);
-                  }}
-                  className="btn btn-danger rounded-pill w-100 py-2 fw-bold text-white"
-                  style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D', fontSize: '13px' }}
-                >
-                  View Invoice
-                </button>
-                {!['Completed', 'Cancelled'].includes(normalizeStatus(selectedOrder.status)) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const ord = selectedOrder;
-                      setSelectedOrder(null);
-                      navigate(`/customer/order-tracking/${ord.id}`, { state: { order: ord } });
-                    }}
-                    className="btn btn-danger rounded-pill w-100 py-2 fw-bold text-white"
-                    style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D', fontSize: '13px' }}
-                  >
-                    Track Order
-                  </button>
-                )}
-              </div>
             </div>
           </Modal>
         )}

@@ -4,6 +4,7 @@ Accept means PENDING -> PREPARING (decision Q2). Stock is deducted when the orde
 when it is cancelled (decision Q8). A table is marked OCCUPIED on a dine-in order and is released on cancel
 only when no other unfinished order still uses it. Completing an order does not vacate the table; staff do that.
 """
+from datetime import timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -644,11 +645,22 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
     order.order_number = f"FD{order.id:06d}"
     update_fields = ["order_number"]
     if not parent_order:
-        last_root = Order.objects.filter(parent_order__isnull=True).exclude(pk=order.pk).order_by("-id").first()
+        today_start = timezone.localtime(timezone.now()).replace(hour=0, minute=0, second=0, microsecond=0)
+        today_end = today_start + timedelta(days=1)
+        last_root = (
+            Order.objects.filter(
+                parent_order__isnull=True,
+                created_at__gte=today_start,
+                created_at__lt=today_end,
+            )
+            .exclude(pk=order.pk)
+            .order_by("-id")
+            .first()
+        )
         if last_root and last_root.display_order_number and str(last_root.display_order_number).isdigit():
             order.display_order_number = str(int(last_root.display_order_number) + 1)
         else:
-            order.display_order_number = str(order.id)
+            order.display_order_number = "1"
         update_fields.append("display_order_number")
     order.save(update_fields=update_fields)
     for line in priced["items"]:
@@ -933,11 +945,22 @@ def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=
     order.order_number = f"FD{order.id:06d}"
     update_fields = ["order_number"]
     if not parent_order:
-        last_root = Order.objects.filter(parent_order__isnull=True).exclude(pk=order.pk).order_by("-id").first()
+        today_start = timezone.localtime(timezone.now()).replace(hour=0, minute=0, second=0, microsecond=0)
+        today_end = today_start + timedelta(days=1)
+        last_root = (
+            Order.objects.filter(
+                parent_order__isnull=True,
+                created_at__gte=today_start,
+                created_at__lt=today_end,
+            )
+            .exclude(pk=order.pk)
+            .order_by("-id")
+            .first()
+        )
         if last_root and last_root.display_order_number and str(last_root.display_order_number).isdigit():
             order.display_order_number = str(int(last_root.display_order_number) + 1)
         else:
-            order.display_order_number = str(order.id)
+            order.display_order_number = "1"
         update_fields.append("display_order_number")
     order.save(update_fields=update_fields)
     _write_items(order, priced)

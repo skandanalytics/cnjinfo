@@ -25,8 +25,8 @@ import PaymentModal from '../../components/common/PaymentModal';
 import OrderDetailsModal from '../../components/orders/OrderDetailsModal';
 import TrackOrderModal from '../../components/orders/TrackOrderModal';
 import Toast from '../../components/common/Toast';
-import { 
-  FiSearch, FiX, FiPlus, FiMinus, FiTrash2, FiShoppingBag, 
+import {
+  FiSearch, FiX, FiPlus, FiMinus, FiTrash2, FiShoppingBag,
   FiLayers, FiTag, FiCheck, FiDollarSign, FiClock, FiPercent,
   FiPrinter, FiUser, FiPhone, FiAlertCircle, FiRefreshCw, FiChevronLeft,
   FiCreditCard, FiGrid, FiList, FiSave, FiShoppingCart, FiEdit2, FiCoffee,
@@ -36,7 +36,7 @@ import { getShortTableNumber } from '../../components/tables/TableCard';
 import TakeOrderIcon from '../../components/common/TakeOrderIcon';
 
 const PREPARATION_PRESETS = [
-  'Less Spicy', 'Extra Spicy', 'No Onion', 'No Garlic', 
+  'Less Spicy', 'Extra Spicy', 'No Onion', 'No Garlic',
   'Less Salt', 'No Cheese', 'Well Cooked', 'Serve Hot'
 ];
 
@@ -88,7 +88,7 @@ export const Pos = () => {
       try {
         const authData = localStorage.getItem('foodie_auth_admin') || sessionStorage.getItem('foodie_auth_admin');
         if (authData) empId = JSON.parse(authData)?.user?.id;
-      } catch (e) {}
+      } catch (e) { }
     }
     if (!empId) return null;
     const bId = selectedBranchId || globalBranch || (typeof window !== 'undefined' ? localStorage.getItem('foodie_admin_selected_branch') : null) || 'ALL';
@@ -101,7 +101,7 @@ export const Pos = () => {
           return parsed;
         }
       }
-    } catch (e) {}
+    } catch (e) { }
     return null;
   }, [user?.id, selectedBranchId, globalBranch]);
 
@@ -148,7 +148,7 @@ export const Pos = () => {
       try {
         const authData = localStorage.getItem('foodie_auth_admin') || sessionStorage.getItem('foodie_auth_admin');
         if (authData) empId = JSON.parse(authData)?.user?.id;
-      } catch (e) {}
+      } catch (e) { }
     }
     if (!empId) return;
 
@@ -189,7 +189,7 @@ export const Pos = () => {
       try {
         const authData = localStorage.getItem('foodie_auth_admin') || sessionStorage.getItem('foodie_auth_admin');
         if (authData) empId = JSON.parse(authData)?.user?.id;
-      } catch (e) {}
+      } catch (e) { }
     }
     const currentBranch = selectedBranchId || globalBranch || 'ALL';
     if (empId) {
@@ -197,11 +197,11 @@ export const Pos = () => {
       try {
         localStorage.removeItem(key);
         sessionStorage.removeItem(key);
-      } catch (e) {}
+      } catch (e) { }
     }
     try {
       sessionStorage.removeItem('foodie_pos_cart');
-    } catch (e) {}
+    } catch (e) { }
     setHasSavedCart(false);
   }, [user?.id, selectedBranchId, globalBranch]);
 
@@ -314,7 +314,7 @@ export const Pos = () => {
         const branchList = await branchService.getBranches().catch(() => []);
         if (!isMounted) return;
         setBranches(Array.isArray(branchList) ? branchList : []);
-        
+
         let branchId = null;
         const urlBranch = searchParams.get('branch');
         const isContinueUrl = searchParams.get('continue') === '1' || Boolean(urlBranch && searchParams.get('order'));
@@ -489,22 +489,22 @@ export const Pos = () => {
     setSelectedTable(table);
     setOrderType('DINE_IN');
 
-    let rawPhone = 
-      ord?.customerPhone || 
-      ord?.customer_phone || 
-      ord?.customer?.phone || 
-      ord?.customer?.customer_phone || 
-      (table.active_order && (table.active_order.customer_phone || table.active_order.customerPhone)) || 
-      (selectedTable && selectedTable.active_order && (selectedTable.active_order.customer_phone || selectedTable.active_order.customerPhone)) || 
-      searchParams.get('phone') || 
+    let rawPhone =
+      ord?.customerPhone ||
+      ord?.customer_phone ||
+      ord?.customer?.phone ||
+      ord?.customer?.customer_phone ||
+      (table.active_order && (table.active_order.customer_phone || table.active_order.customerPhone)) ||
+      (selectedTable && selectedTable.active_order && (selectedTable.active_order.customer_phone || selectedTable.active_order.customerPhone)) ||
+      searchParams.get('phone') ||
       '';
-    let rawName = 
-      ord?.customerName || 
-      ord?.customer_name || 
-      ord?.customer?.name || 
-      (table.active_order && (table.active_order.customer_name || table.active_order.customerName)) || 
-      (selectedTable && selectedTable.active_order && (selectedTable.active_order.customer_name || selectedTable.active_order.customerName)) || 
-      searchParams.get('name') || 
+    let rawName =
+      ord?.customerName ||
+      ord?.customer_name ||
+      ord?.customer?.name ||
+      (table.active_order && (table.active_order.customer_name || table.active_order.customerName)) ||
+      (selectedTable && selectedTable.active_order && (selectedTable.active_order.customer_name || selectedTable.active_order.customerName)) ||
+      searchParams.get('name') ||
       '';
 
     if ((!rawPhone || String(rawPhone).replace(/\D/g, '').length < 7) && ord?.id) {
@@ -583,11 +583,11 @@ export const Pos = () => {
         couponService.getCoupons(branchId).catch(() => [])
       ]);
 
-      const filteredTables = Array.isArray(tableList) 
+      const filteredTables = Array.isArray(tableList)
         ? tableList.filter(t => {
-            const tBranch = t.branch?.id || t.branch || t.branch_id;
-            return !branchId || branchId === 'ALL' || String(tBranch) === String(branchId);
-          })
+          const tBranch = t.branch?.id || t.branch || t.branch_id;
+          return !branchId || branchId === 'ALL' || String(tBranch) === String(branchId);
+        })
         : [];
       setTables(filteredTables);
 
@@ -603,7 +603,7 @@ export const Pos = () => {
               if (matched) setSelectedTable(prev => prev || matched);
             }
           }
-        } catch (e) {}
+        } catch (e) { }
       }
       const rawDishes = Array.isArray(dishList) ? dishList : [];
       const seenDishIds = new Set();
@@ -747,20 +747,20 @@ export const Pos = () => {
               }, tables);
               setSearchParams({ table: found.id }, { replace: true });
             }
-            }).catch(() => {
-              if (found.active_order) {
-                handleContinueOrderFromModal({
-                  ...found.active_order,
-                  id: activeOrderId,
-                  tableId: found.id,
-                  table_id: found.id,
-                  tableNumber: found.number,
-                  table_number: found.number,
-                  table: found,
-                }, tables);
-                setSearchParams({ table: found.id }, { replace: true });
-              }
-            });
+          }).catch(() => {
+            if (found.active_order) {
+              handleContinueOrderFromModal({
+                ...found.active_order,
+                id: activeOrderId,
+                tableId: found.id,
+                table_id: found.id,
+                tableNumber: found.number,
+                table_number: found.number,
+                table: found,
+              }, tables);
+              setSearchParams({ table: found.id }, { replace: true });
+            }
+          });
         }
       }
     }
@@ -868,7 +868,7 @@ export const Pos = () => {
         tableId: table.id,
         tableNumber: table.number || table.table_number || '',
       }));
-    } catch (e) {}
+    } catch (e) { }
     setSearchParams(prev => {
       const next = new URLSearchParams(prev);
       next.set('table', table.id);
@@ -1107,7 +1107,7 @@ export const Pos = () => {
   // Cart Management
   const findCartIndex = (dishId, options = [], instructions = '') => {
     const optIds = (options || []).map(o => typeof o === 'object' ? o.id : o).sort().join(',');
-    return cartItems.findIndex(i => 
+    return cartItems.findIndex(i =>
       String(i.dish.id) === String(dishId) &&
       (i.options || []).map(o => typeof o === 'object' ? o.id : o).sort().join(',') === optIds &&
       String(i.specialInstructions || '').trim() === String(instructions || '').trim()
@@ -1130,11 +1130,11 @@ export const Pos = () => {
     if (!validateTableSelection()) return;
     if (!validateBranchAddition(dish)) return;
 
-    const isOutOfStock = 
-      dish.status === 'Out of Stock' || 
-      dish.status === 'OUT_OF_STOCK' || 
-      Number(dish.stock) <= 0 || 
-      dish.is_orderable === false || 
+    const isOutOfStock =
+      dish.status === 'Out of Stock' ||
+      dish.status === 'OUT_OF_STOCK' ||
+      Number(dish.stock) <= 0 ||
+      dish.is_orderable === false ||
       dish.isOrderable === false;
 
     if (isOutOfStock) {
@@ -1158,19 +1158,8 @@ export const Pos = () => {
 
     setOrderError('');
 
-    // If dish has customizations, open modal directly for choice
-    if (Array.isArray(dish.customizations) && dish.customizations.length > 0) {
-      setCustomizingItem({
-        dish,
-        cartIndex: -1,
-        selectedOptions: [],
-        specialInstructions: '',
-      });
-      return;
-    }
-
     setCartItems(prev => {
-      const idx = prev.findIndex(i => 
+      const idx = prev.findIndex(i =>
         String(i.dish.id) === String(dish.id) &&
         (!i.options || i.options.length === 0) &&
         !i.specialInstructions
@@ -1220,13 +1209,13 @@ export const Pos = () => {
         .filter(i => String(i.dish.id) === String(item.dish.id))
         .reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
 
-      const maxStock = (dish.stock !== undefined && dish.stock !== null) 
-        ? Number(dish.stock) 
+      const maxStock = (dish.stock !== undefined && dish.stock !== null)
+        ? Number(dish.stock)
         : ((item.dish.stock !== undefined && item.dish.stock !== null) ? Number(item.dish.stock) : null);
 
       if (maxStock !== null && !isNaN(maxStock) && currentTotalQty + 1 > maxStock) {
-        const msg = maxStock <= 0 
-          ? "This item is currently out of stock." 
+        const msg = maxStock <= 0
+          ? "This item is currently out of stock."
           : (maxStock === 1 ? "Only 1 item is available." : `Only ${maxStock} of '${item.dish.name}' left.`);
         setOrderError(msg);
         setToast({ show: true, message: msg, type: 'remove' });
@@ -1280,8 +1269,8 @@ export const Pos = () => {
           .reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
         const maxStock = (item.dish.stock !== undefined && item.dish.stock !== null) ? Number(item.dish.stock) : null;
         if (maxStock !== null && !isNaN(maxStock) && currentTotalQty + delta > maxStock) {
-          const msg = maxStock <= 0 
-            ? "This item is currently out of stock." 
+          const msg = maxStock <= 0
+            ? "This item is currently out of stock."
             : (maxStock === 1 ? "Only 1 item is available." : `Only ${maxStock} of '${item.dish.name}' left.`);
           setOrderError(msg);
           setToast({ show: true, message: msg, type: 'remove' });
@@ -1344,8 +1333,8 @@ export const Pos = () => {
         .reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
       const maxStock = (dish.stock !== undefined && dish.stock !== null) ? Number(dish.stock) : null;
       if (maxStock !== null && !isNaN(maxStock) && currentTotalQty + 1 > maxStock) {
-        const msg = maxStock <= 0 
-          ? "This item is currently out of stock." 
+        const msg = maxStock <= 0
+          ? "This item is currently out of stock."
           : (maxStock === 1 ? "Only 1 item is available." : `Only ${maxStock} of '${dish.name}' left.`);
         setOrderError(msg);
         setToast({ show: true, message: msg, type: 'remove' });
@@ -1354,7 +1343,7 @@ export const Pos = () => {
       // Check if identical item already exists in cart:
       const optIds = (selectedOptions || []).map(o => String(o.id || o)).sort().join(',');
       const cleanInst = (specialInstructions || '').trim().toLowerCase();
-      
+
       setCartItems(prev => {
         const matchIdx = prev.findIndex(item => {
           if (String(item.dish.id) !== String(dish.id)) return false;
@@ -1673,7 +1662,7 @@ export const Pos = () => {
       purgeDraft();
       try {
         sessionStorage.removeItem('foodie_pos_cart');
-      } catch (e) {}
+      } catch (e) { }
       setHasSavedCart(false);
       if (orderType === 'DINE_IN') {
         setSelectedTable(null);
@@ -1727,7 +1716,7 @@ export const Pos = () => {
     purgeDraft();
     try {
       sessionStorage.removeItem('foodie_pos_cart');
-    } catch (e) {}
+    } catch (e) { }
     setHasSavedCart(false);
   };
 
@@ -1769,11 +1758,11 @@ export const Pos = () => {
   }
 
   const renderDishRow = (dish) => {
-    const isOutOfStock = 
-      dish.status === 'Out of Stock' || 
-      dish.status === 'OUT_OF_STOCK' || 
-      Number(dish.stock) <= 0 || 
-      dish.is_orderable === false || 
+    const isOutOfStock =
+      dish.status === 'Out of Stock' ||
+      dish.status === 'OUT_OF_STOCK' ||
+      Number(dish.stock) <= 0 ||
+      dish.is_orderable === false ||
       dish.isOrderable === false;
     const isLowStock = !isOutOfStock && Number(dish.stock) > 0 && Number(dish.stock) <= 5;
     const ft = normalizeFoodType(dish.foodType || dish.type);
@@ -1792,9 +1781,9 @@ export const Pos = () => {
       <tr key={dish.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
         <td className="ps-3 py-2.5">
           <div className="d-flex align-items-center gap-2">
-            <span 
-              className={`flex-shrink-0 ${isVeg ? 'veg-badge' : 'non-veg-badge'}`} 
-              style={{ width: '15px', height: '15px' }} 
+            <span
+              className={`flex-shrink-0 ${isVeg ? 'veg-badge' : 'non-veg-badge'}`}
+              style={{ width: '15px', height: '15px' }}
               title={isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
             />
             <div className="min-w-0">
@@ -1842,11 +1831,11 @@ export const Pos = () => {
         </td>
 
         <td className="py-2.5">
-          <span 
-            className="fw-semibold small" 
-            style={{ 
-              fontSize: '11.5px', 
-              color: isOutOfStock ? '#DC2626' : isLowStock ? '#D97706' : '#16A34A' 
+          <span
+            className="fw-semibold small"
+            style={{
+              fontSize: '11.5px',
+              color: isOutOfStock ? '#DC2626' : isLowStock ? '#D97706' : '#16A34A'
             }}
           >
             {isOutOfStock ? 'Out of Stock' : isLowStock ? `${dish.stock} Left` : 'In Stock'}
@@ -1882,39 +1871,42 @@ export const Pos = () => {
                   <FiPlus size={11} />
                 </button>
               </div>
-            ) : hasToppings ? (
-              <button
-                type="button"
-                onClick={() => handleOpenCustomizationModal(dish)}
-                className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs"
-                style={{
-                  fontSize: '11.5px',
-                  borderColor: '#F20D2D',
-                  color: '#F20D2D',
-                  backgroundColor: '#FFFFFF'
-                }}
-                disabled={isOutOfStock}
-              >
-                Customise
-              </button>
             ) : (
-              <button
-                type="button"
-                onClick={() => handleAddDish(dish)}
-                className="btn btn-sm btn-danger rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs"
-                style={{
-                  backgroundColor: '#F20D2D',
-                  borderColor: '#F20D2D',
-                  color: '#FFFFFF',
-                  cursor: isOutOfStock ? 'not-allowed' : 'pointer',
-                  opacity: isOutOfStock ? 0.4 : 1,
-                  fontSize: '12px'
-                }}
-                disabled={isOutOfStock}
-                title={isOutOfStock ? "Out of Stock" : `Add ${dish.name} to order`}
-              >
-                <FiPlus size={13} /> Add
-              </button>
+              <div className="d-inline-flex align-items-center justify-content-end gap-1.5 flex-wrap">
+                {hasToppings && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCustomizationModal(dish)}
+                    className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs"
+                    style={{
+                      fontSize: '11.5px',
+                      borderColor: '#F20D2D',
+                      color: '#F20D2D',
+                      backgroundColor: '#FFFFFF'
+                    }}
+                    disabled={isOutOfStock}
+                  >
+                    Customize
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleAddDish(dish)}
+                  className="btn btn-sm btn-danger rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs"
+                  style={{
+                    backgroundColor: '#F20D2D',
+                    borderColor: '#F20D2D',
+                    color: '#FFFFFF',
+                    cursor: isOutOfStock ? 'not-allowed' : 'pointer',
+                    opacity: isOutOfStock ? 0.4 : 1,
+                    fontSize: '12px'
+                  }}
+                  disabled={isOutOfStock}
+                  title={isOutOfStock ? "Out of Stock" : `Add ${dish.name} to order`}
+                >
+                  <FiPlus size={13} /> Add
+                </button>
+              </div>
             )}
           </div>
         </td>
@@ -1923,11 +1915,11 @@ export const Pos = () => {
   };
 
   const renderDishCard = (dish, dIdx) => {
-    const isOutOfStock = 
-      dish.status === 'Out of Stock' || 
-      dish.status === 'OUT_OF_STOCK' || 
-      Number(dish.stock) <= 0 || 
-      dish.is_orderable === false || 
+    const isOutOfStock =
+      dish.status === 'Out of Stock' ||
+      dish.status === 'OUT_OF_STOCK' ||
+      Number(dish.stock) <= 0 ||
+      dish.is_orderable === false ||
       dish.isOrderable === false;
     const isLowStock = !isOutOfStock && Number(dish.stock) > 0 && Number(dish.stock) <= 5;
     const ft = normalizeFoodType(dish.foodType || dish.type);
@@ -1943,7 +1935,7 @@ export const Pos = () => {
 
     return (
       <div key={dish.id} className="col">
-        <div 
+        <div
           className="card h-100 border-0 shadow-xs transition-all overflow-hidden pos-dish-card"
           style={{
             borderRadius: '12px',
@@ -1958,7 +1950,7 @@ export const Pos = () => {
           <div className="card-body p-3 d-flex flex-column h-100">
             <div>
               <div className="d-flex align-items-center justify-content-between mb-2">
-                <div 
+                <div
                   className="shadow-2xs d-flex align-items-center justify-content-center bg-white"
                   style={{
                     width: '18px',
@@ -1976,7 +1968,7 @@ export const Pos = () => {
                 </div>
 
                 {isBestseller ? (
-                  <span 
+                  <span
                     className="badge rounded-pill fw-semibold shadow-2xs"
                     style={{
                       backgroundColor: '#FEE2E2',
@@ -1988,7 +1980,7 @@ export const Pos = () => {
                     Bestseller
                   </span>
                 ) : isPopular ? (
-                  <span 
+                  <span
                     className="badge rounded-pill fw-semibold shadow-2xs"
                     style={{
                       backgroundColor: '#FEF3C7',
@@ -2046,11 +2038,11 @@ export const Pos = () => {
               </div>
 
               <div className="mt-1" title={isOutOfStock ? 'Out of Stock' : isLowStock ? 'Low Stock' : 'In Stock'}>
-                <span 
-                  className="small fw-semibold" 
-                  style={{ 
-                    fontSize: '11px', 
-                    color: isOutOfStock ? '#DC2626' : isLowStock ? '#D97706' : '#16A34A' 
+                <span
+                  className="small fw-semibold"
+                  style={{
+                    fontSize: '11px',
+                    color: isOutOfStock ? '#DC2626' : isLowStock ? '#D97706' : '#16A34A'
                   }}
                 >
                   {isOutOfStock ? 'Out of Stock' : isLowStock ? `${dish.stock} Left` : 'In Stock'}
@@ -2059,67 +2051,83 @@ export const Pos = () => {
 
               <div className="d-flex align-items-center justify-content-between pt-2 mt-2 border-top border-light-subtle">
                 {cartQty > 0 ? (
-                  <div className="d-flex align-items-center justify-content-between w-100 bg-light border rounded-pill p-1 shadow-2xs">
+                  <div className="d-flex align-items-center gap-1.5 w-100">
+                    <div className="d-flex align-items-center justify-content-between flex-grow-1 bg-light border rounded-pill p-1 shadow-2xs">
+                      <button
+                        type="button"
+                        onClick={() => handleDecrementDish(dish)}
+                        className="btn btn-sm btn-light rounded-circle p-0 d-flex align-items-center justify-content-center text-danger border"
+                        style={{ width: '28px', height: '28px', backgroundColor: '#FFFFFF' }}
+                        title="Decrease quantity"
+                        data-testid={`dish-card-decrement-${dish.id}`}
+                      >
+                        <FiMinus size={13} />
+                      </button>
+                      <span className="fw-bold text-dark px-2" style={{ fontSize: '13px' }}>
+                        {cartQty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleIncrementDish(dish)}
+                        className="btn btn-sm btn-danger rounded-circle p-0 d-flex align-items-center justify-content-center text-white"
+                        style={{ width: '28px', height: '28px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
+                        disabled={isOutOfStock}
+                        title="Increase quantity"
+                        data-testid={`dish-card-increment-${dish.id}`}
+                      >
+                        <FiPlus size={13} />
+                      </button>
+                    </div>
+                    {hasToppings && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCustomizationModal(dish)}
+                        className="btn btn-sm btn-outline-danger rounded-pill fw-semibold px-2.5 py-1.5 shadow-2xs flex-shrink-0"
+                        style={{ borderColor: '#F20D2D', color: '#F20D2D', fontSize: '11.5px', whiteSpace: 'nowrap' }}
+                        disabled={isOutOfStock}
+                      >
+                        Customize
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="d-flex align-items-center gap-1.5 w-100">
+                    {hasToppings && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCustomizationModal(dish)}
+                        className="btn btn-sm flex-grow-1 rounded-pill fw-semibold py-1.5 shadow-2xs transition-all"
+                        style={{
+                          border: '1.5px solid #F20D2D',
+                          backgroundColor: '#FFFFFF',
+                          color: '#F20D2D',
+                          fontSize: '12px',
+                          whiteSpace: 'nowrap'
+                        }}
+                        disabled={isOutOfStock}
+                      >
+                        Customize
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => handleDecrementDish(dish)}
-                      className="btn btn-sm btn-light rounded-circle p-0 d-flex align-items-center justify-content-center text-danger border"
-                      style={{ width: '28px', height: '28px', backgroundColor: '#FFFFFF' }}
-                      title="Decrease quantity"
-                      data-testid={`dish-card-decrement-${dish.id}`}
-                    >
-                      <FiMinus size={13} />
-                    </button>
-                    <span className="fw-bold text-dark px-2" style={{ fontSize: '13px' }}>
-                      {cartQty}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleIncrementDish(dish)}
-                      className="btn btn-sm btn-danger rounded-circle p-0 d-flex align-items-center justify-content-center text-white"
-                      style={{ width: '28px', height: '28px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
+                      onClick={() => handleAddDish(dish)}
+                      className="btn btn-sm btn-danger flex-grow-1 rounded-pill fw-bold py-1.5 shadow-2xs d-flex align-items-center justify-content-center gap-1.5 transition-all"
+                      style={{
+                        backgroundColor: '#F20D2D',
+                        borderColor: '#F20D2D',
+                        color: '#FFFFFF',
+                        cursor: isOutOfStock ? 'not-allowed' : 'pointer',
+                        opacity: isOutOfStock ? 0.4 : 1,
+                        fontSize: '12px',
+                        whiteSpace: 'nowrap'
+                      }}
                       disabled={isOutOfStock}
-                      title="Increase quantity"
-                      data-testid={`dish-card-increment-${dish.id}`}
+                      title={isOutOfStock ? "Out of Stock" : `Add ${dish.name} to order`}
                     >
-                      <FiPlus size={13} />
+                      <FiPlus size={14} /> Add
                     </button>
                   </div>
-                ) : hasToppings ? (
-                  <button
-                    type="button"
-                    onClick={() => handleOpenCustomizationModal(dish)}
-                    className="btn btn-sm w-100 rounded-pill fw-semibold py-1.5 shadow-2xs transition-all"
-                    style={{
-                      border: '1.5px solid #F20D2D',
-                      backgroundColor: '#FFFFFF',
-                      color: '#F20D2D',
-                      fontSize: '12px',
-                      whiteSpace: 'nowrap'
-                    }}
-                    disabled={isOutOfStock}
-                  >
-                    Customise
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => handleAddDish(dish)}
-                    className="btn btn-sm btn-danger w-100 rounded-pill fw-bold py-1.5 shadow-2xs d-flex align-items-center justify-content-center gap-1.5 transition-all"
-                    style={{
-                      backgroundColor: '#F20D2D',
-                      borderColor: '#F20D2D',
-                      color: '#FFFFFF',
-                      cursor: isOutOfStock ? 'not-allowed' : 'pointer',
-                      opacity: isOutOfStock ? 0.4 : 1,
-                      fontSize: '12px',
-                      whiteSpace: 'nowrap'
-                    }}
-                    disabled={isOutOfStock}
-                    title={isOutOfStock ? "Out of Stock" : `Add ${dish.name} to order`}
-                  >
-                    <FiPlus size={14} /> Add
-                  </button>
                 )}
               </div>
             </div>
@@ -2132,7 +2140,7 @@ export const Pos = () => {
   return (
     <AdminLayout fullHeight={true} contentClassName="p-0 d-flex flex-column flex-grow-1 overflow-hidden">
       <div className="pos-main-container d-flex flex-column w-100 h-100 overflow-hidden bg-light">
-        
+
 
 
         {/* Mobile Tab Switcher (Visible on screens < 992px) */}
@@ -2140,9 +2148,8 @@ export const Pos = () => {
           <button
             type="button"
             onClick={() => setMobilePosTab('menu')}
-            className={`btn btn-sm flex-grow-1 rounded-pill fw-bold py-2 ${
-              mobilePosTab === 'menu' ? 'btn-danger text-white shadow-xs' : 'btn-light text-muted'
-            }`}
+            className={`btn btn-sm flex-grow-1 rounded-pill fw-bold py-2 ${mobilePosTab === 'menu' ? 'btn-danger text-white shadow-xs' : 'btn-light text-muted'
+              }`}
             style={{ fontSize: '13px' }}
           >
             🍽️ Dishes ({filteredDishes.length})
@@ -2150,9 +2157,8 @@ export const Pos = () => {
           <button
             type="button"
             onClick={() => setMobilePosTab('order')}
-            className={`btn btn-sm flex-grow-1 rounded-pill fw-bold py-2 position-relative ${
-              mobilePosTab === 'order' ? 'btn-danger text-white shadow-xs' : 'btn-light text-muted'
-            }`}
+            className={`btn btn-sm flex-grow-1 rounded-pill fw-bold py-2 position-relative ${mobilePosTab === 'order' ? 'btn-danger text-white shadow-xs' : 'btn-light text-muted'
+              }`}
             style={{ fontSize: '13px' }}
           >
             🛒 Order Ticket ({cartItems.length})
@@ -2166,18 +2172,18 @@ export const Pos = () => {
 
         {/* Main Two-Column POS Workspace */}
         <div className="pos-workspace-wrapper d-flex flex-grow-1 min-h-0 overflow-hidden p-2.5 p-xl-3 gap-3 gap-xl-3">
-          
+
           {/* LEFT COLUMN: Food Selection Workspace (~65%) */}
-          <div 
+          <div
             className={`pos-food-catalog-area flex-column min-h-0 overflow-y-auto ${mobilePosTab !== 'menu' ? 'd-none d-lg-flex' : 'd-flex'}`}
-            style={{ 
-              flex: isMobile ? '1 1 100%' : '0 0 65%', 
-              maxWidth: isMobile ? '100%' : '65%', 
+            style={{
+              flex: isMobile ? '1 1 100%' : '0 0 65%',
+              maxWidth: isMobile ? '100%' : '65%',
               width: isMobile ? '100%' : undefined,
-              paddingRight: isMobile ? '0' : '4px' 
+              paddingRight: isMobile ? '0' : '4px'
             }}
           >
-            
+
             {/* 1. Header Row: Cart Icon, Heading, Subtitle & Search Bar */}
             <div className="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-3">
               <div className="d-flex align-items-center gap-3">
@@ -2204,7 +2210,7 @@ export const Pos = () => {
                       </>
                     )}
                     <span className="text-secondary small d-none d-sm-inline" style={{ fontSize: '12.5px', color: '#64748B' }}>
-                      Create a new order for dine-in or takeaway
+                      Create a new order for dine-in or takeaway or self service
                     </span>
                   </div>
                 </div>
@@ -2216,9 +2222,9 @@ export const Pos = () => {
               {!isAllBranchesMode && dishes.length > 0 && (
                 <div className="d-flex align-items-center gap-2">
                   <div className="position-relative" style={{ width: '280px', maxWidth: '100%' }}>
-                    <FiSearch 
-                      className="position-absolute text-danger" 
-                      style={{ left: '14px', top: '13px', fontSize: '15px' }} 
+                    <FiSearch
+                      className="position-absolute text-danger"
+                      style={{ left: '14px', top: '13px', fontSize: '15px' }}
                     />
                     <input
                       type="text"
@@ -2283,11 +2289,10 @@ export const Pos = () => {
                     setSelectedCategory('ALL');
                     setSelectedCategories([]);
                   }}
-                  className={`btn text-nowrap d-flex align-items-center gap-2 px-3 py-1.5 fw-semibold transition-all rounded-pill ${
-                    selectedCategories.length === 0 && selectedCategory === 'ALL'
+                  className={`btn text-nowrap d-flex align-items-center gap-2 px-3 py-1.5 fw-semibold transition-all rounded-pill ${selectedCategories.length === 0 && selectedCategory === 'ALL'
                       ? 'btn-danger text-white shadow-xs'
                       : 'bg-white text-dark border shadow-xs'
-                  }`}
+                    }`}
                   style={{
                     fontSize: '13px',
                     height: '36px',
@@ -2319,11 +2324,10 @@ export const Pos = () => {
                       key={idx}
                       type="button"
                       onClick={handlePillClick}
-                      className={`btn text-nowrap d-flex align-items-center gap-2 px-3 py-1.5 fw-semibold transition-all rounded-pill ${
-                        isCatActive
+                      className={`btn text-nowrap d-flex align-items-center gap-2 px-3 py-1.5 fw-semibold transition-all rounded-pill ${isCatActive
                           ? 'btn-danger text-white shadow-xs'
                           : 'bg-white text-dark border shadow-xs'
-                      }`}
+                        }`}
                       style={{
                         fontSize: '13px',
                         height: '36px',
@@ -2344,15 +2348,14 @@ export const Pos = () => {
               <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
                 <div className="d-flex align-items-center gap-2 flex-wrap">
                   <span className="small fw-bold text-secondary me-1" style={{ fontSize: '12px' }}>Food Type:</span>
-                  
+
                   {/* Food Type Buttons (Icon Only, Checkbox Toggle) */}
                   <div className="d-inline-flex align-items-center gap-1.5 p-1 bg-white rounded-pill border border-light-subtle shadow-xs">
                     <button
                       type="button"
                       onClick={() => setFoodTypeFilter({ veg: false, 'non-veg': false, vegan: false })}
-                      className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
-                        !foodTypeFilter.veg && !foodTypeFilter['non-veg'] && !foodTypeFilter.vegan ? 'btn-danger text-white shadow-xs' : 'btn-light text-secondary'
-                      }`}
+                      className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${!foodTypeFilter.veg && !foodTypeFilter['non-veg'] && !foodTypeFilter.vegan ? 'btn-danger text-white shadow-xs' : 'btn-light text-secondary'
+                        }`}
                       style={{ width: '32px', height: '32px' }}
                       title="All Food Types"
                       aria-label="All Food Types"
@@ -2364,9 +2367,8 @@ export const Pos = () => {
                       <button
                         type="button"
                         onClick={() => setFoodTypeFilter(prev => ({ ...prev, veg: !prev.veg }))}
-                        className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
-                          foodTypeFilter.veg ? 'btn-success text-white shadow-xs' : 'btn-light'
-                        }`}
+                        className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${foodTypeFilter.veg ? 'btn-success text-white shadow-xs' : 'btn-light'
+                          }`}
                         style={{ width: '32px', height: '32px' }}
                         title="Vegetarian"
                         aria-label="Vegetarian"
@@ -2379,9 +2381,8 @@ export const Pos = () => {
                       <button
                         type="button"
                         onClick={() => setFoodTypeFilter(prev => ({ ...prev, 'non-veg': !prev['non-veg'] }))}
-                        className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
-                          foodTypeFilter['non-veg'] ? 'btn-danger text-white shadow-xs' : 'btn-light'
-                        }`}
+                        className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${foodTypeFilter['non-veg'] ? 'btn-danger text-white shadow-xs' : 'btn-light'
+                          }`}
                         style={{ width: '32px', height: '32px' }}
                         title="Non-Vegetarian"
                         aria-label="Non-Vegetarian"
@@ -2394,9 +2395,8 @@ export const Pos = () => {
                       <button
                         type="button"
                         onClick={() => setFoodTypeFilter(prev => ({ ...prev, vegan: !prev.vegan }))}
-                        className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
-                          foodTypeFilter.vegan ? 'btn-success text-white shadow-xs' : 'btn-light'
-                        }`}
+                        className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${foodTypeFilter.vegan ? 'btn-success text-white shadow-xs' : 'btn-light'
+                          }`}
                         style={{ width: '32px', height: '32px' }}
                         title="Vegan"
                         aria-label="Vegan"
@@ -2412,9 +2412,8 @@ export const Pos = () => {
                   <button
                     type="button"
                     onClick={() => setPosViewMode('grid')}
-                    className={`btn btn-sm rounded-pill p-0 fw-bold transition-all border-0 d-inline-flex align-items-center justify-content-center ${
-                      posViewMode === 'grid' ? 'btn-danger text-white shadow-xs' : 'text-secondary bg-transparent'
-                    }`}
+                    className={`btn btn-sm rounded-pill p-0 fw-bold transition-all border-0 d-inline-flex align-items-center justify-content-center ${posViewMode === 'grid' ? 'btn-danger text-white shadow-xs' : 'text-secondary bg-transparent'
+                      }`}
                     style={{ width: '32px', height: '30px' }}
                     title="Card View"
                     aria-label="Card View"
@@ -2424,9 +2423,8 @@ export const Pos = () => {
                   <button
                     type="button"
                     onClick={() => setPosViewMode('table')}
-                    className={`btn btn-sm rounded-pill p-0 fw-bold transition-all border-0 d-inline-flex align-items-center justify-content-center ${
-                      posViewMode === 'table' ? 'btn-danger text-white shadow-xs' : 'text-secondary bg-transparent'
-                    }`}
+                    className={`btn btn-sm rounded-pill p-0 fw-bold transition-all border-0 d-inline-flex align-items-center justify-content-center ${posViewMode === 'table' ? 'btn-danger text-white shadow-xs' : 'text-secondary bg-transparent'
+                      }`}
                     style={{ width: '32px', height: '30px' }}
                     title="Table View"
                     aria-label="Table View"
@@ -2464,24 +2462,24 @@ export const Pos = () => {
                     };
 
                     return (
-                      <div 
-                        key={group.branchId} 
-                        className={`card rounded-4 border shadow-xs overflow-hidden ${isLockedOut ? 'opacity-50' : 'bg-white'}`} 
-                        style={{ 
+                      <div
+                        key={group.branchId}
+                        className={`card rounded-4 border shadow-xs overflow-hidden ${isLockedOut ? 'opacity-50' : 'bg-white'}`}
+                        style={{
                           borderColor: '#E2E8F0',
                           cursor: isLockedOut ? 'not-allowed' : 'default',
                           backgroundColor: isLockedOut ? '#F1F5F9' : '#FFFFFF'
                         }}
                       >
-                        <div 
+                        <div
                           className="card-header d-flex align-items-center justify-content-between p-3.5 user-select-none transition-all"
                           onClick={handleHeaderClick}
-                          style={{ 
-                            cursor: isLockedOut ? 'not-allowed' : 'pointer', 
-                            backgroundColor: isLockedOut ? '#E2E8F0' : '#F8FAFC' 
+                          style={{
+                            cursor: isLockedOut ? 'not-allowed' : 'pointer',
+                            backgroundColor: isLockedOut ? '#E2E8F0' : '#F8FAFC'
                           }}
                         >
-                            <div className="d-flex align-items-center gap-2.5">
+                          <div className="d-flex align-items-center gap-2.5">
                             <span className="text-secondary d-flex align-items-center" style={{ fontSize: '13px' }}>
                               {isExpanded ? '▾' : '▸'}
                             </span>
@@ -2561,11 +2559,10 @@ export const Pos = () => {
                                 <button
                                   type="button"
                                   onClick={() => setBranchSelectedCategory(prev => ({ ...prev, [group.branchId]: 'ALL' }))}
-                                  className={`btn cursor-pointer text-nowrap d-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold transition-all rounded-pill ${
-                                    (!branchSelectedCategory[group.branchId] || branchSelectedCategory[group.branchId] === 'ALL')
+                                  className={`btn cursor-pointer text-nowrap d-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold transition-all rounded-pill ${(!branchSelectedCategory[group.branchId] || branchSelectedCategory[group.branchId] === 'ALL')
                                       ? 'btn-danger text-white shadow-xs'
                                       : 'bg-white text-dark border shadow-xs'
-                                  }`}
+                                    }`}
                                   style={{
                                     fontSize: '12.5px',
                                     height: '34px',
@@ -2583,11 +2580,10 @@ export const Pos = () => {
                                       key={catGroup.name}
                                       type="button"
                                       onClick={() => setBranchSelectedCategory(prev => ({ ...prev, [group.branchId]: catGroup.name }))}
-                                      className={`btn cursor-pointer text-nowrap d-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold transition-all rounded-pill ${
-                                        isActive
+                                      className={`btn cursor-pointer text-nowrap d-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold transition-all rounded-pill ${isActive
                                           ? 'btn-danger text-white shadow-xs'
                                           : 'bg-white text-dark border shadow-xs'
-                                      }`}
+                                        }`}
                                       style={{
                                         fontSize: '12.5px',
                                         height: '34px',
@@ -2622,15 +2618,14 @@ export const Pos = () => {
                                   <div className="d-flex align-items-center gap-2 flex-wrap">
                                     <div className="d-flex align-items-center gap-1.5">
                                       <span className="small text-secondary fw-semibold me-1" style={{ fontSize: '12px' }}>Food type</span>
-                                      <div className="d-inline-flex align-items-center gap-1 p-1 bg-white rounded-pill border border-light-subtle shadow-xs">
+                                      <div className="d-inline-flex align-items-center gap-2.5 px-2 py-1 bg-white rounded-pill border border-light-subtle shadow-xs">
                                         <button
                                           type="button"
                                           onClick={() => setBranchFoodTypeFilter(prev => ({ ...prev, [group.branchId]: 'ALL' }))}
-                                          className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
-                                            (!branchFoodTypeFilter[group.branchId] || branchFoodTypeFilter[group.branchId] === 'ALL')
+                                          className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${(!branchFoodTypeFilter[group.branchId] || branchFoodTypeFilter[group.branchId] === 'ALL')
                                               ? 'btn-danger text-white shadow-xs'
                                               : 'btn-light text-secondary'
-                                          }`}
+                                            }`}
                                           style={{ width: '28px', height: '28px' }}
                                           title="All Food Types"
                                           aria-label="All Food Types"
@@ -2641,11 +2636,10 @@ export const Pos = () => {
                                           <button
                                             type="button"
                                             onClick={() => setBranchFoodTypeFilter(prev => ({ ...prev, [group.branchId]: 'VEG' }))}
-                                            className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
-                                              branchFoodTypeFilter[group.branchId] === 'VEG'
+                                            className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${branchFoodTypeFilter[group.branchId] === 'VEG'
                                                 ? 'btn-success text-white shadow-xs'
                                                 : 'btn-light text-secondary'
-                                            }`}
+                                              }`}
                                             style={{ width: '28px', height: '28px' }}
                                             title="Vegetarian"
                                             aria-label="Vegetarian"
@@ -2657,11 +2651,10 @@ export const Pos = () => {
                                           <button
                                             type="button"
                                             onClick={() => setBranchFoodTypeFilter(prev => ({ ...prev, [group.branchId]: 'NON_VEG' }))}
-                                            className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
-                                              branchFoodTypeFilter[group.branchId] === 'NON_VEG'
+                                            className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${branchFoodTypeFilter[group.branchId] === 'NON_VEG'
                                                 ? 'btn-danger text-white shadow-xs'
                                                 : 'btn-light text-secondary'
-                                            }`}
+                                              }`}
                                             style={{ width: '28px', height: '28px' }}
                                             title="Non-Vegetarian"
                                             aria-label="Non-Vegetarian"
@@ -2673,11 +2666,10 @@ export const Pos = () => {
                                           <button
                                             type="button"
                                             onClick={() => setBranchFoodTypeFilter(prev => ({ ...prev, [group.branchId]: 'VEGAN' }))}
-                                            className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
-                                              branchFoodTypeFilter[group.branchId] === 'VEGAN'
+                                            className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${branchFoodTypeFilter[group.branchId] === 'VEGAN'
                                                 ? 'btn-success text-white shadow-xs'
                                                 : 'btn-light text-secondary'
-                                            }`}
+                                              }`}
                                             style={{ width: '28px', height: '28px' }}
                                             title="Vegan"
                                             aria-label="Vegan"
@@ -2693,9 +2685,8 @@ export const Pos = () => {
                                       <button
                                         type="button"
                                         onClick={() => setPosViewMode('grid')}
-                                        className={`btn btn-sm rounded-pill p-0 fw-bold transition-all border-0 d-inline-flex align-items-center justify-content-center ${
-                                          posViewMode === 'grid' ? 'btn-danger text-white shadow-xs' : 'text-secondary bg-transparent'
-                                        }`}
+                                        className={`btn btn-sm rounded-pill p-0 fw-bold transition-all border-0 d-inline-flex align-items-center justify-content-center ${posViewMode === 'grid' ? 'btn-danger text-white shadow-xs' : 'text-secondary bg-transparent'
+                                          }`}
                                         style={{ width: '32px', height: '30px' }}
                                         title="Card View"
                                         aria-label="Card View"
@@ -2705,9 +2696,8 @@ export const Pos = () => {
                                       <button
                                         type="button"
                                         onClick={() => setPosViewMode('table')}
-                                        className={`btn btn-sm rounded-pill p-0 fw-bold transition-all border-0 d-inline-flex align-items-center justify-content-center ${
-                                          posViewMode === 'table' ? 'btn-danger text-white shadow-xs' : 'text-secondary bg-transparent'
-                                        }`}
+                                        className={`btn btn-sm rounded-pill p-0 fw-bold transition-all border-0 d-inline-flex align-items-center justify-content-center ${posViewMode === 'table' ? 'btn-danger text-white shadow-xs' : 'text-secondary bg-transparent'
+                                          }`}
                                         style={{ width: '32px', height: '30px' }}
                                         title="Table View"
                                         aria-label="Table View"
@@ -2818,8 +2808,8 @@ export const Pos = () => {
                   </div>
                   <h6 className="fw-bold text-dark mb-1">No Dishes Found</h6>
                   <p className="text-muted small mb-0">
-                    {dishes.length === 0 
-                      ? 'Please add dishes to this branch before continuing.' 
+                    {dishes.length === 0
+                      ? 'Please add dishes to this branch before continuing.'
                       : 'Try adjusting your category, food type, or search term.'}
                   </p>
                 </div>
@@ -2853,15 +2843,15 @@ export const Pos = () => {
           </div>
 
           {/* RIGHT COLUMN: Order Panel (~35%) */}
-          <div 
+          <div
             className={`pos-order-panel-container flex-column min-h-0 ${mobilePosTab !== 'order' ? 'd-none d-lg-flex' : 'd-flex'}`}
-            style={{ 
-              flex: isMobile ? '1 1 100%' : '0 0 35%', 
-              maxWidth: isMobile ? '100%' : '35%', 
-              width: isMobile ? '100%' : undefined 
+            style={{
+              flex: isMobile ? '1 1 100%' : '0 0 35%',
+              maxWidth: isMobile ? '100%' : '35%',
+              width: isMobile ? '100%' : undefined
             }}
           >
-            <div 
+            <div
               className="card border-0 shadow-sm d-flex flex-column h-100 overflow-hidden"
               style={{
                 borderRadius: '18px',
@@ -2871,7 +2861,7 @@ export const Pos = () => {
                 gap: '12px'
               }}
             >
-              
+
               {/* 1. Service Type Toggle: Dine-In vs Takeaway vs Self Service */}
               <div className="d-flex align-items-center gap-2">
                 <button
@@ -2934,14 +2924,14 @@ export const Pos = () => {
 
               {/* 2. Dining / Customer Selectors Row */}
               <div className="row g-2">
-                
+
                 {/* Select Table * (or Counter for Takeaway/Self Service) */}
                 <div className="col-6">
                   <label className="form-label mb-1 fw-bold text-dark" style={{ fontSize: '11.5px', color: '#1E293B' }}>
                     {orderType === 'DINE_IN' ? 'Select Table *' : 'Service Counter'}
                   </label>
                   {orderType === 'DINE_IN' ? (
-                    <div 
+                    <div
                       className="position-relative cursor-pointer"
                       onClick={() => setShowTablePicker(true)}
                     >
@@ -2999,7 +2989,7 @@ export const Pos = () => {
                       </div>
                     </div>
                   ) : orderType === 'SELF_SERVICE' ? (
-                    <div 
+                    <div
                       className="d-flex align-items-center gap-2 px-2.5 py-1.5 bg-light rounded-3 border border-light-subtle"
                       style={{ height: '38px', fontSize: '12px', color: '#475569' }}
                     >
@@ -3007,7 +2997,7 @@ export const Pos = () => {
                       <span className="fw-semibold text-truncate">Self Service (No Table)</span>
                     </div>
                   ) : (
-                    <div 
+                    <div
                       className="d-flex align-items-center gap-2 px-2.5 py-1.5 bg-light rounded-3 border border-light-subtle"
                       style={{ height: '38px', fontSize: '12px', color: '#475569' }}
                     >
@@ -3053,9 +3043,9 @@ export const Pos = () => {
                     <input
                       type="tel"
                       className="form-control form-control-sm border-light-subtle shadow-xs"
-                      style={{ 
-                        height: '38px', 
-                        borderRadius: '0 10px 10px 0', 
+                      style={{
+                        height: '38px',
+                        borderRadius: '0 10px 10px 0',
                         fontSize: '12.5px',
                         backgroundColor: parentOrder ? '#F1F5F9' : '#FFFFFF',
                         cursor: parentOrder ? 'not-allowed' : 'text'
@@ -3075,7 +3065,7 @@ export const Pos = () => {
               {/* 3. Apply Coupon Bar (Shown when customer phone exists; hidden when no mobile number) */}
               {Boolean(customerPhone && String(customerPhone).trim().length > 0) && (
                 <>
-                  <div 
+                  <div
                     className="d-flex flex-column gap-2 p-2.5 shadow-xs"
                     style={{
                       backgroundColor: '#FFF5F5',
@@ -3113,9 +3103,9 @@ export const Pos = () => {
                             -{formatCurrency(billSummary.couponDiscount)} OFF
                           </span>
                         </div>
-                        <button 
-                          type="button" 
-                          onClick={handleRemoveCoupon} 
+                        <button
+                          type="button"
+                          onClick={handleRemoveCoupon}
                           className="btn btn-sm btn-link p-0 text-danger border-0"
                           title="Remove coupon"
                         >
@@ -3187,17 +3177,19 @@ export const Pos = () => {
                       <p className="small mb-0 fw-bold text-dark" style={{ fontSize: '13px' }}>No dishes in order ticket.</p>
                       <p className="text-secondary small mb-0 mt-1" style={{ fontSize: '11.5px' }}>Select dishes from the menu to start order.</p>
                       {hasSavedCart && (
-                        <div className="mt-3">
-                          <button
-                            type="button"
+                        <p className="text-secondary small mb-0 mt-2" style={{ fontSize: '11.5px' }}>
+                          Saved order available —{' '}
+                          <span
+                            role="button"
+                            tabIndex={0}
                             onClick={handleContinueSavedCart}
-                            className="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fw-bold d-inline-flex align-items-center gap-1.5 shadow-xs"
-                            style={{ fontSize: '11.5px' }}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleContinueSavedCart(); }}
+                            className="text-decoration-underline fw-semibold text-dark"
+                            style={{ cursor: 'pointer' }}
                           >
-                            <FiRefreshCw size={12} />
-                            <span>Continue Saved Order</span>
-                          </button>
-                        </div>
+                            Continue Saved Order
+                          </span>
+                        </p>
                       )}
                     </div>
                   ) : (
@@ -3209,20 +3201,20 @@ export const Pos = () => {
                       const lineTotal = itemUnitPrice * item.quantity;
 
                       return (
-                        <div 
+                        <div
                           key={`${item.dish.id}-${idx}`}
                           className="d-flex align-items-center justify-content-between p-2 rounded-3 border border-light-subtle bg-white shadow-xs gap-2 flex-shrink-0"
                         >
                           {/* Info & Item Instructions (Thumbnail removed per Order Summary specs) */}
                           <div className="flex-grow-1 min-w-0 text-start">
-                            <div 
-                              className="fw-bold text-dark mb-1" 
-                              style={{ 
-                                fontSize: '12.5px', 
-                                wordBreak: 'break-word', 
-                                overflowWrap: 'anywhere', 
+                            <div
+                              className="fw-bold text-dark mb-1"
+                              style={{
+                                fontSize: '12.5px',
+                                wordBreak: 'break-word',
+                                overflowWrap: 'anywhere',
                                 whiteSpace: 'normal',
-                                lineHeight: '1.25' 
+                                lineHeight: '1.25'
                               }}
                             >
                               {item.dish.name}
@@ -3262,7 +3254,7 @@ export const Pos = () => {
                           {/* Controls Row: Stepper, Price & Delete with proper spacing */}
                           <div className="d-flex align-items-center gap-2.5 flex-shrink-0">
                             {/* Stepper (REQ-08: horizontal spacing & padding) */}
-                            <div 
+                            <div
                               className="d-flex align-items-center justify-content-between bg-white border px-2 py-0.5 shadow-xs flex-shrink-0 gap-1.5"
                               style={{ height: '32px', borderRadius: '16px', borderColor: '#CBD5E1', minWidth: '92px' }}
                             >
@@ -3290,8 +3282,8 @@ export const Pos = () => {
                             </div>
 
                             {/* Line Total with proper clearance */}
-                            <span 
-                              className="fw-bold text-dark text-nowrap text-end" 
+                            <span
+                              className="fw-bold text-dark text-nowrap text-end"
                               style={{ fontSize: '13.5px', minWidth: '60px' }}
                             >
                               {formatCurrency(lineTotal)}
@@ -3316,7 +3308,7 @@ export const Pos = () => {
               </div>
 
               {/* 5. Sticky Footer: Bill Summary & Action Buttons */}
-              <div 
+              <div
                 className="pos-order-footer d-flex flex-column gap-2 pt-2 border-top border-light-subtle flex-shrink-0"
                 style={{
                   backgroundColor: '#FFFFFF',
@@ -3349,7 +3341,7 @@ export const Pos = () => {
                 </div>
 
                 {/* Grand Total Banner */}
-                <div 
+                <div
                   className="d-flex align-items-center justify-content-between px-3 py-2 mt-0.5 shadow-xs"
                   style={{
                     backgroundColor: '#FEECEE',
@@ -3535,14 +3527,13 @@ export const Pos = () => {
                         type="button"
                         onClick={() => {
                           const current = (customizingItem.specialInstructions || '').trim();
-                          const updated = isSelected 
+                          const updated = isSelected
                             ? current.replace(preset, '').replace(/,\s*,/g, ',').trim()
                             : (current ? `${current}, ${preset}` : preset);
                           setCustomizingItem(prev => ({ ...prev, specialInstructions: updated }));
                         }}
-                        className={`btn btn-xs rounded-pill px-3 py-1.5 ${
-                          isSelected ? 'btn-danger text-white' : 'btn-outline-secondary border-light-subtle'
-                        }`}
+                        className={`btn btn-xs rounded-pill px-3 py-1.5 ${isSelected ? 'btn-danger text-white' : 'btn-outline-secondary border-light-subtle'
+                          }`}
                         style={{ fontSize: '11.5px' }}
                       >
                         {preset}
@@ -3561,52 +3552,51 @@ export const Pos = () => {
               </div>
 
               {/* Extra Ingredients & Toppings Options */}
-              {Array.isArray(customizingItem.dish.customizations) && 
-               customizingItem.dish.customizations.filter(c => c && c.is_active !== false && c.isActive !== false).length > 0 && (
-                <div className="mb-3">
-                  <label className="fw-bold text-dark small mb-1.5 d-block" style={{ fontSize: '12px' }}>
-                    Add Extra Ingredients & Toppings
-                  </label>
-                  <div className="d-flex flex-column gap-2">
-                    {customizingItem.dish.customizations
-                      .filter(opt => opt && opt.is_active !== false && opt.isActive !== false)
-                      .map((opt) => {
-                      const optPrice = Number(opt.extra_price ?? opt.price ?? 0);
-                      const isChecked = (customizingItem.selectedOptions || []).some(o => String(o.id) === String(opt.id));
+              {Array.isArray(customizingItem.dish.customizations) &&
+                customizingItem.dish.customizations.filter(c => c && c.is_active !== false && c.isActive !== false).length > 0 && (
+                  <div className="mb-3">
+                    <label className="fw-bold text-dark small mb-1.5 d-block" style={{ fontSize: '12px' }}>
+                      Add Extra Ingredients & Toppings
+                    </label>
+                    <div className="d-flex flex-column gap-2">
+                      {customizingItem.dish.customizations
+                        .filter(opt => opt && opt.is_active !== false && opt.isActive !== false)
+                        .map((opt) => {
+                          const optPrice = Number(opt.extra_price ?? opt.price ?? 0);
+                          const isChecked = (customizingItem.selectedOptions || []).some(o => String(o.id) === String(opt.id));
 
-                      return (
-                        <label
-                          key={opt.id}
-                          className={`p-2.5 rounded-3 border d-flex align-items-center justify-content-between cursor-pointer ${
-                            isChecked ? 'bg-danger-subtle border-danger' : 'bg-white border-light-subtle'
-                          }`}
-                          style={{ cursor: 'pointer' }}
-                        >
-                          <div className="d-flex align-items-center gap-2">
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={() => {
-                                setCustomizingItem(prev => {
-                                  const existing = prev.selectedOptions || [];
-                                  const alreadySelected = existing.some(o => String(o.id) === String(opt.id));
-                                  const updated = alreadySelected 
-                                    ? existing.filter(o => String(o.id) !== String(opt.id))
-                                    : [...existing, opt];
-                                  return { ...prev, selectedOptions: updated };
-                                });
-                              }}
-                              className="form-check-input mt-0"
-                            />
-                            <span className="small fw-semibold text-dark">{opt.name}</span>
-                          </div>
-                          <span className="fw-bold text-danger small">+{formatCurrency(optPrice)}</span>
-                        </label>
-                      );
-                    })}
+                          return (
+                            <label
+                              key={opt.id}
+                              className={`p-2.5 rounded-3 border d-flex align-items-center justify-content-between cursor-pointer ${isChecked ? 'bg-danger-subtle border-danger' : 'bg-white border-light-subtle'
+                                }`}
+                              style={{ cursor: 'pointer' }}
+                            >
+                              <div className="d-flex align-items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() => {
+                                    setCustomizingItem(prev => {
+                                      const existing = prev.selectedOptions || [];
+                                      const alreadySelected = existing.some(o => String(o.id) === String(opt.id));
+                                      const updated = alreadySelected
+                                        ? existing.filter(o => String(o.id) !== String(opt.id))
+                                        : [...existing, opt];
+                                      return { ...prev, selectedOptions: updated };
+                                    });
+                                  }}
+                                  className="form-check-input mt-0"
+                                />
+                                <span className="small fw-semibold text-dark">{opt.name}</span>
+                              </div>
+                              <span className="fw-bold text-danger small">+{formatCurrency(optPrice)}</span>
+                            </label>
+                          );
+                        })}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
               {/* Footer Actions */}
               <div className="pt-3 border-top d-flex align-items-center justify-content-end gap-2">
@@ -3785,9 +3775,8 @@ export const Pos = () => {
                           key={tab.key}
                           type="button"
                           onClick={() => setTableFilter(tab.key)}
-                          className={`btn btn-xs flex-grow-1 rounded-pill fw-semibold ${
-                            tableFilter === tab.key ? 'btn-white bg-white text-dark shadow-xs' : 'btn-link text-muted'
-                          }`}
+                          className={`btn btn-xs flex-grow-1 rounded-pill fw-semibold ${tableFilter === tab.key ? 'btn-white bg-white text-dark shadow-xs' : 'btn-link text-muted'
+                            }`}
                           style={{ fontSize: '11px', textDecoration: 'none' }}
                         >
                           {tab.label}
@@ -3827,16 +3816,15 @@ export const Pos = () => {
                                   if (isOccupied) return;
                                   handleSelectTable(table);
                                 }}
-                                className={`p-2 border text-center transition-all d-flex align-items-center justify-content-center ${
-                                  isOccupied 
+                                className={`p-2 border text-center transition-all d-flex align-items-center justify-content-center ${isOccupied
                                     ? 'opacity-75'
-                                    : isSelected 
-                                    ? 'shadow-sm cursor-pointer' 
-                                    : 'hover-shadow cursor-pointer'
-                                }`}
-                                style={{ 
+                                    : isSelected
+                                      ? 'shadow-sm cursor-pointer'
+                                      : 'hover-shadow cursor-pointer'
+                                  }`}
+                                style={{
                                   aspectRatio: '1 / 1',
-                                  cursor: isOccupied ? 'not-allowed' : 'pointer', 
+                                  cursor: isOccupied ? 'not-allowed' : 'pointer',
                                   borderRadius: '10px',
                                   backgroundColor: isOccupied ? '#FEF2F2' : isSelected ? '#DCFCE7' : '#FFFFFF',
                                   border: isOccupied ? '1.5px solid #FECACA' : isSelected ? '2px solid #16A34A' : '1px solid #E2E8F0',
@@ -3888,7 +3876,7 @@ export const Pos = () => {
                 <div className="d-flex flex-column gap-2 overflow-auto" style={{ maxHeight: '350px' }}>
                   {(() => {
                     // Check if higher-tier coupon (min >= 500) qualifies
-                    const hasEligibleHigherTier = coupons.some(cp => 
+                    const hasEligibleHigherTier = coupons.some(cp =>
                       Number(cp.minOrderValue || cp.minimum_order_amount || 0) >= 500 &&
                       billSummary.merchandise >= Number(cp.minOrderValue || cp.minimum_order_amount || 0) &&
                       (cp.status === 'Active' || cp.is_active !== false)
@@ -3900,20 +3888,19 @@ export const Pos = () => {
                       const isLowerTierDisabled = hasEligibleHigherTier && minVal < 500;
                       const isEligible = meetsMin && !isLowerTierDisabled && (c.status === 'Active' || c.is_active !== false);
                       const isApplied = Boolean(
-                        appliedCoupon && 
+                        appliedCoupon &&
                         String(appliedCoupon.code || '').trim().toUpperCase() === String(c.code || '').trim().toUpperCase()
                       );
 
                       return (
-                        <div 
+                        <div
                           key={c.code}
-                          className={`p-3 rounded-3 border d-flex align-items-center justify-content-between gap-3 ${
-                            isApplied
+                          className={`p-3 rounded-3 border d-flex align-items-center justify-content-between gap-3 ${isApplied
                               ? 'bg-white border-success shadow-xs'
-                              : isEligible 
-                                ? 'bg-white border-light-subtle' 
+                              : isEligible
+                                ? 'bg-white border-light-subtle'
                                 : 'bg-light border-light-subtle opacity-75'
-                          }`}
+                            }`}
                         >
                           <div>
                             <div className="d-flex align-items-center gap-2">
@@ -3921,21 +3908,21 @@ export const Pos = () => {
                                 {c.code}
                               </span>
                               <span className="fw-bold text-dark small">
-                                {c.type === 'percentage' || c.discount_type === 'PERCENTAGE' 
+                                {c.type === 'percentage' || c.discount_type === 'PERCENTAGE'
                                   ? `${c.discount || c.discount_value}% OFF`
                                   : `Flat ₹${c.discount || c.discount_value} OFF`}
                               </span>
                             </div>
                             <p className="text-secondary small mb-0 mt-1" style={{ fontSize: '11px' }}>
-                              {isLowerTierDisabled 
+                              {isLowerTierDisabled
                                 ? 'Disabled: A higher-value coupon is eligible for this order.'
                                 : (c.description || `Applicable on orders above ${formatCurrency(minVal)}`)}
                             </p>
                           </div>
 
                           {isApplied ? (
-                            <span 
-                              className="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 fw-bold flex-shrink-0" 
+                            <span
+                              className="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 fw-bold flex-shrink-0"
                               style={{ fontSize: '11.5px' }}
                             >
                               Applied
@@ -3971,7 +3958,7 @@ export const Pos = () => {
           </Modal>
         )}
 
-                {/* Universal Two-Section Payment Modal */}
+        {/* Universal Two-Section Payment Modal */}
         {showPaymentModal && (
           <PaymentModal
             isOpen={showPaymentModal}
@@ -4113,7 +4100,7 @@ export const Pos = () => {
 
         {/* Floating Mobile Cart Bar (when dishes tab is active and cart has items) */}
         {isMobile && mobilePosTab === 'menu' && cartItems.length > 0 && (
-          <div 
+          <div
             className="d-lg-none position-fixed bottom-0 start-0 end-0 p-2.5 bg-white border-top shadow-lg"
             style={{ zIndex: 1020 }}
           >

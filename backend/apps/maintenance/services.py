@@ -508,6 +508,35 @@ def reset_application_data(user, password, confirmation, token):
     except Exception:
         logger.exception("Application reset failed")
         raise MaintenanceError("The reset could not be completed. Application data was not removed.", 500)
+
+    # Reset DB sequences / AUTO_INCREMENT counters and caches so fresh setup starts from 1 (BR001, EMP0001, #1, T01)
+    try:
+        cache.clear()
+        table_names = [
+            "branches", "dining_tables", "table_views", "categories", "foods", "food_images",
+            "customization_options", "dish_discounts", "inventory_items", "stock_transactions",
+            "coupons", "coupon_redemptions", "carts", "cart_items", "orders", "order_items",
+            "order_status_history", "payments", "invoices", "refunds", "audit_logs",
+            "otp_requests", "employees", "users",
+        ]
+        with connection.cursor() as cur:
+            if connection.vendor == "mysql":
+                for tbl in table_names:
+                    try:
+                        cur.execute(f"SELECT COALESCE(MAX(id), 0) + 1 FROM `{tbl}`")
+                        next_id = int(cur.fetchone()[0] or 1)
+                        cur.execute(f"ALTER TABLE `{tbl}` AUTO_INCREMENT = %s", [next_id])
+                    except Exception:
+                        pass
+            elif connection.vendor == "sqlite":
+                for tbl in table_names:
+                    try:
+                        cur.execute("DELETE FROM sqlite_sequence WHERE name = ?", [tbl])
+                    except Exception:
+                        pass
+    except Exception:
+        logger.warning("Could not reset all database sequences after application reset", exc_info=True)
+
     status = setup_status()
     return {
         "reset": True,

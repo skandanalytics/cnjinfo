@@ -505,8 +505,8 @@ export const OrderDetailsModal = ({
             <button
               type="button"
               onClick={() => onContinueOrder(currentOrder)}
-              className="btn btn-danger fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-3.5 shadow-xs"
-              style={{ height: '38px', fontSize: '13px', gap: '8px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
+              className="btn btn-danger fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-3.5 shadow-xs w-100 w-sm-auto"
+              style={{ minHeight: '38px', fontSize: '13px', gap: '8px', backgroundColor: '#F20D2D', borderColor: '#F20D2D', whiteSpace: 'nowrap' }}
             >
               <TakeOrderIcon size={16} />
               <span>Continue Order</span>
@@ -744,9 +744,9 @@ export const OrderDetailsModal = ({
             )}
           </div>
 
-          <div className="d-flex align-items-center justify-content-between my-3 pt-2.5 border-top">
+          <div className="d-flex align-items-center justify-content-between mt-4 mb-3 pt-3.5 border-top">
             <h6 className="fw-bold text-dark mb-0">Invoice calculations</h6>
-            <div className="d-flex align-items-center gap-2">
+            <div className="d-flex align-items-center gap-2.5">
               {hasAppliedCoupon && (
                 <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1" style={{ fontSize: '11px', margin: '2px 0' }}>
                   {appliedCouponsList.length > 1 ? `${appliedCouponsList.length} Coupons Applied` : 'Coupon Applied'}

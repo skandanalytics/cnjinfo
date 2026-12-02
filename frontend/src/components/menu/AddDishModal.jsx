@@ -499,7 +499,7 @@ export const AddDishModal = ({
             />
 
             <div className="row g-2">
-              <div className="col-6">
+              <div className="col-12 col-sm-6">
                 <Select 
                   label="Category"
                   options={loadingCategories ? [{ value: '', label: 'Loading categories...', disabled: true }] : categories}
@@ -516,7 +516,7 @@ export const AddDishModal = ({
                   <div className="text-muted small mt-n2 mb-2">Create a category in Menu Management first.</div>
                 )}
               </div>
-              <div className="col-6">
+              <div className="col-12 col-sm-6">
                 <Select 
                   label="Food Type"
                   options={foodTypes}

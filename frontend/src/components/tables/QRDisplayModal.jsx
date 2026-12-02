@@ -206,18 +206,20 @@ export const QRDisplayModal = ({
       {qrRecord && (
         <Button
           variant="outline"
+          size="sm"
           onClick={handleToggleStatus}
           disabled={updating || isActive === null}
-          className="d-flex align-items-center gap-1.5 rounded-pill px-3 fw-bold"
+          className="d-inline-flex align-items-center gap-2 rounded-pill px-2.5 py-1 fw-semibold"
+          style={{ fontSize: '12px' }}
         >
           {updating ? (
-            <span className="spinner-border spinner-border-sm text-primary me-1" role="status" aria-hidden="true" style={{ width: '14px', height: '14px', borderWidth: '2px' }} />
+            <span className="spinner-border spinner-border-sm text-primary me-1" role="status" aria-hidden="true" style={{ width: '12px', height: '12px', borderWidth: '2px' }} />
           ) : isActive ? (
-            <FiToggleRight className="text-success fs-5" />
+            <FiToggleRight className="text-success" size={16} />
           ) : (
-            <FiToggleLeft className="text-secondary fs-5" />
+            <FiToggleLeft className="text-secondary" size={16} />
           )}
-          {updating ? (isActive ? 'Disabling QR...' : 'Enabling QR...') : (isActive ? 'Disable QR' : 'Enable QR')}
+          <span>{updating ? (isActive ? 'Disabling QR...' : 'Enabling QR...') : (isActive ? 'Disable QR' : 'Enable QR')}</span>
         </Button>
       )}
       {isActive && qrCode && (

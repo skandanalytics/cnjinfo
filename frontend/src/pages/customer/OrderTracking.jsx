@@ -559,21 +559,9 @@ export const OrderTracking = () => {
                   <span>View E-Bill</span>
                 </button>
 
-                {/* Unpaid Order Actions: Proceed to Bill and Order Again */}
+                {/* Unpaid Order Actions: Order Again */}
                 {!isPaid && (
                   <>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const targetId = order.id || orderId;
-                        navigate(`/customer/payment?order=${targetId}`);
-                      }}
-                      className="btn btn-danger w-100 py-2.5 fw-bold rounded-pill shadow-xs d-flex align-items-center justify-content-center gap-2 text-white"
-                      style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D', fontSize: '13px' }}
-                    >
-                      <span>Proceed to Pay</span>
-                    </button>
-
                     <button
                       type="button"
                       onClick={async () => {

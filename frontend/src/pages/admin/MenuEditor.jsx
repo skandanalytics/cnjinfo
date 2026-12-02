@@ -707,7 +707,7 @@ export const MenuEditor = () => {
 
             <div className="d-flex align-items-center gap-2 flex-wrap">
               {/* Food Type Buttons (Icon Only, Checkbox Toggle) */}
-              <div className="d-inline-flex align-items-center gap-1.5 p-1 bg-light rounded-pill border border-light-subtle">
+              <div className="d-inline-flex align-items-center gap-2.5 px-2 py-1 bg-light rounded-pill border border-light-subtle">
                 <button
                   type="button"
                   onClick={() => setSelectedFoodTypes([])}
@@ -933,7 +933,7 @@ export const MenuEditor = () => {
                         </div>
 
                         {/* Food Type Buttons (Icon Only, Checkbox Toggle) */}
-                        <div className="d-inline-flex align-items-center gap-1.5 p-1 bg-light rounded-pill border border-light-subtle">
+                        <div className="d-inline-flex align-items-center gap-2.5 px-2 py-1 bg-light rounded-pill border border-light-subtle">
                           <button
                             type="button"
                             onClick={() => setBranchFoodTypes(prev => ({ ...prev, [b.id]: [] }))}

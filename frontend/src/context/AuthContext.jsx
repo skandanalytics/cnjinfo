@@ -296,13 +296,13 @@ export const AuthProvider = ({ children }) => {
         'foodie_last_placed_order', 'foodie_last_order_items', 'foodie_all_placed_orders',
         'foodie_parent_order_id', 'foodie_order_status_overrides', 'foodie_order_status_timestamps',
         'foodie_guest_order_ids', 'foodie_deleted_order_ids',
-        'foodie_guest_token', 'foodie_guest_cart', 'foodie_guest_cart_temp', 'foodie_guest_cart_unmerged',
+        'foodie_guest_session', 'foodie_guest_token', 'foodie_guest_cart', 'foodie_guest_cart_temp', 'foodie_guest_cart_unmerged',
         'foodie_cart', 'foodie_selected_table', 'foodie_table_number', 'foodie_table',
-        'foodie_last_dine_in_table', 'foodie_table_qr', 'foodie_branch_source',
+        'foodie_last_dine_in_table', 'foodie_table_qr', 'foodie_branch_source', 'foodie_public_branch',
         'foodie_table_occupied_by_other', 'foodie_table_session_owner',
-        'foodie_order_type', 'foodie_cached_server_cart',
-        'foodie_selected_payment_method', 'foodie_applied_coupon', 'foodie_coupon_code',
-        'foodie_order_id', 'foodie_checkout_key', 'foodie_guest_registered', 'foodie_customer_jwt'
+        'foodie_order_type', 'foodie_order_tracking', 'foodie_cached_server_cart',
+        'foodie_selected_payment_method', 'foodie_applied_coupon', 'foodie_coupon', 'foodie_coupon_code',
+        'foodie_checkout', 'foodie_order_id', 'foodie_checkout_key', 'foodie_guest_registered', 'foodie_customer_jwt'
       ];
       customerKeys.forEach(k => {
         sessionStorage.removeItem(k);
