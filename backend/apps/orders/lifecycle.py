@@ -453,7 +453,7 @@ def is_continuation_eligible(order):
         # Recorded successful payments check across entire dining session
         from apps.payments.models import Payment
         session_orders = [root] + list(root.continuations.all()) if getattr(root, 'pk', None) else [root]
-        if Payment.objects.filter(order__in=session_orders, status=Payment.Status.SUCCESS).exists():
+        if Payment.objects.filter(order__in=session_orders, status__in=[Payment.Status.SUCCESS, "CAPTURED"]).exists():
             return False
 
         # 5. Final Bill Generated = FALSE & Invoice Locked = FALSE
@@ -508,7 +508,8 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
                 root = Order.objects.select_for_update().get(pk=root.id)
             if not is_continuation_eligible(root) or not is_continuation_eligible(parent_order):
                 from apps.billing.models import Invoice
-                if Invoice.objects.filter(order=root).exists() and root.status not in (Order.Status.COMPLETED, Order.Status.CANCELLED):
+                is_paid_session = str(root.payment_status or "").upper() in ("PAID", "COUNTER_PAID", "REFUNDED")
+                if not is_paid_session and Invoice.objects.filter(order=root).exists() and root.status not in (Order.Status.COMPLETED, Order.Status.CANCELLED):
                     raise OrderError("This dining session has ended and cannot be continued.", "continuation_closed", 400)
                 parent_order = None
                 continuation_idx = 0
@@ -740,7 +741,8 @@ def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=
                 root = Order.objects.select_for_update().get(pk=root.id)
             if not is_continuation_eligible(root) or not is_continuation_eligible(parent_order):
                 from apps.billing.models import Invoice
-                if Invoice.objects.filter(order=root).exists() and root.status not in (Order.Status.COMPLETED, Order.Status.CANCELLED):
+                is_paid_session = str(root.payment_status or "").upper() in ("PAID", "COUNTER_PAID", "REFUNDED")
+                if not is_paid_session and Invoice.objects.filter(order=root).exists() and root.status not in (Order.Status.COMPLETED, Order.Status.CANCELLED):
                     raise OrderError("This dining session has ended and cannot be continued.", "continuation_closed", 400)
                 parent_order = None
                 continuation_idx = 0

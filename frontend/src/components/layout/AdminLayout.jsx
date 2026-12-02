@@ -127,6 +127,15 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
     }
   }, [notifications]);
 
+  // Auto-dismiss live order notification toast after 5 seconds
+  useEffect(() => {
+    if (!toastOrder) return;
+    const timer = setTimeout(() => {
+      setToastOrder(null);
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [toastOrder]);
+
   const handleLogout = () => {
     setShowProfileDropdown(false);
     logout({ scope: 'staff' });

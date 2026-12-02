@@ -18,7 +18,6 @@ class OrderEventsConsumer(AsyncJsonWebsocketConsumer):
         self.user = user
         groups = await self._groups_for(user) if user else []
         if not groups:
-            await self.accept()
             await self.close(code=4401)
             return
         self.groups = groups

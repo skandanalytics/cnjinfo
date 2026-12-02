@@ -509,7 +509,7 @@ export const Offers = () => {
                                 <span className="small text-muted" style={{ fontSize: '11px' }}>{(dish.foodType || dish.type || 'veg').toUpperCase()}</span>
                                 <span className="small text-muted" style={{ fontSize: '11px' }}>•</span>
                                 <span className="small text-muted" style={{ fontSize: '11px' }}>
-                                  Branch: {dish.branch_name || branches?.find(b => String(b.id) === String(dish.branch))?.name || (dish.branch ? `Branch #${dish.branch}` : 'KB Headquarters')}
+                                  Branch: {dish.branch_name || branches?.find(b => String(b.id) === String(dish.branch))?.name || (dish.branch ? `Branch #${dish.branch}` : (branches?.find(b => b.is_primary || b.isMainBranch)?.name || branches?.[0]?.name || 'Unassigned Branch'))}
                                 </span>
                               </div>
                             </div>
@@ -613,7 +613,7 @@ export const Offers = () => {
                         <td className={`font-monospace ${isInactive ? 'text-secondary fw-semibold' : 'fw-bold text-dark'}`} style={{ opacity: isInactive ? 0.65 : 1 }}>
                           <div>{c.code}</div>
                           <div className="small text-muted fw-normal font-sans" style={{ fontSize: '11px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
-                            Branch: {c.branch_name || c.branchName || branches?.find(b => String(b.id) === String(c.branch))?.name || (c.branch ? `Branch #${c.branch}` : 'Branch B')}
+                            Branch: {c.branch_name || c.branchName || branches?.find(b => String(b.id) === String(c.branch))?.name || (c.branch ? `Branch #${c.branch}` : 'All Branches')}
                           </div>
                         </td>
                         <td className={isInactive ? 'text-muted' : ''} style={{ opacity: isInactive ? 0.65 : 1 }}>

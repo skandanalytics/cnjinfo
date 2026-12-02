@@ -1,0 +1,101 @@
+[2026-12-02 03:43:05,851] ERROR [django.request:253] Internal Server Error: /api/auth/otp/send/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 52, in post
+    code = otp.send_otp(phone, ip=client_ip(request))
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 54, in send_otp
+    provider = get_provider()  # raises ImproperlyConfigured if misconfigured (never silently bypasses)
+  File "D:\curser\foodie-push\backend\apps\accounts\sms.py", line 105, in get_provider
+    raise ImproperlyConfigured("OTP_PROVIDER=console is development-only and cannot be used when DEBUG is off.")
+django.core.exceptions.ImproperlyConfigured: OTP_PROVIDER=console is development-only and cannot be used when DEBUG is off.
+[2026-12-02 03:44:01,824] ERROR [django.request:253] Internal Server Error: /api/auth/otp/send/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 52, in post
+    code = otp.send_otp(phone, ip=client_ip(request))
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 54, in send_otp
+    provider = get_provider()  # raises ImproperlyConfigured if misconfigured (never silently bypasses)
+  File "D:\curser\foodie-push\backend\apps\accounts\sms.py", line 105, in get_provider
+    raise ImproperlyConfigured("OTP_PROVIDER=console is development-only and cannot be used when DEBUG is off.")
+django.core.exceptions.ImproperlyConfigured: OTP_PROVIDER=console is development-only and cannot be used when DEBUG is off.
+[2026-12-02 03:44:40,977] ERROR [django.request:253] Internal Server Error: /api/orders/254/transition/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\orders\api.py", line 564, in post
+    from apps.accounts.permissions import is_admin_level
+ImportError: cannot import name 'is_admin_level' from 'apps.accounts.permissions' (D:\curser\foodie-push\backend\apps\accounts\permissions.py)
+[2026-12-02 03:44:41,605] ERROR [django.request:253] Internal Server Error: /api/orders/255/transition/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\orders\api.py", line 564, in post
+    from apps.accounts.permissions import is_admin_level
+ImportError: cannot import name 'is_admin_level' from 'apps.accounts.permissions' (D:\curser\foodie-push\backend\apps\accounts\permissions.py)
+[2026-12-02 03:44:50,372] ERROR [django.request:253] Service Unavailable: /api/orders/267/pay/

@@ -297,9 +297,11 @@ class QRResolveView(APIView):
 
             if active_orders:
                 for ao in active_orders:
-                    if guest_token and getattr(ao, "guest_token", None) and str(ao.guest_token) == guest_token:
-                        is_session_owner = True
-                        break
+                    if guest_token and len(guest_token) >= 20 and getattr(ao, "guest_token", None):
+                        from apps.carts.services import hash_token
+                        if str(ao.guest_token) == hash_token(guest_token):
+                            is_session_owner = True
+                            break
                     if req_user and getattr(req_user, "is_authenticated", False):
                         if ao.customer_id and ao.customer_id == req_user.id:
                             is_session_owner = True

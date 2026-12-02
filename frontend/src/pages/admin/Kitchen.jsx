@@ -302,7 +302,7 @@ export const Kitchen = () => {
   const getBranchLabel = (ord) => {
     const bId = ord.branchId ?? ord.branch_id ?? ord.branch;
     const found = (branches || []).find(b => String(b.id) === String(bId));
-    return found?.name || ord.branchName || ord.branch_name || (bId ? `Branch #${bId}` : 'Branch C');
+    return found?.name || ord.branchName || ord.branch_name || (bId ? `Branch #${bId}` : (branches?.find(b => b.is_primary || b.isMainBranch)?.name || branches?.[0]?.name || 'Unassigned Branch'));
   };
 
   // Kitchen queue order (FIFO line-up per stage):

@@ -64,7 +64,7 @@ export const Payment = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const existingOrderId = searchParams.get('order') || location.state?.orderId;
-  const { submitOrder } = useCart();
+  const { submitOrder, cartItems: ctxCartItems } = useCart();
   const { user } = useAuth();
 
   const [existingOrder, setExistingOrder] = useState(null);
@@ -190,27 +190,49 @@ export const Payment = () => {
     tableInfo = cartReview.cart.table;
   }
 
-  // Fallback for guest or when cartReview is null (Bug 16)
-  if (!pricing || !pricing.total_amount) {
+  // Fallback for guest or when cartReview is null or returns "0.00" (Phase 1 Bug 5)
+  if (!pricing || !(Number(pricing.total_amount) > 0)) {
     try {
-      const rawStored = sessionStorage.getItem('foodie_cart') || localStorage.getItem('foodie_cart') || sessionStorage.getItem('foodie_guest_cart');
-      const storedItems = rawStored ? JSON.parse(rawStored) : [];
-      if (Array.isArray(storedItems) && storedItems.length > 0) {
+      const rawStored = sessionStorage.getItem('foodie_cart') || localStorage.getItem('foodie_cart') || sessionStorage.getItem('foodie_guest_cart') || localStorage.getItem('foodie_guest_cart');
+      const parsedStored = rawStored ? JSON.parse(rawStored) : [];
+      const storedItems = (Array.isArray(ctxCartItems) && ctxCartItems.length > 0)
+        ? ctxCartItems
+        : (Array.isArray(parsedStored) ? parsedStored : []);
+      if (storedItems.length > 0) {
         items = storedItems;
         const subtotal = storedItems.reduce((acc, it) => {
-          const pr = Number(it.price || it.final_price || it.line_total || it.unitPrice || 0);
+          const baseUnit = Number(
+            it.dish?.sellingPrice ??
+            it.dish?.discountPrice ??
+            it.dish?.price ??
+            it.sellingPrice ??
+            it.price ??
+            it.final_price ??
+            it.unitPrice ??
+            it.originalPrice ??
+            0
+          );
+          const optsList = it.options || it.customizations || it.modifiers || it.addons || it.extras || [];
+          const optsPerUnit = Array.isArray(optsList)
+            ? optsList.reduce((s, o) => s + Number(o?.extra_price ?? o?.price ?? 0), 0)
+            : 0;
+          const customTotal = Number(it.customizationTotal ?? it.customization_total ?? optsPerUnit);
           const q = Number(it.quantity || it.qty || 1);
-          return acc + (pr * q);
+          const lineFallback = Number(it.line_total || it.lineTotal || 0);
+          const itemSum = (baseUnit + customTotal) > 0 ? ((baseUnit + customTotal) * q) : lineFallback;
+          return acc + itemSum;
         }, 0);
         const gst = Math.round(subtotal * 0.05 * 100) / 100;
-        const tot = subtotal + gst;
-        pricing = {
-          items_subtotal: subtotal,
-          taxable_amount: subtotal,
-          gst_rate: 5,
-          gst_amount: gst,
-          total_amount: tot
-        };
+        const tot = Math.round((subtotal + gst) * 100) / 100;
+        if (tot > 0) {
+          pricing = {
+            items_subtotal: subtotal,
+            taxable_amount: subtotal,
+            gst_rate: 5,
+            gst_amount: gst,
+            total_amount: tot
+          };
+        }
       }
     } catch (e) {
       console.warn('Fallback cart calculation error:', e);

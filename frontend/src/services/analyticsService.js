@@ -345,11 +345,16 @@ export const analyticsService = {
         foodImg = dishImages[key];
       }
 
+      const branchId = foodObj?.branch?.id ?? foodObj?.branch_id ?? foodObj?.branchId ?? foodObj?.branch ?? null;
+      const branchName = foodObj?.branch_name || foodObj?.branchName || '';
+
       return {
         id: isNaN(foodId) ? key : foodId,
         name: name,
         count: dishCounts[key],
-        image: foodImg || ''
+        image: foodImg || '',
+        branchId,
+        branchName,
       };
     });
 

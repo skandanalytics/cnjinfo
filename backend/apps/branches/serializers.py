@@ -1,4 +1,5 @@
 import re
+import re
 from django.db import transaction
 from rest_framework import serializers
 
@@ -60,9 +61,26 @@ class BranchSerializer(serializers.ModelSerializer):
         if not value:
             return value
         try:
-            return normalize_phone(value)
+            normalized = normalize_phone(value)
         except ValueError as exc:
             raise serializers.ValidationError(str(exc))
+        qs = Branch.objects.filter(contact_number=normalized)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("Phone number already exists.")
+        return normalized
+
+    def validate_email(self, value):
+        val = (value or "").strip()
+        if not val:
+            return ""
+        qs = Branch.objects.filter(email__iexact=val)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("Email already exists.")
+        return val
 
     def validate_name(self, value):
         val = value.strip()
@@ -70,8 +88,8 @@ class BranchSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Branch name is required.")
         if len(val) > 30:
             raise serializers.ValidationError("Branch name cannot exceed 30 characters.")
-        if any(ch.isdigit() for ch in val):
-            raise serializers.ValidationError("Branch name cannot contain numbers.")
+        if not re.fullmatch(r"[A-Za-z0-9 ]+", val):
+            raise serializers.ValidationError("Branch name can only contain letters, numbers, and spaces.")
         qs = Branch.objects.filter(name__iexact=val)
         if self.instance:
             qs = qs.exclude(pk=self.instance.pk)
@@ -188,6 +206,17 @@ class TableSerializer(BranchBoundSerializerMixin, serializers.ModelSerializer):
             root = any_active.parent_order or any_active
             if is_continuation_eligible(root):
                 return root
+
+        # 3. If table is still OCCUPIED (proceeded to bill / completed, awaiting table clean),
+        # return the latest completed root session order so staff can view invoice/details.
+        if obj.status == DiningTable.Status.OCCUPIED:
+            completed_root = Order.objects.filter(
+                table=obj,
+                parent_order__isnull=True,
+                status=Order.Status.COMPLETED,
+            ).order_by("-id").first()
+            if completed_root:
+                return completed_root
 
         return None
 

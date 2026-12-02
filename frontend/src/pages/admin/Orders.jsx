@@ -626,8 +626,10 @@ export const Orders = () => {
   const rootOrders = React.useMemo(() => {
     const parents = (orders || []).filter((o) => !isSuborder(o));
     return parents.sort((a, b) => {
-      const serialA = Number(parentSerialMap.get(String(a.id)) || a.id);
-      const serialB = Number(parentSerialMap.get(String(b.id)) || b.id);
+      const rawA = String(parentSerialMap.get(String(a.id)) || a.id).replace(/\D/g, '');
+      const rawB = String(parentSerialMap.get(String(b.id)) || b.id).replace(/\D/g, '');
+      const serialA = rawA ? parseInt(rawA, 10) : Number(a.id);
+      const serialB = rawB ? parseInt(rawB, 10) : Number(b.id);
       if (!isNaN(serialA) && !isNaN(serialB) && serialA !== serialB) {
         return serialB - serialA; // Descending: #114, #113, #112, #111, #110
       }
@@ -1009,7 +1011,7 @@ export const Orders = () => {
                               )}
                             </div>
                             <span className="text-muted fw-normal ps-4 small font-sans" style={{ fontSize: '11px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
-                              Branch: {order.branchName || order.branch_name || (order.branchId || order.branch ? `Branch #${order.branchId || order.branch}` : 'KB Headquarters')}
+                              Branch: {order.branchName || order.branch_name || branches?.find(b => String(b.id) === String(order.branchId || order.branch))?.name || (order.branchId || order.branch ? `Branch #${order.branchId || order.branch}` : (branches?.find(b => b.is_primary || b.isMainBranch)?.name || branches?.[0]?.name || 'Unassigned Branch'))}
                             </span>
                           </div>
                         </td>

@@ -316,8 +316,12 @@ export const Pos = () => {
         setBranches(Array.isArray(branchList) ? branchList : []);
         
         let branchId = null;
+        const urlBranch = searchParams.get('branch');
+        const isContinueUrl = searchParams.get('continue') === '1' || Boolean(urlBranch && searchParams.get('order'));
         if (user?.role === 'employee' && user?.branchId) {
           branchId = Number(user.branchId);
+        } else if (isContinueUrl && urlBranch && urlBranch !== 'ALL') {
+          branchId = Number(urlBranch);
         } else {
           const currentGlobal = globalBranch || (typeof window !== 'undefined' ? localStorage.getItem('foodie_admin_selected_branch') : null) || 'ALL';
           branchId = currentGlobal === 'ALL' ? 'ALL' : Number(currentGlobal);
@@ -334,13 +338,22 @@ export const Pos = () => {
   // Synchronize POS working branch when Super Admin switches global branch context
   useEffect(() => {
     if (user?.role === 'employee' && user?.branchId) return;
+    const urlBranch = searchParams.get('branch');
+    const isContinueUrl = searchParams.get('continue') === '1' || Boolean(urlBranch && searchParams.get('order'));
+    if (isContinueUrl && urlBranch && urlBranch !== 'ALL') {
+      const urlVal = Number(urlBranch);
+      if (urlVal !== selectedBranchId) {
+        setSelectedBranchId(urlVal);
+      }
+      return;
+    }
     if (globalBranch) {
       const nextVal = globalBranch === 'ALL' ? 'ALL' : Number(globalBranch);
       if (nextVal !== selectedBranchId) {
         setSelectedBranchId(nextVal);
       }
     }
-  }, [globalBranch, user?.role, user?.branchId, selectedBranchId]);
+  }, [globalBranch, user?.role, user?.branchId, selectedBranchId, searchParams]);
 
   useEffect(() => {
     const handleBranchSync = async (e) => {
@@ -578,17 +591,20 @@ export const Pos = () => {
         : [];
       setTables(filteredTables);
 
-      // Restore saved table from sessionStorage if available
-      try {
-        const stored = sessionStorage.getItem('foodie_pos_cart');
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (parsed?.tableId) {
-            const matched = filteredTables.find(t => String(t.id) === String(parsed.tableId));
-            if (matched) setSelectedTable(matched);
+      // Auto-select table from URL query param first (canonical source), or restore from sessionStorage only if no URL table & no live selection
+      const queryTableId = searchParams.get('table');
+      if (!queryTableId) {
+        try {
+          const stored = sessionStorage.getItem('foodie_pos_cart');
+          if (stored) {
+            const parsed = JSON.parse(stored);
+            if (parsed?.tableId) {
+              const matched = filteredTables.find(t => String(t.id) === String(parsed.tableId));
+              if (matched) setSelectedTable(prev => prev || matched);
+            }
           }
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
       const rawDishes = Array.isArray(dishList) ? dishList : [];
       const seenDishIds = new Set();
       const dedupedDishes = [];
@@ -608,8 +624,7 @@ export const Pos = () => {
 
       setCoupons(Array.isArray(couponList) ? couponList : []);
 
-      // Auto-select table from URL query param if present
-      const queryTableId = searchParams.get('table');
+      // Auto-select table from URL query param if present (strict table.id === table.id)
       if (queryTableId) {
         const found = filteredTables.find(t => String(t.id) === String(queryTableId));
         if (found) {
@@ -624,7 +639,8 @@ export const Pos = () => {
           } else if (isContinue && activeOrderId) {
             staffJson(`/orders/${activeOrderId}/`).then((ord) => {
               if (ord) {
-                const isPaid = ord.payment_status === 'PAID' || ord.paymentStatus === 'PAID' || ord.is_paid;
+                const paySt = String(ord.payment_status || ord.paymentStatus || '').toUpperCase();
+                const isPaid = ['PAID', 'COUNTER_PAID', 'REFUNDED'].includes(paySt) || Boolean(ord.is_paid);
                 const rawStatus = String(ord.status || '').toUpperCase();
                 if (rawStatus === 'COMPLETED' || rawStatus === 'CANCELLED' || isPaid) {
                   window.alert('This order has proceeded to bill or is paid and cannot be continued.');
@@ -702,8 +718,7 @@ export const Pos = () => {
     if (!tables || tables.length === 0 || (!isContinue && !isTrack)) return;
 
     if (queryTableId) {
-      const found = tables.find(t => String(t.id) === String(queryTableId)) ||
-                    tables.find(t => tableService.getCanonicalTableNumber(t.number || t.table_number || t.id) === tableService.getCanonicalTableNumber(queryTableId));
+      const found = tables.find(t => String(t.id) === String(queryTableId));
       if (found) {
         setSelectedTable(found);
         setOrderType('DINE_IN');
@@ -845,6 +860,15 @@ export const Pos = () => {
     setOrderType('DINE_IN');
     setShowTablePicker(false);
     setOrderError('');
+    try {
+      const rawPosCart = sessionStorage.getItem('foodie_pos_cart');
+      const parsedPosCart = rawPosCart ? JSON.parse(rawPosCart) : {};
+      sessionStorage.setItem('foodie_pos_cart', JSON.stringify({
+        ...parsedPosCart,
+        tableId: table.id,
+        tableNumber: table.number || table.table_number || '',
+      }));
+    } catch (e) {}
     setSearchParams(prev => {
       const next = new URLSearchParams(prev);
       next.set('table', table.id);
@@ -2167,9 +2191,8 @@ export const Pos = () => {
                   <FiChevronLeft size={20} className="text-secondary" />
                 </button>
                 <div>
-                  <h4 className="fw-bold text-dark mb-0 d-flex align-items-center gap-2" style={{ fontSize: '24px', letterSpacing: '-0.3px' }}>
-                    <TakeOrderIcon size={24} className="text-danger flex-shrink-0" />
-                    <span>Take Order</span>
+                  <h4 className="fw-bold text-dark mb-0" style={{ fontSize: '24px', letterSpacing: '-0.3px' }}>
+                    Take Order
                   </h4>
                   <div className="d-flex align-items-center gap-2 mt-0.5">
                     {!isAllBranchesMode && (
@@ -2466,6 +2489,11 @@ export const Pos = () => {
                             <span className="text-secondary small fw-medium" style={{ fontSize: '13px' }}>
                               {group.dishes.length} {group.dishes.length === 1 ? 'dish' : 'dishes'}
                             </span>
+                            {cartBranch && String(group.branchId) === String(cartBranch) && (
+                              <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-0.5 fw-semibold d-inline-flex align-items-center gap-1 ms-2" style={{ fontSize: '10px' }}>
+                                ✅ Active Cart
+                              </span>
+                            )}
                             {isLockedOut && (
                               <span className="badge bg-secondary text-white rounded-pill px-2 py-0.5 fw-semibold d-inline-flex align-items-center gap-1 ms-2" style={{ fontSize: '10px' }}>
                                 🔒 Locked
@@ -2582,9 +2610,11 @@ export const Pos = () => {
 
                                 let hasVegInScope = false;
                                 let hasNonVegInScope = false;
+                                let hasVeganInScope = false;
                                 catScopedDishes.forEach(d => {
                                   const ft = normalizeFoodType(d.foodType || d.type || (d.is_veg === false || d.is_veg === 'false' ? 'non-veg' : 'veg'));
-                                  if (ft === 'veg' || ft === 'vegan') hasVegInScope = true;
+                                  if (ft === 'veg') hasVegInScope = true;
+                                  if (ft === 'vegan') hasVeganInScope = true;
                                   if (ft === 'non-veg') hasNonVegInScope = true;
                                 });
 
@@ -2637,6 +2667,22 @@ export const Pos = () => {
                                             aria-label="Non-Vegetarian"
                                           >
                                             <span className="non-veg-badge" style={{ width: '13px', height: '13px' }}></span>
+                                          </button>
+                                        )}
+                                        {hasVeganInScope && (
+                                          <button
+                                            type="button"
+                                            onClick={() => setBranchFoodTypeFilter(prev => ({ ...prev, [group.branchId]: 'VEGAN' }))}
+                                            className={`btn btn-sm rounded-circle p-0 d-inline-flex align-items-center justify-content-center transition-all ${
+                                              branchFoodTypeFilter[group.branchId] === 'VEGAN'
+                                                ? 'btn-success text-white shadow-xs'
+                                                : 'btn-light text-secondary'
+                                            }`}
+                                            style={{ width: '28px', height: '28px' }}
+                                            title="Vegan"
+                                            aria-label="Vegan"
+                                          >
+                                            <span className="vegan-badge" style={{ width: '13px', height: '13px' }}></span>
                                           </button>
                                         )}
                                       </div>
@@ -2773,7 +2819,7 @@ export const Pos = () => {
                   <h6 className="fw-bold text-dark mb-1">No Dishes Found</h6>
                   <p className="text-muted small mb-0">
                     {dishes.length === 0 
-                      ? 'No dishes are configured for the selected branch.' 
+                      ? 'Please add dishes to this branch before continuing.' 
                       : 'Try adjusting your category, food type, or search term.'}
                   </p>
                 </div>
@@ -3976,21 +4022,9 @@ export const Pos = () => {
               <div className="bg-success-subtle text-success rounded-circle p-3 d-inline-flex align-items-center justify-content-center mb-3">
                 <FiCheck size={36} />
               </div>
-              <h5 className="fw-bold text-dark mb-1">
+              <h5 className="fw-bold text-dark mb-3">
                 Order #{placedOrder.order_number || placedOrder.orderNumber || placedOrder.id}
               </h5>
-              <p className="text-muted small mb-3">
-                {placedOrder.order_type === 'TAKEAWAY' || placedOrder.orderType === 'Takeaway'
-                  ? 'Takeaway Order ticket dispatched to kitchen'
-                  : placedOrder.order_type === 'SELF_SERVICE' || placedOrder.orderType === 'Self Service'
-                  ? 'Self Service Order ticket dispatched to kitchen'
-                  : (() => {
-                      const rawT = placedOrder.table_label || placedOrder.table_number || placedOrder.table;
-                      const num = tableService.getCanonicalTableNumber(rawT);
-                      const short = num ? (num.replace(/^T0*/i, 'T') || num) : '';
-                      return `Table ${short || num} ticket dispatched to kitchen`;
-                    })()}
-              </p>
 
               <div className="p-3 rounded-3 bg-light text-start mb-4">
                 <div className="d-flex justify-content-between mb-1 small">
@@ -4020,34 +4054,18 @@ export const Pos = () => {
               <div className="d-flex align-items-center justify-content-center gap-2">
                 <button
                   type="button"
-                  onClick={async () => {
-                    const ord = placedOrder;
-                    setPlacedOrder(null);
-                    const rootId = ord?.parent_order_id || ord?.parent_order || ord?.parentOrderId || parentOrder?.id;
-                    if (rootId) {
-                      try {
-                        const { fetchBillPreview } = await import('../../services/adminApi');
-                        const preview = await fetchBillPreview(rootId);
-                        if (preview) {
-                          setViewingEBill(preview);
-                          return;
-                        }
-                      } catch (e) {}
-                    }
-                    setViewingEBill(ord);
-                  }}
-                  className="btn btn-sm btn-outline-dark rounded-pill px-3 py-1.5 fw-bold d-flex align-items-center gap-1"
-                >
-                  <FiPrinter size={14} />
-                  <span>View / Print E-Bill</span>
-                </button>
-                <button
-                  type="button"
                   onClick={() => setPlacedOrder(null)}
                   className="btn btn-sm btn-danger text-white rounded-pill px-4 py-1.5 fw-bold"
                   style={{ backgroundColor: 'var(--primary-color, #dc3545)', borderColor: 'var(--primary-color, #dc3545)' }}
                 >
-                  Start New Order
+                  Continue Ordering
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlacedOrder(null)}
+                  className="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1.5 fw-bold"
+                >
+                  Close
                 </button>
               </div>
             </div>

@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import os
 import secrets
 from datetime import timedelta
 
@@ -58,13 +59,34 @@ def send_otp(phone, ip=None):
     return code
 
 
+def _is_local_default_otp_enabled():
+    mode = str(getattr(settings, "FOODIE_MODE", "") or "").strip().lower()
+    env_name = str(os.getenv("ENVIRONMENT", os.getenv("DJANGO_ENV", mode)) or mode).strip().lower()
+    if env_name in {"production", "prod", "staging", "stage", "pre-production", "preprod"}:
+        return False
+    return bool(getattr(settings, "DEBUG", False)) and mode == "local"
+
+
 def verify_otp(phone, code):
     """Verify the newest unused OTP for the phone. Failed attempts are persisted before the error is raised."""
     code = str(code or "").strip()
+    default_otp = str(getattr(settings, "LOCAL_DEFAULT_OTP", "") or "").strip()
+    is_local_default_match = bool(
+        _is_local_default_otp_enabled() and default_otp and hmac.compare_digest(code, default_otp)
+    )
     outcome = None
     with transaction.atomic():
         req = (OTPRequest.objects.select_for_update()
                .filter(phone=phone, verified_at__isnull=True).order_by("-created_at").first())
+        if is_local_default_match:
+            if req is not None:
+                now = timezone.now()
+                req.verified_at = now
+                OTPRequest.objects.filter(phone=phone, verified_at__isnull=True).exclude(pk=req.pk).update(
+                    verified_at=now
+                )
+                req.save(update_fields=["verified_at"])
+            return True
         if req is None:
             outcome = ("invalid", "Invalid or expired OTP.")
         elif req.is_expired:

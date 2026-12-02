@@ -350,7 +350,16 @@ class MergeTests(CartBase):
     def test_login_with_otp_merges_the_guest_cart(self):
         self.add(qty=3)
         phone = "9876500000"
-        code = self.anon.post("/api/auth/otp/send/", {"phone": phone}, format="json").json()["dev_otp"]
+        from unittest.mock import patch
+        from apps.accounts.sms import ConsoleProvider
+        captured = {}
+        orig = ConsoleProvider.send_otp
+        def _capture(self_p, p, c):
+            captured["code"] = c
+            return orig(self_p, p, c)
+        with patch.object(ConsoleProvider, "send_otp", _capture):
+            self.anon.post("/api/auth/otp/send/", {"phone": phone}, format="json")
+        code = captured["code"]
         r = self.anon.post("/api/auth/otp/verify/", {"phone": phone, "otp": code, "guest_token": self.token},
                            format="json")
         self.assertEqual(r.status_code, 200, r.content)
@@ -361,7 +370,16 @@ class MergeTests(CartBase):
 
     @override_settings(DEBUG=True, OTP_PROVIDER="console", OTP_RESEND_COOLDOWN_SECONDS=0)
     def test_login_without_guest_cart_still_works(self):
-        code = self.anon.post("/api/auth/otp/send/", {"phone": "9876500001"}, format="json").json()["dev_otp"]
+        from unittest.mock import patch
+        from apps.accounts.sms import ConsoleProvider
+        captured = {}
+        orig = ConsoleProvider.send_otp
+        def _capture(self_p, p, c):
+            captured["code"] = c
+            return orig(self_p, p, c)
+        with patch.object(ConsoleProvider, "send_otp", _capture):
+            self.anon.post("/api/auth/otp/send/", {"phone": "9876500001"}, format="json")
+        code = captured["code"]
         r = self.anon.post("/api/auth/otp/verify/", {"phone": "9876500001", "otp": code, "guest_token": "x" * 43},
                            format="json")
         self.assertEqual((r.status_code, r.json()["merged_cart_branches"]), (200, []))

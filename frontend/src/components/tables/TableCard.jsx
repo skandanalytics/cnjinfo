@@ -72,13 +72,14 @@ export const TableCard = ({
         }
       }}
       style={{
-        minHeight: isOccupied ? '154px' : '146px',
+        height: '168px',
+        minHeight: '168px',
         borderRadius: '12px',
         backgroundColor: statusConfig.bg,
         border: `1.5px solid ${isHovered ? statusConfig.text : statusConfig.border}`,
         boxShadow: isHovered ? '0 4px 12px rgba(0, 0, 0, 0.08)' : undefined,
         transform: 'none',
-        padding: '10px 10px 8px 10px',
+        padding: '12px 10px',
         cursor: isInactive ? 'not-allowed' : 'pointer',
         userSelect: 'none',
         overflow: 'hidden',
@@ -149,8 +150,8 @@ export const TableCard = ({
 
       {/* Bottom Action Buttons: Edit (Admin), View/Take Order, Order Again, Delete (Admin) */}
       <div 
-        className="d-flex align-items-center justify-content-center gap-2 w-100 pt-2.5 pb-0.5 mt-auto border-top" 
-        style={{ borderColor: `${statusConfig.border}80` }}
+        className="d-flex align-items-center justify-content-center gap-2 w-100 pt-2.5 pb-1 mt-auto border-top" 
+        style={{ borderColor: `${statusConfig.border}80`, paddingTop: '10px', paddingBottom: '4px' }}
         onClick={(e) => e.stopPropagation()}
       >
         {canManage && onEdit && (
@@ -161,7 +162,7 @@ export const TableCard = ({
               onEdit(table);
             }}
             className="btn btn-sm bg-white rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-2xs border text-secondary table-edit-btn"
-            style={{ width: '28px', height: '28px', minWidth: '28px', minHeight: '28px', flexShrink: 0, borderRadius: '50%', borderColor: '#CBD5E1' }}
+            style={{ width: '26px', height: '26px', minWidth: '26px', minHeight: '26px', flexShrink: 0, borderRadius: '50%', borderColor: '#CBD5E1' }}
             title="Edit Table"
             aria-label="Edit Table"
           >
@@ -182,7 +183,7 @@ export const TableCard = ({
             }
           }}
           className="btn btn-sm bg-white rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-2xs border text-secondary table-view-btn"
-          style={{ width: '28px', height: '28px', minWidth: '28px', minHeight: '28px', flexShrink: 0, borderRadius: '50%', borderColor: '#CBD5E1' }}
+          style={{ width: '26px', height: '26px', minWidth: '26px', minHeight: '26px', flexShrink: 0, borderRadius: '50%', borderColor: '#CBD5E1' }}
           title={isOccupied ? "View Order Details" : "Take Order"}
           aria-label={isOccupied ? "View Order Details" : "Take Order"}
         >
@@ -197,7 +198,7 @@ export const TableCard = ({
               onOrderAgain(table);
             }}
             className="btn btn-sm bg-white rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-2xs border text-secondary table-order-again-btn"
-            style={{ width: '28px', height: '28px', minWidth: '28px', minHeight: '28px', flexShrink: 0, borderRadius: '50%', borderColor: '#CBD5E1' }}
+            style={{ width: '26px', height: '26px', minWidth: '26px', minHeight: '26px', flexShrink: 0, borderRadius: '50%', borderColor: '#CBD5E1' }}
             title="Order Again / Continue"
             aria-label="Order Again"
           >
@@ -213,7 +214,7 @@ export const TableCard = ({
               onDelete(table);
             }}
             className="btn btn-sm bg-white rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-2xs border text-danger table-delete-btn"
-            style={{ width: '28px', height: '28px', minWidth: '28px', minHeight: '28px', flexShrink: 0, borderRadius: '50%', borderColor: '#CBD5E1' }}
+            style={{ width: '26px', height: '26px', minWidth: '26px', minHeight: '26px', flexShrink: 0, borderRadius: '50%', borderColor: '#CBD5E1' }}
             title="Delete Table"
             aria-label="Delete Table"
           >

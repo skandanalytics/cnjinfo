@@ -95,13 +95,13 @@ export const MenuEditor = () => {
     return expandedCategories[key] !== false; // Default expanded
   };
 
-  // Show ALL branches (including empty branches with 0 categories / 0 dishes) sorted A-Z for All Branches mode
+  // Show ALL branches (including empty branches with 0 categories / 0 dishes) sorted alphabetically A-Z in All Branches mode
   const allMenuBranches = useMemo(() => {
     if (!isAllBranchesMode) return [];
     return [...(branches || [])].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   }, [isAllBranchesMode, branches]);
 
-  // Auto-expand first branch in All Branches mode
+  // Auto-expand first alphabetical branch in All Branches mode
   useEffect(() => {
     if (!isAllBranchesMode || allMenuBranches.length === 0) return;
     setExpandedBranches(prev => {
@@ -201,9 +201,13 @@ export const MenuEditor = () => {
 
   const handleAddCategory = async (categoryData) => {
     if (!isAdmin) return;
+    const targetBranch = selectedBranchForModal || (!isAllBranchesMode && selectedBranch && selectedBranch !== 'ALL' ? selectedBranch : null);
+    if (isAllBranchesMode && !targetBranch) {
+      throw new Error('Please expand a branch and add the category inside that branch.');
+    }
     const dataWithBranch = {
       ...categoryData,
-      ...(selectedBranchForModal ? { branch: selectedBranchForModal } : (selectedBranch && selectedBranch !== 'ALL' ? { branch: selectedBranch } : {}))
+      ...(targetBranch ? { branch: targetBranch } : {})
     };
     const created = await menuService.createMenu(dataWithBranch);
     if (created && created.name) {
@@ -220,10 +224,12 @@ export const MenuEditor = () => {
   const handleAddDish = async (dishData) => {
     if (!isAdmin) return;
     const finalData = { ...dishData };
-    if (selectedBranchForModal) {
-      finalData.branch = selectedBranchForModal;
-    } else if (selectedBranch && selectedBranch !== 'ALL') {
-      finalData.branch = selectedBranch;
+    const targetBranch = selectedBranchForModal || (!isAllBranchesMode && selectedBranch && selectedBranch !== 'ALL' ? selectedBranch : null);
+    if (isAllBranchesMode && !targetBranch) {
+      throw new Error('Please expand a branch and add the dish inside that branch.');
+    }
+    if (targetBranch) {
+      finalData.branch = targetBranch;
     }
     if (comboMode || finalData.category === 'Combo Offer' || finalData.category === 'Combo Offers') {
       finalData.category = 'Combo Offer';
@@ -1191,50 +1197,84 @@ export const MenuEditor = () => {
                           ? 'No dishes configured for this branch.'
                           : 'No dishes match the selected category or filters in this branch.'}
                       </div>
-                    ) : viewMode === 'list' ? (
-                      <div className="card rounded-4 border shadow-sm overflow-hidden mb-0 bg-white" style={{ borderColor: '#E2E8F0' }}>
-                        <div className="table-responsive">
-                          <table className="table align-middle mb-0">
-                            <thead>
-                              <tr className="small fw-semibold text-secondary" style={{ fontSize: '12px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                                <th className="ps-3 py-3" style={{ width: '32%', minWidth: '160px' }}>Dish Name</th>
-                                <th className="py-3" style={{ width: '14%' }}>Category</th>
-                                <th className="py-3" style={{ width: '13%' }}>Price</th>
-                                <th className="py-3" style={{ width: '13%' }}>Final Price</th>
-                                <th className="py-3" style={{ width: '14%' }}>Status</th>
-                                <th className="text-end pe-3 py-3" style={{ width: '14%' }}>Actions</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {filteredBranchDishes.map((dish) => renderMenuDishRow(dish, b.name, b.id))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
                     ) : (
-                      <div className="row g-3">
-                        {filteredBranchDishes.map((dish) => (
-                          <div key={dish.id} className="col-12 col-sm-6 col-md-4 col-lg-3">
-                            <DishCard
-                              dish={{
-                                ...dish,
-                                branch_name: b.name
-                              }}
-                              onEdit={() => {
-                                setSelectedBranchForModal(b.id);
-                                setEditingDish(dish);
-                              }}
-                              onDelete={() => {
-                                setSelectedBranchForModal(b.id);
-                                setDishDeleteError('');
-                                setDeletingDishId(dish.id);
-                              }}
-                              isAdmin={isAdmin}
-                              onRestock={handleRestock}
-                            />
+                      /* Branch -> Category -> Dish Hierarchy */
+                      (() => {
+                        const categoryGroups = [];
+                        const assignedDishIds = new Set();
+                        branchCategories.forEach(cat => {
+                          const catDishes = filteredBranchDishes.filter(d => isDishInCategory(d, cat));
+                          if (catDishes.length > 0) {
+                            catDishes.forEach(d => assignedDishIds.add(String(d.id)));
+                            categoryGroups.push({ key: String(cat.id || cat.name), name: cat.name, dishes: catDishes });
+                          }
+                        });
+                        const uncategorized = filteredBranchDishes.filter(d => !assignedDishIds.has(String(d.id)));
+                        if (uncategorized.length > 0) {
+                          categoryGroups.push({ key: 'uncategorized', name: 'Other', dishes: uncategorized });
+                        }
+                        return (
+                          <div className="d-flex flex-column gap-4">
+                            {categoryGroups.map(catGroup => (
+                              <div key={catGroup.key}>
+                                <div className="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom" style={{ borderColor: '#E2E8F0' }}>
+                                  <h6 className="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                                    <span>{catGroup.name}</span>
+                                    <span className="badge bg-light text-secondary border rounded-pill" style={{ fontSize: '11px' }}>
+                                      {catGroup.dishes.length}
+                                    </span>
+                                  </h6>
+                                </div>
+                                {viewMode === 'list' ? (
+                                  <div className="card rounded-4 border shadow-sm overflow-hidden mb-0 bg-white" style={{ borderColor: '#E2E8F0' }}>
+                                    <div className="table-responsive">
+                                      <table className="table align-middle mb-0">
+                                        <thead>
+                                          <tr className="small fw-semibold text-secondary" style={{ fontSize: '12px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                                            <th className="ps-3 py-3" style={{ width: '32%', minWidth: '160px' }}>Dish Name</th>
+                                            <th className="py-3" style={{ width: '14%' }}>Category</th>
+                                            <th className="py-3" style={{ width: '13%' }}>Price</th>
+                                            <th className="py-3" style={{ width: '13%' }}>Final Price</th>
+                                            <th className="py-3" style={{ width: '14%' }}>Status</th>
+                                            <th className="text-end pe-3 py-3" style={{ width: '14%' }}>Actions</th>
+                                          </tr>
+                                        </thead>
+                                        <tbody>
+                                          {catGroup.dishes.map((dish) => renderMenuDishRow(dish, b.name, b.id))}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="row g-3">
+                                    {catGroup.dishes.map((dish) => (
+                                      <div key={dish.id} className="col-12 col-sm-6 col-md-4 col-lg-3">
+                                        <DishCard
+                                          dish={{
+                                            ...dish,
+                                            branch_name: b.name
+                                          }}
+                                          onEdit={() => {
+                                            setSelectedBranchForModal(b.id);
+                                            setEditingDish(dish);
+                                          }}
+                                          onDelete={() => {
+                                            setSelectedBranchForModal(b.id);
+                                            setDishDeleteError('');
+                                            setDeletingDishId(dish.id);
+                                          }}
+                                          isAdmin={isAdmin}
+                                          onRestock={handleRestock}
+                                        />
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
+                        );
+                      })()
                     )}
                   </div>
                 )}
@@ -1462,7 +1502,7 @@ export const MenuEditor = () => {
       {isAdmin && isAddOpen && (
         <AddDishModal
           isOpen={isAddOpen}
-          branchId={selectedBranchForModal || (selectedBranch !== 'ALL' ? selectedBranch : null)}
+          branchId={selectedBranchForModal || (!isAllBranchesMode && selectedBranch !== 'ALL' ? selectedBranch : null)}
           defaultCategory={comboMode ? 'Combo Offer' : (selectedCategoryObjs.length === 1 ? selectedCategoryObjs[0].name : '')}
           onClose={() => {
             setIsAddOpen(false);

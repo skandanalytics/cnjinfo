@@ -235,7 +235,10 @@ export const Branches = () => {
       }
       setIsModalOpen(false);
       setEditingBranch(null);
-      refreshBranches();
+      await refreshBranches();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('foodie_branches_updated'));
+      }
     } catch (err) {
       setErrorMessage(err.message || 'Failed to save branch.');
     } finally {

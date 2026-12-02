@@ -22,7 +22,7 @@ import { useSearchParams } from 'react-router-dom';
 import { tableService } from '../../services/tableService';
 import { couponService } from '../../services/couponService';
 import OrderTypeModal from '../../components/customer/OrderTypeModal';
-import { getOrderType, hasDineInTable, hasScannedTable, setOrderType, setSelectedTableId, rememberDineInTableId } from '../../utils/orderContext';
+import { getOrderType, hasDineInTable, hasScannedTable, setOrderType, setSelectedTableId, rememberDineInTableId, rememberScannedTableQr } from '../../utils/orderContext';
 import SearchBar from '../../components/common/SearchBar';
 import formatCurrency from '../../utils/formatCurrency';
 import { formatCompactTableLabel } from '../../utils/tableUtils';
@@ -78,25 +78,42 @@ export const Home = () => {
         return;
       }
 
-      // 2. Scanned QR code parameter (Bug 13)
+      // 2. Scanned QR code parameter (Authoritative nested table/branch resolution)
       if (qrParam) {
         try {
-          const res = await api.get(`/branches/qr/${encodeURIComponent(qrParam)}/`);
+          const guestToken = sessionStorage.getItem('foodie_guest_token') || localStorage.getItem('foodie_guest_token') || '';
+          const res = await api.get(`/public/qr/${encodeURIComponent(qrParam)}/`, {
+            params: guestToken ? { guest_token: guestToken } : undefined,
+            headers: guestToken ? { 'X-Guest-Token': guestToken } : undefined,
+          });
           if (!active || !res.data) return;
-          const tableNum = res.data.table_number || res.data.number || res.data.table_no || qrParam;
-          const tableId = res.data.table_id || res.data.id || qrParam;
-          const branchId = res.data.branch_id || res.data.branch;
+          const tblObj = res.data.table || res.data;
+          const brObj = res.data.branch || {};
+          const tableId = tblObj.id || tblObj.table_id;
+          const tableNum = tblObj.table_number || tblObj.number || tblObj.table_no;
+          const branchId = brObj.id || res.data.branch_id || (typeof res.data.branch !== 'object' ? res.data.branch : null);
+          if (!tableId || !tableNum) return;
+
           const canon = tableService.getCanonicalTableNumber(tableNum);
           const tObj = { tableNumber: canon, tableId: String(tableId), diners: 2, orderType: 'DINE_IN', branchId };
-          
+
           setTable(tObj);
+          rememberScannedTableQr(qrParam);
+          rememberDineInTableId(tableId);
+          setSelectedTableId(tableId, canon);
           sessionStorage.setItem('foodie_selected_table', String(tableId));
           sessionStorage.setItem('foodie_table_number', String(canon));
           sessionStorage.setItem('foodie_table', JSON.stringify(tObj));
           sessionStorage.setItem('foodie_order_type', 'DINE_IN');
+          sessionStorage.setItem('foodie_branch_source', 'qr');
+          localStorage.setItem('foodie_branch_source', 'qr');
           if (branchId) {
             sessionStorage.setItem('foodie_public_branch', String(branchId));
             localStorage.setItem('foodie_public_branch', String(branchId));
+          }
+          if (brObj.name) {
+            sessionStorage.setItem('foodie_branch_name', brObj.name);
+            localStorage.setItem('foodie_branch_name', brObj.name);
           }
           localStorage.setItem('foodie_selected_table', String(tableId));
           localStorage.setItem('foodie_table_number', String(canon));

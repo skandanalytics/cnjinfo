@@ -1,5 +1,6 @@
 """Phase 3: authentication, permissions and branch isolation, exercised through the HTTP API on MySQL."""
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
@@ -48,7 +49,17 @@ class OTPTests(Base):
     E164 = "+919876543210"
 
     def send(self, phone=None):
-        return self.client.post("/api/auth/otp/send/", {"phone": phone or self.PHONE}, format="json")
+        captured = {}
+        orig = None
+        from apps.accounts.sms import ConsoleProvider
+        orig = ConsoleProvider.send_otp
+        def _capture(self_p, p, code):
+            captured["code"] = code
+            return orig(self_p, p, code)
+        with patch.object(ConsoleProvider, "send_otp", _capture):
+            resp = self.client.post("/api/auth/otp/send/", {"phone": phone or self.PHONE}, format="json")
+        resp._captured_otp = captured.get("code")
+        return resp
 
     def verify(self, otp, phone=None):
         return self.client.post("/api/auth/otp/verify/", {"phone": phone or self.PHONE, "otp": otp}, format="json")
@@ -61,7 +72,7 @@ class OTPTests(Base):
                 normalize_phone(bad)
 
     def test_login_creates_customer_and_returns_tokens(self):
-        code = self.send().json()["dev_otp"]
+        code = self.send()._captured_otp
         r = self.verify(code)
         self.assertEqual(r.status_code, 200)
         data = r.json()
@@ -73,13 +84,13 @@ class OTPTests(Base):
         self.assertIsNone(data["user"]["employee"])
 
     def test_otp_is_stored_hashed_and_single_use(self):
-        code = self.send().json()["dev_otp"]
+        code = self.send()._captured_otp
         self.assertNotIn(code, OTPRequest.objects.get().code_hash)
         self.assertEqual(self.verify(code).status_code, 200)
         self.assertEqual(self.verify(code).status_code, 400)  # replay rejected
 
     def test_wrong_otp_counts_attempts_and_locks(self):
-        code = self.send().json()["dev_otp"]
+        code = self.send()._captured_otp
         wrong = "000000" if code != "000000" else "111111"
         for _ in range(5):
             self.assertEqual(self.verify(wrong).status_code, 400)
@@ -89,15 +100,15 @@ class OTPTests(Base):
         self.assertFalse(User.objects.filter(phone=self.E164).exists())
 
     def test_expired_otp_rejected(self):
-        code = self.send().json()["dev_otp"]
+        code = self.send()._captured_otp
         OTPRequest.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
         r = self.verify(code)
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.json()["code"], "otp_expired")
 
     def test_new_otp_invalidates_nothing_but_latest_wins(self):
-        first = self.send().json()["dev_otp"]
-        second = self.send().json()["dev_otp"]
+        first = self.send()._captured_otp
+        second = self.send()._captured_otp
         if first != second:
             self.assertEqual(self.verify(first).status_code, 400)
         self.assertEqual(self.verify(second).status_code, 200)
@@ -124,14 +135,14 @@ class OTPTests(Base):
         user = User.objects.create_user(phone=self.E164)
         Order.objects.create(order_number="X1", branch=self.a, order_type="TAKEAWAY", customer=user,
                              status="COMPLETED")
-        code = self.send().json()["dev_otp"]
+        code = self.send()._captured_otp
         self.assertFalse(self.verify(code).json()["is_first_time_customer"])
 
     def test_pending_order_does_not_count_as_completed(self):
         user = User.objects.create_user(phone=self.E164)
         Order.objects.create(order_number="X2", branch=self.a, order_type="TAKEAWAY", customer=user,
                              status="PENDING")
-        code = self.send().json()["dev_otp"]
+        code = self.send()._captured_otp
         self.assertTrue(self.verify(code).json()["is_first_time_customer"])
 
     def test_invalid_phone_rejected(self):

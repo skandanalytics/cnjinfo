@@ -514,7 +514,7 @@ export const Inventory = () => {
                               )}
                             </div>
                             <span className="small text-muted fw-normal" style={{ fontSize: '11px' }}>
-                              Branch: {item.branch_name || branches?.find(b => String(b.id) === String(item.branch))?.name || (item.branch ? `Branch #${item.branch}` : 'KB Headquarters')}
+                              Branch: {item.branch_name || branches?.find(b => String(b.id) === String(item.branch))?.name || (item.branch ? `Branch #${item.branch}` : (branches?.find(b => b.is_primary || b.isMainBranch)?.name || branches?.[0]?.name || 'Unassigned Branch'))}
                             </span>
                           </div>
                         </td>

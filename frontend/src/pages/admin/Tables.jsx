@@ -342,10 +342,14 @@ export const Tables = () => {
         if (isNonTable) return false;
         const INACTIVE = ['completed', 'cancelled', 'canceled', 'done', 'settled', 'delivered', 'rejected', 'void'];
         if (INACTIVE.includes(String(o.status || '').toLowerCase().trim())) return false;
+        const tableBranchId = String(table.branch_id || (typeof table.branch === 'object' ? table.branch?.id : table.branch) || '').trim();
+        const ordBranchId = String(o.branch_id || o.branchId || (typeof o.branch === 'object' ? o.branch?.id : o.branch) || '').trim();
+        if (tableBranchId && ordBranchId && tableBranchId !== ordBranchId) return false;
         const tId = String(o.table_id || o.tableId || (typeof o.table === 'object' ? o.table?.id : (typeof o.table === 'number' ? o.table : ''))).trim();
+        if (tId) return tId === String(table.id);
         const oCanon = tableService.getCanonicalTableNumber(o.tableNumber || o.table_number || o.table || '');
-        const tCanon = tableService.getCanonicalTableNumber(table.number || table.table_number || table.id);
-        return (tId && tId === String(table.id)) || (oCanon && oCanon === tCanon);
+        const tCanon = tableService.getCanonicalTableNumber(table.number || table.table_number || '');
+        return Boolean(oCanon && tCanon && oCanon === tCanon);
       });
       if (activeOrd?.id) {
         activeOrderId = activeOrd.parent_order_id || activeOrd.parent_order || activeOrd.id;
@@ -363,10 +367,14 @@ export const Tables = () => {
         if (isNonTable) return false;
         const s = String(o.status || '').toLowerCase().trim();
         if (s === 'cancelled' || s === 'canceled' || s === 'rejected') return false;
+        const tableBranchId = String(table.branch_id || (typeof table.branch === 'object' ? table.branch?.id : table.branch) || '').trim();
+        const ordBranchId = String(o.branch_id || o.branchId || (typeof o.branch === 'object' ? o.branch?.id : o.branch) || '').trim();
+        if (tableBranchId && ordBranchId && tableBranchId !== ordBranchId) return false;
         const tId = String(o.table_id || o.tableId || (typeof o.table === 'object' ? o.table?.id : (typeof o.table === 'number' ? o.table : ''))).trim();
+        if (tId) return tId === String(table.id);
         const oCanon = tableService.getCanonicalTableNumber(o.tableNumber || o.table_number || o.table || '');
-        const tCanon = tableService.getCanonicalTableNumber(table.number || table.table_number || table.id);
-        return (tId && tId === String(table.id)) || (oCanon && oCanon === tCanon);
+        const tCanon = tableService.getCanonicalTableNumber(table.number || table.table_number || '');
+        return Boolean(oCanon && tCanon && oCanon === tCanon);
       });
       if (sessionOrd?.id) {
         activeOrderId = sessionOrd.parent_order_id || sessionOrd.parent_order || sessionOrd.id;
@@ -386,7 +394,8 @@ export const Tables = () => {
   };
 
   const handleContinueFromModal = (ord) => {
-    const isPaid = ord?.payment_status === 'PAID' || ord?.paymentStatus === 'PAID' || ord?.is_paid;
+    const paySt = String(ord?.payment_status || ord?.paymentStatus || '').toUpperCase();
+    const isPaid = ['PAID', 'COUNTER_PAID', 'REFUNDED'].includes(paySt) || Boolean(ord?.is_paid);
     const rawStatus = String(ord?.backendStatus || ord?.status || '').toUpperCase();
     if (rawStatus === 'COMPLETED' || rawStatus === 'CANCELLED' || isPaid) {
       setTableNotice({
@@ -433,7 +442,8 @@ export const Tables = () => {
     const targetUrl = isAdmin ? '/admin/pos' : '/employee/pos';
     const targetBranchId = table.branch_id || table.branch || selectedBranch;
     const activeOrderId = table.active_order_id || (table.active_order && table.active_order.id);
-    const isPaid = table.active_order?.payment_status === 'PAID' || table.active_order?.paymentStatus === 'PAID' || table.active_order?.is_paid;
+    const activePaySt = String(table.active_order?.payment_status || table.active_order?.paymentStatus || '').toUpperCase();
+    const isPaid = ['PAID', 'COUNTER_PAID', 'REFUNDED'].includes(activePaySt) || Boolean(table.active_order?.is_paid);
     const rawStatus = String(table.active_order?.status || '').toUpperCase();
     if ((table.status === 'Occupied' || table.status === 'OCCUPIED' || table.is_occupied) && activeOrderId && !isPaid && rawStatus !== 'COMPLETED' && rawStatus !== 'CANCELLED') {
       const activePhone = table.active_order?.customer_phone || table.active_order?.customerPhone || '';
@@ -643,12 +653,19 @@ export const Tables = () => {
                 placeholder="Search table (e.g., T1)..."
                 value={searchQuery}
                 onChange={setSearchQuery}
-                records={(tables || []).map(t => ({
-                  id: t.id,
-                  label: tableService.getCanonicalTableNumber(t.number || t.table_number || t.id),
-                  title: `Table ${tableService.getCanonicalTableNumber(t.number || t.table_number || t.id)}`,
-                  subtitle: `${t.location || 'Indoor'} • ${t.capacity || 4} Seats`,
-                }))}
+                records={(tables || []).map(t => {
+                  const bId = t.branch?.id || t.branch_id || t.branchId || t.branch;
+                  const bObj = (branches || []).find(b => String(b.id) === String(bId));
+                  const bName = t.branch_name || t.branchName || bObj?.name || (bId ? `Branch #${bId}` : '');
+                  const canonicalNum = tableService.getCanonicalTableNumber(t.number || t.table_number || t.id);
+                  return {
+                    id: t.id,
+                    label: canonicalNum,
+                    title: `Table ${canonicalNum}`,
+                    subtitle: `${bName ? `Branch: ${bName} • ` : ''}${t.location || 'Indoor'} • ${t.capacity || 4} Seats`,
+                    searchText: `Table ${canonicalNum} ${bName} ${t.location || ''}`,
+                  };
+                })}
                 style={{ width: '280px', height: '42px' }}
               />
               {isAdmin && hasBranches && (

@@ -161,18 +161,30 @@ export const RevenueChart = ({
       )}
 
       {/* SVG Smooth Curve Area Chart */}
-      <div className="position-relative w-100" style={{ height: '240px' }}>
-        <svg 
-          viewBox={`0 0 ${svgWidth} ${svgHeight}`} 
-          className="w-100 h-100 overflow-visible"
-          preserveAspectRatio="none"
-        >
-          <defs>
-            <linearGradient id="foodieCurveGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#F20D2D" stopOpacity="0.25" />
-              <stop offset="100%" stopColor="#F20D2D" stopOpacity="0.0" />
-            </linearGradient>
-          </defs>
+      <div className="position-relative w-100">
+        <div className="position-relative w-100" style={{ height: '210px' }}>
+          <svg 
+            viewBox={`0 0 ${svgWidth} ${svgHeight}`} 
+            className="w-100 h-100 overflow-visible"
+            preserveAspectRatio="none"
+          >
+            <defs>
+              <linearGradient id="foodieCurveGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#F20D2D" stopOpacity="0.25" />
+                <stop offset="100%" stopColor="#F20D2D" stopOpacity="0.0" />
+              </linearGradient>
+            </defs>
+
+            {/* Y-Axis Scale Labels */}
+            <text x={paddingX - 6} y={paddingY + 4} textAnchor="end" fontSize="10" fill="#94A3B8">
+              {formatShortCurrency(maxSales)}
+            </text>
+            <text x={paddingX - 6} y={paddingY + innerHeight / 2 + 4} textAnchor="end" fontSize="10" fill="#94A3B8">
+              {formatShortCurrency(Math.round(maxSales / 2))}
+            </text>
+            <text x={paddingX - 6} y={baselineY + 4} textAnchor="end" fontSize="10" fill="#94A3B8">
+              ₹0
+            </text>
 
           {/* Background Grid Lines */}
           <line x1={paddingX} y1={paddingY} x2={svgWidth - paddingX} y2={paddingY} stroke="var(--border-subtle)" strokeDasharray="3 3" strokeWidth="1" />
@@ -252,14 +264,15 @@ export const RevenueChart = ({
             )}
           </div>
         )}
+        </div>
 
         {/* X-Axis Labels */}
-        <div className="d-flex justify-content-between px-2 pt-2">
+        <div className="d-flex justify-content-between gap-1 px-2 pt-2">
           {chartData.map((d, i) => (
             <span 
               key={i} 
-              className={`small text-center ${hoveredIndex === i ? 'fw-bold text-danger' : 'text-secondary'}`}
-              style={{ fontSize: '11px', flex: 1 }}
+              className={`small text-center text-truncate ${hoveredIndex === i ? 'fw-bold text-danger' : 'text-secondary'}`}
+              style={{ fontSize: '11px', flex: 1, minWidth: 0 }}
             >
               {d.label}
             </span>

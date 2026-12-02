@@ -539,7 +539,27 @@ class OrderDetailView(APIView):
                     return order
             return None
         if user.user_type == "CUSTOMER":
-            return order
+            if order.customer_id == user.id:
+                return order
+            if order.parent_order_id and order.parent_order and order.parent_order.customer_id == user.id:
+                return order
+            guest_token = request.META.get("HTTP_X_GUEST_TOKEN") or ""
+            if guest_token and len(guest_token) >= 20:
+                from apps.carts.services import hash_token
+                gh = hash_token(guest_token)
+                if order.guest_token and order.guest_token == gh:
+                    return order
+                if order.parent_order_id and order.parent_order and order.parent_order.guest_token == gh:
+                    return order
+            u_phone = str(getattr(user, "phone", "") or "").strip()
+            if (
+                order.customer_id is None
+                and u_phone
+                and not u_phone.upper().startswith("NOPHONE")
+                and str(order.customer_phone or "").strip() == u_phone
+            ):
+                return order
+            return None
         if order.branch_id is not None and not can_access_branch(user, order.branch_id):
             return None
         return order

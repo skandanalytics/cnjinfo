@@ -1,10 +1,12 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getImageUrl } from '../../utils/imageUtils';
+import { useBranch } from '../../context/BranchContext';
 import { FiAward } from 'react-icons/fi';
 
 export const TopDishes = ({ dishes = [] }) => {
   const navigate = useNavigate();
+  const { branches, selectedBranch } = useBranch();
 
   const maxOrders = dishes.length > 0 ? Math.max(...dishes.map(d => d.count || 1), 1) : 1;
 
@@ -64,14 +66,28 @@ export const TopDishes = ({ dishes = [] }) => {
                   />
                 </div>
 
-                {/* Name & Orders */}
+                {/* Name, Branch & Orders */}
                 <div className="flex-grow-1 overflow-hidden">
                   <div className="fw-bold text-truncate" style={{ fontSize: '14px', color: 'var(--text-primary)' }}>
                     {dish.name}
                   </div>
-                  <div className="text-secondary small" style={{ fontSize: '12px' }}>
-                    {dish.count} orders
-                  </div>
+                  {(() => {
+                    const resolvedBranch =
+                      dish.branchName ||
+                      dish.branch_name ||
+                      (branches || []).find(b => String(b.id) === String(dish.branchId ?? dish.branch_id ?? dish.branch))?.name ||
+                      (selectedBranch && selectedBranch !== 'ALL'
+                        ? (branches || []).find(b => String(b.id) === String(selectedBranch))?.name
+                        : '') ||
+                      (branches || []).find(b => b.is_primary || b.isMainBranch)?.name ||
+                      branches?.[0]?.name ||
+                      '';
+                    return (
+                      <div className="text-secondary small text-truncate" style={{ fontSize: '11.5px' }}>
+                        {resolvedBranch ? `Branch: ${resolvedBranch} • ` : ''}{dish.count} orders
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Horizontal Progress Bar Pill */}

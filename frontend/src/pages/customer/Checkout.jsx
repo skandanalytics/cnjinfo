@@ -169,6 +169,7 @@ export const Checkout = () => {
     if (type === TAKEAWAY) {
       setOrderType(TAKEAWAY);
       setType(TAKEAWAY);
+      setSelectedTableId(null);
       setTable({ tableNumber: 'Takeaway', tableId: 'Takeaway', orderType: TAKEAWAY });
       setCartView(prev => enforceCartPricing(prev, TAKEAWAY, null));
 
@@ -510,6 +511,15 @@ export const Checkout = () => {
                   loading={busy}
                 >
                   Proceed to Payment
+                </Button>
+                <Button
+                  type="button"
+                  data-testid="continue-ordering-btn"
+                  variant="outline"
+                  className="py-2.5 fw-bold rounded-pill"
+                  onClick={() => navigate('/customer/home')}
+                >
+                  Continue Ordering
                 </Button>
               </div>
             </ServerBillSummary>

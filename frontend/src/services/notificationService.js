@@ -64,13 +64,17 @@ const saveLocalNotification = (notification) => {
 
 export const notifyOrderCreated = (order) => {
   if (!order || !order.id) return;
+  const rawStatus = String(order.status || order.backendStatus || 'PENDING').toUpperCase();
+  if (['COMPLETED', 'CANCELLED', 'SERVED', 'READY'].includes(rawStatus) || order.isHistorical || order.is_historical) {
+    return;
+  }
   const num = order.orderNumber || order.order_number || order.display_order_number || order.id;
   const tableRaw = order.tableNumber || order.table_number || order.table || (order.orderType === 'TAKEAWAY' || order.order_type === 'TAKEAWAY' ? 'Takeaway' : 'N/A');
   const tableStr = typeof tableRaw === 'object' ? (tableRaw.number || tableRaw.label || 'N/A') : String(tableRaw || 'N/A');
   const total = order.totalAmount || order.total_amount || order.grandTotal || order.total || 0;
   const branchId = order.branch_id || order.branchId || (typeof order.branch === 'object' ? order.branch?.id : order.branch);
   const msg = `New Order #${num}! Table: ${tableStr}, Total: ₹${total}`;
-  notificationService.createNotification(msg, { branchId, orderNumber: num, orderId: order.id }).catch(() => {});
+  notificationService.createNotification(msg, { branchId, orderNumber: num, orderId: order.id, status: rawStatus }).catch(() => {});
 };
 
 const getClearedNotifIds = () => {
@@ -144,6 +148,8 @@ const saveReadOrderNotificationIds = (ids) => {
 const filterActiveNotifications = (notifications) => {
   const clearedIds = getClearedNotifIds();
   const clearedAt = getClearedAtTimestamp();
+  const now = Date.now();
+  const MAX_NOTIFICATION_AGE_MS = 24 * 60 * 60 * 1000;
 
   return notifications.filter((notification) => {
     const id = String(notification.id);
@@ -153,12 +159,27 @@ const filterActiveNotifications = (notifications) => {
       return false;
     }
 
+    // Exclude historical, completed, or cancelled order notifications
+    const notifStatus = String(notification.status || '').toUpperCase();
+    if (
+      notification.isHistorical ||
+      notification.is_historical ||
+      ['COMPLETED', 'CANCELLED', 'SERVED'].includes(notifStatus)
+    ) {
+      return false;
+    }
+
+    const notificationTime = new Date(
+      notification.date || 0
+    ).getTime();
+
+    // Exclude stale notifications older than 24 hours
+    if (notificationTime > 0 && (now - notificationTime) > MAX_NOTIFICATION_AGE_MS) {
+      return false;
+    }
+
     // Notifications created before "clear all"
     if (clearedAt > 0) {
-      const notificationTime = new Date(
-        notification.date || 0
-      ).getTime();
-
       if (
         notificationTime > 0 &&
         notificationTime <= clearedAt

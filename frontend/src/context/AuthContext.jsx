@@ -58,13 +58,18 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const handleStorage = (e) => {
-      if (e.key === 'foodie_auth_admin' || e.key === 'foodie_auth_customer') {
-        if (!e.newValue) {
+      const path = typeof window !== 'undefined' ? window.location.pathname : '';
+      const staffOrdering = sessionStorage.getItem('foodie_staff_ordering') === '1';
+      const isStaffTab = path.startsWith('/admin') || path.startsWith('/employee') || path.startsWith('/db') || staffOrdering;
+
+      if (e.key === 'foodie_auth_admin' || e.key === 'foodie_admin_logout_trigger') {
+        if (isStaffTab && (!e.newValue || e.key === 'foodie_admin_logout_trigger')) {
           setAuthState({ user: null, isAuthenticated: false });
         }
-      }
-      if (e.key === 'foodie_admin_logout_trigger') {
-        setAuthState({ user: null, isAuthenticated: false });
+      } else if (e.key === 'foodie_auth_customer') {
+        if (!isStaffTab && !e.newValue) {
+          setAuthState({ user: null, isAuthenticated: false });
+        }
       }
     };
 
@@ -283,14 +288,19 @@ export const AuthProvider = ({ children }) => {
         }
       } catch (e) {}
 
-      // Comprehensive customer storage cleanup (Bug 15)
+      // Comprehensive customer storage cleanup (Phase 1 Bug 4)
+      // Must NOT clear admin/employee session or branch context keys
       const customerKeys = [
         'foodie_token_customer', 'foodie_auth_customer', 'foodie_customer_refresh',
-        'foodie_customer_phone', 'customer_mobile', 'customer_name', 'foodie_phone',
+        'foodie_customer_phone', 'customer_mobile', 'customer_phone', 'customer_name', 'foodie_phone', 'foodie_otp_state',
         'foodie_last_placed_order', 'foodie_last_order_items', 'foodie_all_placed_orders',
+        'foodie_parent_order_id', 'foodie_order_status_overrides', 'foodie_order_status_timestamps',
+        'foodie_guest_order_ids', 'foodie_deleted_order_ids',
         'foodie_guest_token', 'foodie_guest_cart', 'foodie_guest_cart_temp', 'foodie_guest_cart_unmerged',
         'foodie_cart', 'foodie_selected_table', 'foodie_table_number', 'foodie_table',
-        'foodie_last_dine_in_table', 'foodie_order_type', 'foodie_cached_server_cart',
+        'foodie_last_dine_in_table', 'foodie_table_qr', 'foodie_branch_source',
+        'foodie_table_occupied_by_other', 'foodie_table_session_owner',
+        'foodie_order_type', 'foodie_cached_server_cart',
         'foodie_selected_payment_method', 'foodie_applied_coupon', 'foodie_coupon_code',
         'foodie_order_id', 'foodie_checkout_key', 'foodie_guest_registered', 'foodie_customer_jwt'
       ];
