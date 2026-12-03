@@ -159,7 +159,7 @@ api.interceptors.response.use(
       if (error.response.status === 401) {
         const currentPath = window.location.pathname;
         const isAdminRoute = currentPath.startsWith('/admin') || currentPath.startsWith('/employee') || currentPath.startsWith('/db') || currentPath === '/login';
-        if ((currentPath.startsWith('/admin') || currentPath.startsWith('/employee') || currentPath.startsWith('/db')) && !error.config?._retried) {
+        if ((currentPath.startsWith('/admin') || currentPath.startsWith('/employee') || currentPath.startsWith('/db')) && currentPath !== '/admin/login' && !error.config?._retried) {
           return import('./staffClient').then(async ({ refreshStaffSession, clearStaffSession }) => {
             try {
               const access = await refreshStaffSession();
@@ -168,21 +168,21 @@ api.interceptors.response.use(
               return api(error.config);
             } catch {
               clearStaffSession();
-              if (currentPath !== '/login') window.location.href = '/login';
+              if (currentPath !== '/admin/login') window.location.href = '/admin/login';
               return Promise.reject(error);
             }
           });
         }
 
         if (isAdminRoute) {
-          const hasAdminToken = sessionStorage.getItem('foodie_token_admin') || localStorage.getItem('foodie_token_admin');
+          const hasAdminToken = sessionStorage.getItem('foodie_token_admin') || sessionStorage.getItem('foodie_staff_access');
           if (!hasAdminToken) {
             sessionStorage.removeItem('foodie_token_admin');
             sessionStorage.removeItem('foodie_auth_admin');
             localStorage.removeItem('foodie_token_admin');
             localStorage.removeItem('foodie_auth_admin');
-            if (currentPath !== '/login') {
-              window.location.href = '/login';
+            if (currentPath !== '/admin/login') {
+              window.location.href = '/admin/login';
             }
           }
         } else {

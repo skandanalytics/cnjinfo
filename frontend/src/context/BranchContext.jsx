@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { useBranches } from '../hooks/useBranches';
 
@@ -7,6 +7,7 @@ export const BranchContext = createContext(null);
 export function BranchProvider({ children }) {
   const { user } = useAuth();
   const { branches, loading: branchesLoading, refreshBranches } = useBranches(user);
+  const pendingBranchIdRef = useRef(null);
 
   const [selectedBranch, setSelectedBranchState] = useState(() => {
     try {
@@ -84,10 +85,16 @@ export function BranchProvider({ children }) {
     // Existing User: If branch already selected, restore previous branch without overwriting
     const branchExists = branches.some(b => String(b.id) === String(stored));
     if (branchExists) {
+      if (pendingBranchIdRef.current === stored) {
+        pendingBranchIdRef.current = null;
+      }
       if (selectedBranch !== stored) {
         setSelectedBranchState(stored);
       }
     } else if (isSuperAdmin) {
+      if (pendingBranchIdRef.current === stored) {
+        return;
+      }
       // Invalidate if the branch was physically removed from DB
       setSelectedBranchState('ALL');
       try {
@@ -105,6 +112,12 @@ export function BranchProvider({ children }) {
     const val = String(nextBranchId || 'ALL');
     if (val === selectedBranch) {
       return;
+    }
+    if (val !== 'ALL' && !branches.some(b => String(b.id) === val)) {
+      pendingBranchIdRef.current = val;
+      refreshBranches();
+    } else {
+      pendingBranchIdRef.current = null;
     }
     setSelectedBranchState(val);
     try {
@@ -198,6 +211,9 @@ export function BranchProvider({ children }) {
     if (!isSuperAdmin && user?.branchId) {
       const assignedObj = branches.find(b => String(b.id) === String(user?.branchId));
       return user?.branchName || assignedObj?.name || 'Assigned Branch';
+    }
+    if (!branchesLoading && (!branches || branches.length === 0)) {
+      return 'No Branch';
     }
     if (selectedBranch === 'ALL') {
       return 'All Branches';

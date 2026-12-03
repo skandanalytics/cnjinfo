@@ -239,7 +239,7 @@ export default function DatabaseConsole() {
       setNotice(successMsg);
       await loadStatus();
       setTimeout(() => {
-        navigate('/login', { replace: true, state: { successMessage: successMsg, employee_code: created.employee_code } });
+        navigate('/admin/login', { replace: true, state: { successMessage: successMsg, employee_code: created.employee_code } });
       }, 1500);
     } catch (err) {
       setError(err.message || 'The administrator could not be created.');
@@ -446,7 +446,7 @@ export default function DatabaseConsole() {
           <button
             type="button"
             className="btn btn-sm btn-outline-success ms-3"
-            onClick={() => navigate('/login')}
+            onClick={() => navigate('/admin/login')}
           >
             Go to Admin Login
           </button>

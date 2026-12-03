@@ -31,7 +31,7 @@ export const Welcome = () => {
 
         {/* CTA Button */}
         <div className="d-grid gap-2 mt-3">
-          <Button onClick={() => navigate('/login')} variant="primary" className="py-2.5">
+          <Button onClick={() => navigate('/admin/login')} variant="primary" className="py-2.5">
             Sign In to Order
           </Button>
         </div>

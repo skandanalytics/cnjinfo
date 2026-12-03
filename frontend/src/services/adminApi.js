@@ -189,7 +189,6 @@ export async function staffLogin(code, password) {
   };
   const authPayload = JSON.stringify({ user, isAuthenticated: true });
   sessionStorage.setItem('foodie_auth_admin', authPayload);
-  localStorage.setItem('foodie_auth_admin', authPayload);
   if (user.branchId) {
     const bId = String(user.branchId);
     sessionStorage.setItem('foodie_admin_selected_branch', bId);
@@ -220,7 +219,7 @@ export async function syncStaffProfile(options = {}) {
       const data = await staffJson('/auth/me/');
       if (!data) return null;
       const emp = data.employee;
-      const raw = sessionStorage.getItem('foodie_auth_admin') || localStorage.getItem('foodie_auth_admin');
+      const raw = sessionStorage.getItem('foodie_auth_admin');
       let existing = {};
       try { existing = JSON.parse(raw)?.user || {}; } catch {}
       const updatedUser = {
@@ -239,7 +238,6 @@ export async function syncStaffProfile(options = {}) {
       };
       const payload = JSON.stringify({ user: updatedUser, isAuthenticated: true });
       sessionStorage.setItem('foodie_auth_admin', payload);
-      localStorage.setItem('foodie_auth_admin', payload);
       lastSyncedUser = updatedUser;
       lastSyncStaffProfileTime = Date.now();
 
@@ -682,6 +680,8 @@ function mapFood(f, stockByFood) {
     is_orderable: f.is_orderable,
     is_sold_out: f.is_sold_out,
     branch: f.branch,
+    branch_name: f.branch_name || (typeof f.branch === 'object' ? f.branch?.name : null) || null,
+    branchName: f.branch_name || (typeof f.branch === 'object' ? f.branch?.name : null) || null,
     customizations: (Array.isArray(f.customizations) ? f.customizations : [])
       .filter((option) => option && option.is_active !== false && option.id && option.name)
       .map((option) => ({
@@ -694,10 +694,14 @@ function mapFood(f, stockByFood) {
 }
 
 async function stockMap(branchId = null) {
-  const clean = cleanBranchParam(branchId);
-  const query = clean ? `?branch=${encodeURIComponent(clean)}` : '';
-  const rows = listOf(await staffJson(`/inventory/${query}`));
-  return new Map(rows.map((row) => [row.food, row]));
+  try {
+    const clean = cleanBranchParam(branchId);
+    const query = clean ? `?branch=${encodeURIComponent(clean)}` : '';
+    const rows = listOf(await staffJson(`/inventory/${query}`));
+    return new Map(rows.map((row) => [row.food, row]));
+  } catch {
+    return new Map();
+  }
 }
 
 export async function listFoods(branchId = null) {

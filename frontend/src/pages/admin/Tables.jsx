@@ -649,26 +649,28 @@ export const Tables = () => {
           title="Tables"
           showBackButton
           actions={
-            <div className="d-flex align-items-center gap-3 flex-wrap">
-              <SearchBar
-                placeholder="Search table (e.g., T1)..."
-                value={searchQuery}
-                onChange={setSearchQuery}
-                records={(tables || []).map(t => {
-                  const bId = t.branch?.id || t.branch_id || t.branchId || t.branch;
-                  const bObj = (branches || []).find(b => String(b.id) === String(bId));
-                  const bName = t.branch_name || t.branchName || bObj?.name || (bId ? `Branch #${bId}` : '');
-                  const canonicalNum = tableService.getCanonicalTableNumber(t.number || t.table_number || t.id);
-                  return {
-                    id: t.id,
-                    label: canonicalNum,
-                    title: `Table ${canonicalNum}`,
-                    subtitle: `${bName ? `Branch: ${bName} • ` : ''}${t.location || 'Indoor'} • ${t.capacity || 4} Seats`,
-                    searchText: `Table ${canonicalNum} ${bName} ${t.location || ''}`,
-                  };
-                })}
-                style={{ width: '280px', height: '42px' }}
-              />
+            <div className="d-flex align-items-center gap-3 flex-wrap flex-md-nowrap">
+              {(tables || []).length > 0 && (
+                <SearchBar
+                  placeholder="Search table (e.g., T1)..."
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  records={(tables || []).map(t => {
+                    const bId = t.branch?.id || t.branch_id || t.branchId || t.branch;
+                    const bObj = (branches || []).find(b => String(b.id) === String(bId));
+                    const bName = t.branch_name || t.branchName || bObj?.name || (bId ? `Branch #${bId}` : '');
+                    const canonicalNum = tableService.getCanonicalTableNumber(t.number || t.table_number || t.id);
+                    return {
+                      id: t.id,
+                      label: canonicalNum,
+                      title: `Table ${canonicalNum}`,
+                      subtitle: `${bName ? `Branch: ${bName} • ` : ''}${t.location || 'Indoor'} • ${t.capacity || 4} Seats`,
+                      searchText: `Table ${canonicalNum} ${bName} ${t.location || ''}`,
+                    };
+                  })}
+                  style={{ width: 'min(280px, 100%)', minHeight: '42px' }}
+                />
+              )}
               {isAdmin && hasBranches && !isSelectedBranchReadOnly && (
                 <Button
                   onClick={() => setIsAddOpen(true)}

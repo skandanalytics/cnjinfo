@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FiEdit2, FiTrash2 } from 'react-icons/fi';
 import formatCurrency from '../../utils/formatCurrency';
 import { getImageUrl, FOOD_IMAGE_PLACEHOLDER } from '../../utils/imageUtils';
+import { useBranch } from '../../context/BranchContext';
 
 export const DishCard = ({
   dish,
@@ -12,6 +13,8 @@ export const DishCard = ({
   isAdmin = false,
   isReadOnly = false
 }) => {
+  const { branches } = useBranch();
+  const resolvedBranchName = dish.branch_name || dish.branchName || (dish.branch ? (branches || []).find((b) => String(b.id) === String(dish.branch))?.name : null);
   const [restockQty, setRestockQty] = useState('');
   const [restockError, setRestockError] = useState('');
   const [restocking, setRestocking] = useState(false);
@@ -128,9 +131,9 @@ export const DishCard = ({
         {/* Category & Branch Subtitle */}
         <div className="d-flex align-items-center justify-content-between text-secondary small fw-medium mb-3 flex-wrap gap-1" style={{ fontSize: '12px', color: '#64748B' }}>
           <span>{dish.category_name || dish.category || 'General'}</span>
-          {(dish.branch_name || dish.branchName || dish.branch) && (
+          {(resolvedBranchName || dish.branch) && (
             <span className="badge bg-light text-muted border" style={{ fontSize: '10.5px' }}>
-              Branch: {dish.branch_name || dish.branchName || (dish.branch ? `Branch #${dish.branch}` : 'KB Headquarters')}
+              Branch: {resolvedBranchName || `Branch #${dish.branch}`}
             </span>
           )}
         </div>

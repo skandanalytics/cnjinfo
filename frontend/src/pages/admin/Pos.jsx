@@ -52,6 +52,7 @@ export const Pos = () => {
   const [loading, setLoading] = useState(true);
   const [branches, setBranches] = useState([]);
   const [selectedBranchId, setSelectedBranchId] = useState(null);
+  const posLoadSeqRef = useRef(0);
   const [tables, setTables] = useState([]);
 
   const currentGlobalBranchName = useMemo(() => {
@@ -327,7 +328,7 @@ export const Pos = () => {
           const currentGlobal = globalBranch || (typeof window !== 'undefined' ? localStorage.getItem('foodie_admin_selected_branch') : null) || 'ALL';
           branchId = currentGlobal === 'ALL' ? 'ALL' : Number(currentGlobal);
         }
-        setSelectedBranchId(branchId);
+        setSelectedBranchId(prev => (prev === null || prev === undefined ? branchId : prev));
       } catch (err) {
         console.error('Failed to init branches in POS:', err);
       }
@@ -564,6 +565,7 @@ export const Pos = () => {
   // Load Menu, Tables, and Coupons when selected branch changes
   const loadPosData = async (branchId, isSilent = false) => {
     if (!branchId) return;
+    const reqSeq = ++posLoadSeqRef.current;
     if (!isSilent) setLoading(true);
     setOrderError('');
     setTablesLoading(true);
@@ -583,6 +585,9 @@ export const Pos = () => {
         menuService.getMenus(branchId).catch(() => []),
         couponService.getCoupons(branchId).catch(() => [])
       ]);
+
+      // Discard stale responses if another branch switch or reload started while in-flight
+      if (reqSeq !== posLoadSeqRef.current) return;
 
       const filteredTables = Array.isArray(tableList)
         ? tableList.filter(t => {
@@ -1898,10 +1903,10 @@ export const Pos = () => {
                 <button
                   type="button"
                   onClick={() => handleAddDish(dish)}
-                  className="btn btn-sm btn-danger rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs flex-shrink-0"
+                  className="btn btn-sm btn-success rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs flex-shrink-0"
                   style={{
-                    backgroundColor: '#F20D2D',
-                    borderColor: '#F20D2D',
+                    backgroundColor: '#16A34A',
+                    borderColor: '#16A34A',
                     color: '#FFFFFF',
                     cursor: isOutOfStock ? 'not-allowed' : 'pointer',
                     opacity: isOutOfStock ? 0.4 : 1,
@@ -2136,10 +2141,10 @@ export const Pos = () => {
                     <button
                       type="button"
                       onClick={() => handleAddDish(dish)}
-                      className="btn btn-sm btn-danger flex-grow-1 rounded-pill fw-bold py-1.5 shadow-2xs d-flex align-items-center justify-content-center gap-1.5 transition-all"
+                      className="btn btn-sm btn-success flex-grow-1 rounded-pill fw-bold py-1.5 shadow-2xs d-flex align-items-center justify-content-center gap-1.5 transition-all"
                       style={{
-                        backgroundColor: '#F20D2D',
-                        borderColor: '#F20D2D',
+                        backgroundColor: '#16A34A',
+                        borderColor: '#16A34A',
                         color: '#FFFFFF',
                         cursor: isOutOfStock ? 'not-allowed' : 'pointer',
                         opacity: isOutOfStock ? 0.4 : 1,
@@ -2831,12 +2836,24 @@ export const Pos = () => {
                   <div className="text-secondary opacity-50 mb-2">
                     <FiSearch size={36} />
                   </div>
-                  <h6 className="fw-bold text-dark mb-1">No Dishes Found</h6>
-                  <p className="text-muted small mb-0">
+                  <h6 className="fw-bold text-dark mb-1">
+                    {dishes.length === 0 ? 'No Dish Items Available' : 'No Dishes Found'}
+                  </h6>
+                  <p className="text-muted small mb-3">
                     {dishes.length === 0
                       ? 'Please add dishes to this branch before continuing.'
                       : 'Try adjusting your category, food type, or search term.'}
                   </p>
+                  {dishes.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('/admin/menus')}
+                      className="btn btn-danger rounded-pill px-4 py-2 fw-bold shadow-xs"
+                      style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D', fontSize: '13px' }}
+                    >
+                      Go To Menu Management
+                    </button>
+                  )}
                 </div>
               ) : posViewMode === 'table' ? (
                 <div className="card rounded-4 border shadow-sm overflow-hidden mb-4 bg-white" style={{ borderColor: '#E2E8F0' }}>
@@ -3138,11 +3155,11 @@ export const Pos = () => {
                         </button>
                       </div>
                     ) : (
-                      <div className="d-flex align-items-center gap-2 flex-wrap w-100">
+                      <div className="d-flex align-items-center gap-2 flex-nowrap w-100">
                         <input
                           type="text"
                           className="form-control form-control-sm border-light-subtle shadow-xs"
-                          style={{ height: '34px', borderRadius: '8px', fontSize: '12px', paddingLeft: '10px' }}
+                          style={{ height: '34px', borderRadius: '8px', fontSize: '12px', paddingLeft: '10px', flex: '1 1 0%', minWidth: 0, width: 'auto' }}
                           placeholder="Enter promo coupon code"
                           value={couponCodeInput}
                           onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
@@ -3150,7 +3167,7 @@ export const Pos = () => {
                         <button
                           type="button"
                           onClick={() => handleApplyCoupon(couponCodeInput)}
-                          className="btn btn-sm fw-semibold shadow-xs text-nowrap"
+                          className="btn btn-sm fw-semibold shadow-xs text-nowrap flex-shrink-0"
                           style={{
                             height: '34px',
                             border: '1.5px solid #F20D2D',

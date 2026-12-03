@@ -34,18 +34,41 @@ export const AddTableModal = ({
     return `T${clean}`;
   };
 
+  const branchScopedTables = React.useMemo(() => {
+    if (!selectedBranchId) return existingTables || [];
+    return (existingTables || []).filter((t) => {
+      const tBranch = t.branch?.id ?? t.branch_id ?? t.branch;
+      return tBranch != null && String(tBranch) === String(selectedBranchId);
+    });
+  }, [existingTables, selectedBranchId]);
+
+  const selectableBranches = React.useMemo(() => {
+    if (initialBranchId && initialBranchId !== 'ALL') {
+      return (branches || []).filter((b) => String(b.id) === String(initialBranchId));
+    }
+    return branches || [];
+  }, [branches, initialBranchId]);
+
   useEffect(() => {
     if (isOpen) {
-      const suggested = getNextAvailableTableNumber(existingTables);
-      const digits = suggested.replace(/\D/g, '');
-      setNumberDigits(digits);
+      const targetBranch = initialBranchId && initialBranchId !== 'ALL'
+        ? String(initialBranchId)
+        : (branches[0]?.id ? String(branches[0].id) : '');
+      setSelectedBranchId(targetBranch);
       setCapacity('4');
       setArea('Indoor Main');
       setStatus('Available');
-      setSelectedBranchId(initialBranchId ? String(initialBranchId) : (branches[0]?.id ? String(branches[0].id) : ''));
       setErrorMsg('');
     }
-  }, [isOpen, existingTables, initialBranchId, branches]);
+  }, [isOpen, initialBranchId, branches]);
+
+  useEffect(() => {
+    if (isOpen) {
+      const suggested = getNextAvailableTableNumber(branchScopedTables);
+      const digits = suggested.replace(/\D/g, '');
+      setNumberDigits(digits);
+    }
+  }, [isOpen, selectedBranchId, branchScopedTables]);
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
@@ -67,7 +90,7 @@ export const AddTableModal = ({
     const formattedNum = formatTableNumber(cleanDigits);
 
     // Check for duplicate table number against real table list in this branch
-    const isDuplicate = (existingTables || []).some(t => {
+    const isDuplicate = (branchScopedTables || []).some(t => {
       const raw = String(t.number || t.table_number || t.name || '').trim().toUpperCase();
       const cleanRaw = raw.replace(/^TABLE[\s-_]*/i, '').trim();
       const rawDigits = cleanRaw.replace(/\D/g, '');
@@ -199,7 +222,7 @@ export const AddTableModal = ({
           <div className="alert alert-danger py-2 small fw-semibold mb-3">{errorMsg}</div>
         )}
 
-        {isSuperAdmin && branches && branches.length > 0 && (
+        {isSuperAdmin && selectableBranches.length > 0 && (
           <div className="mb-3">
             <label className="form-label small fw-semibold text-secondary mb-1">
               Assign to Branch <span className="text-danger">*</span>
@@ -209,9 +232,10 @@ export const AddTableModal = ({
               style={{ fontSize: '13.5px', borderColor: '#CBD5E1' }}
               value={selectedBranchId}
               onChange={(e) => setSelectedBranchId(e.target.value)}
+              disabled={Boolean(initialBranchId && initialBranchId !== 'ALL')}
               required
             >
-              {branches.map((b) => (
+              {selectableBranches.map((b) => (
                 <option key={b.id} value={String(b.id)}>
                   {b.name} ({b.code}){b.isMainBranch || b.is_primary ? ' - HQ' : ''}
                 </option>

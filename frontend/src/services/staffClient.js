@@ -7,8 +7,6 @@ export function getStaffAccess() {
   return (
     sessionStorage.getItem(ACCESS) ||
     sessionStorage.getItem('foodie_token_admin') ||
-    localStorage.getItem(ACCESS) ||
-    localStorage.getItem('foodie_token_admin') ||
     ''
   );
 }
@@ -17,9 +15,6 @@ export function setStaffSession(access, refresh) {
   sessionStorage.setItem(ACCESS, access);
   if (refresh) sessionStorage.setItem(REFRESH, refresh);
   sessionStorage.setItem('foodie_token_admin', access);
-  localStorage.setItem(ACCESS, access);
-  if (refresh) localStorage.setItem(REFRESH, refresh);
-  localStorage.setItem('foodie_token_admin', access);
   if (typeof window !== 'undefined') {
     try {
       window.dispatchEvent(new CustomEvent('foodie_auth_changed'));
@@ -37,7 +32,7 @@ export function clearStaffSession() {
 let refreshPromise = null;
 
 export async function refreshStaffSession() {
-  const refresh = sessionStorage.getItem(REFRESH) || localStorage.getItem(REFRESH);
+  const refresh = sessionStorage.getItem(REFRESH);
   if (!refresh) {
     const err = new Error('No refresh token');
     err.isAuthError = true;
@@ -70,12 +65,8 @@ function goToLogin() {
   if (typeof window === 'undefined') return;
   const path = window.location.pathname;
   if (!path.startsWith('/admin') && !path.startsWith('/employee')) return;
-  if (path.startsWith('/db') || path === '/login') return;
-  const currentPath = window.location.pathname + window.location.search;
-  try {
-    sessionStorage.setItem('foodie_auth_redirect', currentPath);
-  } catch (e) {}
-  window.location.href = '/login';
+  if (path.startsWith('/db') || path === '/admin/login' || path === '/login') return;
+  window.location.href = '/admin/login';
 }
 
 export async function staffFetch(path, options = {}) {

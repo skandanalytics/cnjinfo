@@ -97,7 +97,7 @@ class PdfSprintUiAndGuestCleanupTests(SimpleTestCase):
 
         # Phase 5 UX & Operational Polish checks
         dashboard = self._read("pages/admin/Dashboard.jsx")
-        self.assertIn('title="Order Preparing"', dashboard)
+        self.assertIn('title="Orders Preparing"', dashboard)
         self.assertNotIn('title="Orders In Progress"', dashboard)
 
         header = self._read("components/layout/Header.jsx")

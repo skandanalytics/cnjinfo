@@ -322,7 +322,7 @@ export const EBillModal = ({ isOpen, order, onClose, onProceedToBill }) => {
             <span className="fw-bold fs-4 text-dark">Foodie</span>
           </div>
           <span className="badge rounded-pill px-3 py-1 bg-light text-secondary border fw-bold" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
-            TAX INVOICE
+            Tax Invoice
           </span>
         </div>
 

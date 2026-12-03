@@ -226,11 +226,11 @@ export const FoodCard = ({ dish }) => {
               <button
                 type="button"
                 onClick={handleQuickAdd}
-                className="btn btn-danger rounded-circle p-0 d-flex align-items-center justify-content-center shadow-sm flex-shrink-0 border-0"
+                className="btn btn-success rounded-circle p-0 d-flex align-items-center justify-content-center shadow-sm flex-shrink-0 border-0"
                 style={{ 
                   width: '34px', 
                   height: '34px', 
-                  backgroundColor: 'var(--primary-color, #F20D2D)'
+                  backgroundColor: '#16A34A'
                 }}
                 title={`Add ${dish.name}`}
               >

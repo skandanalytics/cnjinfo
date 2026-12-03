@@ -201,7 +201,7 @@ export function generateWhatsAppBillText(order, previewData = null) {
   const divider = '--------------------------------';
   const lines = [];
 
-  lines.push('🧾 TAX INVOICE');
+  lines.push('🧾 Tax Invoice');
   lines.push(`${inv.restaurantName} - ${inv.branchName}`);
   if (inv.branchAddress) lines.push(inv.branchAddress);
   lines.push(`Phone: ${inv.branchPhone}`);
@@ -373,7 +373,7 @@ export function generateThermalReceiptHtml(order, { width = '80mm', isKot = fals
   <div class="center" style="font-size: 0.9em;">Phone: ${inv.branchPhone}</div>
   <div class="center" style="font-size: 0.9em;">GSTIN: ${inv.branchGst}</div>
   <div class="divider"></div>
-  <div class="center bold">TAX INVOICE</div>
+  <div class="center bold">Tax Invoice</div>
   <div class="row"><span>Invoice:</span><span class="bold">#${inv.invoiceNumber}</span></div>
   <div class="row"><span>Order:</span><span class="bold">#${inv.orderNumber}</span></div>
   <div class="row"><span>Date:</span><span>${inv.date}</span></div>

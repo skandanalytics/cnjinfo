@@ -367,3 +367,9 @@ html, body {
     max-width: min(1140px, calc(100vw - 2rem));
   }
 }
+
+@media (min-width: 768px) {
+  .w-md-auto {
+    width: auto !important;
+  }
+}

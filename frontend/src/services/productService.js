@@ -264,6 +264,8 @@ const mapProductToFrontend = (food, categories, inventory, images) => {
     categoryId: resolvedCatId,
     branch: (typeof food.branch === 'object' && food.branch !== null) ? (food.branch.id || food.branch.pk) : (food.branch ?? food.branch_id ?? food.branchId ?? null),
     branch_id: (typeof food.branch === 'object' && food.branch !== null) ? (food.branch.id || food.branch.pk) : (food.branch ?? food.branch_id ?? food.branchId ?? null),
+    branch_name: (typeof food.branch === 'object' && food.branch !== null) ? (food.branch.name || food.branch.branch_name || null) : (food.branch_name || food.branchName || null),
+    branchName: (typeof food.branch === 'object' && food.branch !== null) ? (food.branch.name || food.branch.branch_name || null) : (food.branch_name || food.branchName || null),
     customizations: (Array.isArray(food.customizations) ? food.customizations : []).map((option) => ({
       id: option.id,
       name: option.name,

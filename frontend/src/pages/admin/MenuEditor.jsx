@@ -1483,7 +1483,7 @@ export const MenuEditor = () => {
             {paginatedDishes.map((dish) => (
               <div key={dish.id} className="col-12 col-sm-6 col-md-4 col-lg-3">
                 <DishCard
-                  dish={dish}
+                  dish={activeBranchObj ? { ...dish, branch_name: dish.branch_name || activeBranchObj.name } : dish}
                   onEdit={() => setEditingDish(dish)}
                   onDelete={() => { setDishDeleteError(''); setDeletingDishId(dish.id); }}
                   isAdmin={isAdmin}

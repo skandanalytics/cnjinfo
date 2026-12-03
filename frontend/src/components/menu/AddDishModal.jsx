@@ -602,15 +602,26 @@ export const AddDishModal = ({
               <label className="form-label text-secondary small fw-semibold mb-1">
                 Toppings / Add-ons (Optional)
               </label>
-              <div className="d-flex gap-2 mb-2">
+              <div className="d-flex gap-2 mb-2 flex-wrap flex-sm-nowrap">
                 <input
                   type="text"
+                  list="common-toppings-suggestions"
                   placeholder="e.g. Extra Cheese"
                   value={toppingName || ''}
                   onChange={(e) => setToppingName(e.target.value)}
                   className="form-control form-control-sm"
-                  style={{ flex: 2 }}
+                  style={{ flex: '2 1 140px' }}
                 />
+                <datalist id="common-toppings-suggestions">
+                  <option value="Cheese" />
+                  <option value="Extra Cheese" />
+                  <option value="Jalapeno" />
+                  <option value="Paneer" />
+                  <option value="Olives" />
+                  <option value="Mushroom" />
+                  <option value="Sweet Corn" />
+                  <option value="Capsicum" />
+                </datalist>
                 <input
                   type="number"
                   placeholder="Price (₹)"

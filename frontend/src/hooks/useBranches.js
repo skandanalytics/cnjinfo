@@ -48,7 +48,10 @@ function normalizeBranch(b) {
  */
 let inFlightUnifiedPromise = null;
 
-export async function fetchUnifiedBranches() {
+export async function fetchUnifiedBranches(force = false) {
+  if (force) {
+    inFlightUnifiedPromise = null;
+  }
   if (inFlightUnifiedPromise) {
     return inFlightUnifiedPromise;
   }
@@ -56,7 +59,7 @@ export async function fetchUnifiedBranches() {
     // 1. Try listBranches() from adminApi
     try {
       const { listBranches } = await import('../services/adminApi');
-      const rows = await listBranches();
+      const rows = await listBranches(force ? { force: true } : undefined);
       if (Array.isArray(rows) && rows.length > 0) {
         return sortBranchesAlphabetically(rows.map(normalizeBranch).filter(Boolean));
       }
@@ -135,7 +138,9 @@ export function useBranches(user = null) {
 
   const load = useCallback(async () => {
     try {
-      const rows = await fetchUnifiedBranches();
+      memoryCachedBranches = null;
+      try { localStorage.removeItem('foodie_cached_branches'); } catch (e) {}
+      const rows = await fetchUnifiedBranches(true);
       if (Array.isArray(rows)) {
         syncCacheAndStorage(rows);
       }
@@ -149,9 +154,13 @@ export function useBranches(user = null) {
   useEffect(() => {
     let cancelled = false;
 
-    const performLoad = async () => {
+    const performLoad = async (force = false) => {
       try {
-        const rows = await fetchUnifiedBranches();
+        if (force) {
+          memoryCachedBranches = null;
+          try { localStorage.removeItem('foodie_cached_branches'); } catch (e) {}
+        }
+        const rows = await fetchUnifiedBranches(force);
         if (!cancelled && Array.isArray(rows)) {
           syncCacheAndStorage(rows);
         }
@@ -162,13 +171,15 @@ export function useBranches(user = null) {
       }
     };
 
-    performLoad();
+    const handleBranchesUpdated = () => performLoad(true);
 
-    window.addEventListener('foodie_branches_updated', performLoad);
+    performLoad(false);
+
+    window.addEventListener('foodie_branches_updated', handleBranchesUpdated);
 
     return () => {
       cancelled = true;
-      window.removeEventListener('foodie_branches_updated', performLoad);
+      window.removeEventListener('foodie_branches_updated', handleBranchesUpdated);
     };
   }, [syncCacheAndStorage]);
 

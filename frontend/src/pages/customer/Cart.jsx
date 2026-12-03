@@ -559,27 +559,29 @@ export const Cart = () => {
                     )}
 
                     {!canApplyMore ? (
-                      <form className="d-flex gap-2">
+                      <form className="d-flex align-items-center flex-nowrap gap-2 w-100">
                         <input
                           type="text"
                           disabled
-                          className="form-control rounded-pill text-uppercase py-1.5 ps-3 bg-light text-muted"
+                          className="form-control rounded-pill text-uppercase py-1.5 ps-3 bg-light text-muted flex-grow-1"
+                          style={{ minWidth: 0 }}
                           value={(appliedList || []).map(a => a?.code).filter(Boolean).join(', ')}
                         />
                         <button
                           type="button"
                           disabled
                           className="btn btn-success rounded-pill px-4 fw-bold shadow-sm flex-shrink-0"
-                          style={{ height: '40px' }}
+                          style={{ minHeight: '40px', whiteSpace: 'nowrap' }}
                         >
                           Applied
                         </button>
                       </form>
                     ) : (
-                      <form onSubmit={handleApplyPromo} className="d-flex gap-2">
+                      <form onSubmit={handleApplyPromo} className="d-flex align-items-center flex-nowrap gap-2 w-100">
                         <input
                           type="text"
-                          className="form-control rounded-pill text-uppercase py-1.5 ps-3"
+                          className="form-control rounded-pill text-uppercase py-1.5 ps-3 flex-grow-1"
+                          style={{ minWidth: 0 }}
                           placeholder={(appliedList || []).length === 1 && isFirstTime ? "Enter second coupon (e.g. SAVE10)" : "e.g. FOODIE50"}
                           value={promoCode}
                           onChange={(e) => setPromoCode(e.target.value)}
@@ -589,7 +591,7 @@ export const Cart = () => {
                             type="button"
                             disabled
                             className="btn btn-success rounded-pill px-4 fw-bold shadow-sm flex-shrink-0"
-                            style={{ height: '40px' }}
+                            style={{ minHeight: '40px', whiteSpace: 'nowrap' }}
                           >
                             Applied
                           </button>
@@ -598,7 +600,7 @@ export const Cart = () => {
                             type="submit"
                             disabled={Boolean(applyingCode) || !promoCode.trim()}
                             className="btn btn-danger rounded-pill px-4 fw-bold shadow-sm flex-shrink-0"
-                            style={{ height: '40px', backgroundColor: 'var(--primary-color, #F20D2D)', borderColor: 'var(--primary-color, #F20D2D)' }}
+                            style={{ minHeight: '40px', whiteSpace: 'nowrap', backgroundColor: 'var(--primary-color, #F20D2D)', borderColor: 'var(--primary-color, #F20D2D)' }}
                           >
                             {applyingCode === promoCode.trim().toUpperCase() ? 'Applying...' : 'Apply'}
                           </button>

@@ -15,9 +15,11 @@ const restoreInitialAuth = () => {
   const key = `foodie_auth_${roleKey}`;
   const tokenKey = `foodie_token_${roleKey}`;
 
-  let savedAuth = sessionStorage.getItem(key) || localStorage.getItem(key);
+  let savedAuth = isAdminRoute
+    ? sessionStorage.getItem(key)
+    : (sessionStorage.getItem(key) || localStorage.getItem(key));
   let savedToken = isAdminRoute
-    ? (sessionStorage.getItem('foodie_staff_access') || sessionStorage.getItem(tokenKey) || localStorage.getItem('foodie_staff_access') || localStorage.getItem(tokenKey))
+    ? (sessionStorage.getItem('foodie_staff_access') || sessionStorage.getItem(tokenKey))
     : (sessionStorage.getItem(tokenKey) || localStorage.getItem(tokenKey));
   if (isAdminRoute && (!savedToken || savedToken === 'dummy-token')) {
     return { user: null, isAuthenticated: false };
@@ -52,7 +54,7 @@ export const AuthProvider = ({ children }) => {
     const path = window.location.pathname;
     const staffOrdering = sessionStorage.getItem('foodie_staff_ordering') === '1';
     const staffRoute = path.startsWith('/admin') || path.startsWith('/employee') || path.startsWith('/db') || staffOrdering;
-    return staffRoute && Boolean(sessionStorage.getItem('foodie_staff_access') || localStorage.getItem('foodie_staff_access'));
+    return staffRoute && Boolean(sessionStorage.getItem('foodie_staff_access'));
   });
   const { user, isAuthenticated } = authState;
 
@@ -104,7 +106,6 @@ export const AuthProvider = ({ children }) => {
               };
               const payload = JSON.stringify({ user: updated, isAuthenticated: true });
               sessionStorage.setItem('foodie_auth_admin', payload);
-              localStorage.setItem('foodie_auth_admin', payload);
               return { user: updated, isAuthenticated: true };
             });
           }
@@ -166,14 +167,12 @@ export const AuthProvider = ({ children }) => {
     if (roleKey === 'admin') {
       if (token) {
         sessionStorage.setItem('foodie_staff_access', token);
-        localStorage.setItem('foodie_staff_access', token);
       }
       if (refresh) {
         sessionStorage.setItem('foodie_staff_refresh', refresh);
-        localStorage.setItem('foodie_staff_refresh', refresh);
       }
-      localStorage.setItem('foodie_token_admin', token || '');
-      localStorage.setItem('foodie_auth_admin', payload);
+      sessionStorage.setItem('foodie_token_admin', token || '');
+      sessionStorage.setItem('foodie_auth_admin', payload);
     } else {
       sessionStorage.setItem(`foodie_token_${roleKey}`, token || '');
       sessionStorage.setItem(`foodie_auth_${roleKey}`, payload);

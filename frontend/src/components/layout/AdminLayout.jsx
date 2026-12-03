@@ -187,7 +187,7 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
   const handleLogout = () => {
     setShowProfileDropdown(false);
     logout({ scope: 'staff' });
-    navigate('/login', { replace: true });
+    navigate('/admin/login', { replace: true });
   };
 
   // Enforce light appearance for Admin portal
@@ -278,14 +278,16 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
                   <select
                     value={selectedBranch}
                     onChange={(e) => setSelectedBranch(e.target.value)}
-                    className="form-select form-select-sm border-0 bg-transparent fw-bold text-dark ps-2 pe-4 py-1 shadow-none"
+                    className="form-select form-select-sm border-0 bg-transparent fw-bold text-dark ps-2 pe-4 py-1 shadow-none text-truncate"
                     style={{
                       width: 'auto',
                       fontSize: '13px',
                       height: '34px',
-                      minWidth: isMobile ? '120px' : '190px',
-                      maxWidth: isMobile ? '155px' : '290px',
-                      paddingRight: '26px',
+                      minWidth: 0,
+                      maxWidth: isMobile ? '145px' : '240px',
+                      paddingRight: '28px',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
                       cursor: 'pointer',
                       outline: 'none',
                     }}
@@ -470,11 +472,6 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
                   <div className="small fw-bold" style={{ lineHeight: '1.2', fontSize: '12px', color: 'var(--text-primary)' }}>
                     {user?.name || (user?.role === 'admin' ? 'foodieadmin' : 'Staff')}
                   </div>
-                  {user?.role === 'admin' && (
-                    <div className="text-secondary" style={{ fontSize: '10px', lineHeight: '1' }}>
-                      {user?.backendRole === 'SUPER_ADMIN' ? 'Super Admin' : (user?.backendRole === 'MANAGER' ? 'Manager' : 'Admin')}
-                    </div>
-                  )}
                 </div>
                 <FiChevronDown size={14} className="text-muted ms-1" />
               </div>

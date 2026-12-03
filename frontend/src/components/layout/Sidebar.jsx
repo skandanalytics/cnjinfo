@@ -45,7 +45,7 @@ export const Sidebar = () => {
   const handleLogout = () => {
     closeMobileDrawer();
     logout({ scope: 'staff' });
-    navigate('/login', { replace: true });
+    navigate('/admin/login', { replace: true });
   };
 
   return (

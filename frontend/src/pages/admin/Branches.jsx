@@ -8,17 +8,17 @@ import Modal from '../../components/common/Modal';
 import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
 import SearchBar from '../../components/common/SearchBar';
-import { 
-  FiPlus, 
-  FiEdit2, 
-  FiTrash2, 
-  FiMapPin, 
-  FiPhone, 
-  FiMail, 
-  FiUser, 
-  FiClock, 
-  FiLayers, 
-  FiAlertCircle, 
+import {
+  FiPlus,
+  FiEdit2,
+  FiTrash2,
+  FiMapPin,
+  FiPhone,
+  FiMail,
+  FiUser,
+  FiClock,
+  FiLayers,
+  FiAlertCircle,
   FiCheckCircle,
   FiCheck,
   FiStar,
@@ -333,10 +333,10 @@ export const Branches = () => {
         onClick={() => setIsModalOpen(false)}
         disabled={saveLoading}
         className="btn rounded-pill fw-bold flex-grow-1"
-        style={{ 
-          height: '44px', 
-          backgroundColor: '#FFFFFF', 
-          color: 'var(--primary-color, #F20D2D)', 
+        style={{
+          height: '44px',
+          backgroundColor: '#FFFFFF',
+          color: 'var(--primary-color, #F20D2D)',
           border: '1.5px solid var(--primary-color, #F20D2D)',
           fontSize: '14px'
         }}
@@ -348,9 +348,9 @@ export const Branches = () => {
         onClick={handleSubmit}
         disabled={saveLoading}
         className="btn btn-danger rounded-pill fw-bold flex-grow-1 shadow-sm border-0"
-        style={{ 
-          height: '44px', 
-          backgroundColor: 'var(--primary-color, #F20D2D)', 
+        style={{
+          height: '44px',
+          backgroundColor: 'var(--primary-color, #F20D2D)',
           fontSize: '14px'
         }}
       >
@@ -381,13 +381,13 @@ export const Branches = () => {
               <label className="form-label text-dark fw-normal small mb-1" style={{ fontSize: '13px' }}>
                 Branch Name <span className="text-danger">*</span>
               </label>
-              <input 
+              <input
                 type="text"
                 name="name"
                 maxLength={30}
                 className="form-control rounded-3"
                 style={{ height: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
-                placeholder="Tumakuru Main"
+                placeholder="Branch Name"
                 value={formData.name}
                 onChange={handleFormChange}
                 required
@@ -400,7 +400,7 @@ export const Branches = () => {
                 <label className="form-label text-dark fw-normal small mb-1" style={{ fontSize: '13px' }}>
                   Branch Code (System Generated)
                 </label>
-                <input 
+                <input
                   type="text"
                   className="form-control bg-light rounded-3"
                   value={formData.code}
@@ -414,14 +414,14 @@ export const Branches = () => {
                 <label className="form-label text-dark fw-normal small mb-1" style={{ fontSize: '13px' }}>
                   Restaurant <span className="text-danger">*</span>
                 </label>
-                <select 
-                  className="form-select rounded-3"
-                  style={{ height: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
+                <input
+                  type="text"
+                  className="form-control rounded-3 bg-light text-dark fw-medium"
+                  style={{ minHeight: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px', cursor: 'default' }}
                   value="Foodie Restaurant"
+                  readOnly
                   disabled
-                >
-                  <option value="Foodie Restaurant">Foodie Restaurant</option>
-                </select>
+                />
               </div>
             )}
 
@@ -430,25 +430,36 @@ export const Branches = () => {
               <label className="form-label text-dark fw-normal small mb-1" style={{ fontSize: '13px' }}>
                 Location <span className="text-danger">*</span>
               </label>
-              <input 
+              <input
                 type="text"
                 name="city"
+                list="branch-location-suggestions"
+                autoComplete="off"
                 className="form-control rounded-3"
-                style={{ height: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
-                placeholder="Tumakuru, Karnataka"
+                style={{ minHeight: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
+                placeholder="Enter city / location"
                 value={formData.city}
                 onChange={handleFormChange}
                 required
               />
+              <datalist id="branch-location-suggestions">
+                <option value="Bengaluru, Karnataka" />
+                <option value="Tumakuru, Karnataka" />
+                <option value="Mysuru, Karnataka" />
+                <option value="Hyderabad, Telangana" />
+                <option value="Chennai, Tamil Nadu" />
+                <option value="Mumbai, Maharashtra" />
+                <option value="Delhi, NCR" />
+              </datalist>
             </div>
 
             <div className="col-12 col-md-6">
               <label className="form-label text-dark fw-normal small mb-1" style={{ fontSize: '13px' }}>
                 Status <span className="text-danger">*</span>
               </label>
-              <select 
+              <select
                 className="form-select rounded-3"
-                style={{ height: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
+                style={{ minHeight: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
                 name="status"
                 value={formData.status}
                 onChange={handleFormChange}
@@ -456,7 +467,9 @@ export const Branches = () => {
               >
                 <option value="Active">Open (Active)</option>
                 <option value="Inactive">Closed (Inactive)</option>
-                <option value="Under Renovation">Under Renovation</option>
+                {editingBranch && (
+                  <option value="Under Renovation">Under Renovation</option>
+                )}
               </select>
             </div>
 
@@ -466,7 +479,7 @@ export const Branches = () => {
               <label className="form-label text-secondary fw-semibold small">
                 Full Address / Landmark <span className="text-danger">*</span>
               </label>
-              <textarea 
+              <textarea
                 className="form-control rounded-3"
                 rows={3}
                 name="address"
@@ -479,7 +492,7 @@ export const Branches = () => {
             </div>
 
             <div className="col-12 col-md-6">
-              <Input 
+              <Input
                 label="Contact Phone Number"
                 name="phone"
                 type="tel"
@@ -510,7 +523,7 @@ export const Branches = () => {
             </div>
 
             <div className="col-12 col-md-6">
-              <Input 
+              <Input
                 label="Branch Email"
                 name="email"
                 type="email"
@@ -521,7 +534,7 @@ export const Branches = () => {
             </div>
 
             <div className="col-12 col-md-6">
-              <Input 
+              <Input
                 label="Branch Manager Name"
                 name="managerName"
                 placeholder="e.g. Rajesh Sharma"
@@ -583,7 +596,7 @@ export const Branches = () => {
             </div>
 
             <div className="col-12">
-              <Input 
+              <Input
                 label="Cover Image URL"
                 name="image"
                 placeholder="https://images.unsplash.com/photo-..."
@@ -598,9 +611,9 @@ export const Branches = () => {
 
             <div className="col-12">
               <div className="form-check form-switch mt-1">
-                <input 
+                <input
                   className="form-check-input"
-                  type="checkbox" 
+                  type="checkbox"
                   id="isMainBranchCheck"
                   name="isMainBranch"
                   checked={formData.isMainBranch}
@@ -636,8 +649,8 @@ export const Branches = () => {
   if (!loading && branches.length === 0) {
     return (
       <AdminLayout>
-        <PageHeader 
-          title="Manage Branches" 
+        <PageHeader
+          title="Manage Branches"
           showBackButton
           backUrl="/admin/dashboard"
           actions={
@@ -648,7 +661,7 @@ export const Branches = () => {
             )
           }
         />
-        <EmptyState 
+        <EmptyState
           icon={<FiHome size={48} className="text-secondary" />}
           title="No Branches Available"
           description="Create your first restaurant branch to get started."
@@ -662,17 +675,17 @@ export const Branches = () => {
 
   return (
     <AdminLayout>
-      <PageHeader 
-        title="Manage Branches" 
+      <PageHeader
+        title="Manage Branches"
         showBackButton
         backUrl="/admin/dashboard"
         actions={
           <div className="d-flex align-items-center gap-3 flex-wrap">
             {branches.length > 0 && (
               <>
-                <SearchBar 
-                  placeholder="Search branch name, code, city..." 
-                  value={search} 
+                <SearchBar
+                  placeholder="Search branch name, code, city..."
+                  value={search}
                   onChange={setSearch}
                   records={branches.map((branch) => ({
                     id: branch.id,
@@ -687,9 +700,9 @@ export const Branches = () => {
             )}
 
             {isSuperAdmin && (
-              <Button 
-                onClick={handleOpenAdd} 
-                variant="primary" 
+              <Button
+                onClick={handleOpenAdd}
+                variant="primary"
                 className="d-flex align-items-center justify-content-center gap-2 px-3.5 shadow-sm rounded-pill fw-bold text-nowrap"
                 style={{ height: "38px", fontSize: "13px" }}
               >
@@ -705,7 +718,7 @@ export const Branches = () => {
           <Loader />
         </div>
       ) : filteredBranches.length === 0 ? (
-        <EmptyState 
+        <EmptyState
           icon={<FiHome size={48} className="text-secondary" />}
           title="No Branches Found"
           description="No restaurant branches match your search criteria."
@@ -717,7 +730,7 @@ export const Branches = () => {
             const isCurrentSelected = String(selectedBranchId) === String(branch.id);
             return (
               <div key={branch.id} className="col-12 col-md-6 col-xl-4">
-                <div 
+                <div
                   className={`card h-100 shadow-sm rounded-4 overflow-hidden foodie-card transition-all position-relative ${isInactive ? 'bg-light-subtle opacity-75' : 'bg-white'}`}
                   onClick={() => isSuperAdmin && handleSelectBranch(branch)}
                   role={isSuperAdmin ? 'button' : undefined}
@@ -738,8 +751,8 @@ export const Branches = () => {
                   {/* Branch Image Cover */}
                   <div className="position-relative" style={{ height: '160px' }}>
                     {branch.image ? (
-                      <img 
-                        src={branch.image} 
+                      <img
+                        src={branch.image}
                         alt={branch.name}
                         className="w-100 h-100"
                         style={{ objectFit: 'cover', filter: isInactive ? 'grayscale(40%)' : 'none' }}
@@ -752,9 +765,9 @@ export const Branches = () => {
                         <FiHome size={40} />
                       </div>
                     )}
-                    <div 
-                      className="position-absolute top-0 start-0 w-100 h-100" 
-                      style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0.7) 100%)' }} 
+                    <div
+                      className="position-absolute top-0 start-0 w-100 h-100"
+                      style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0.7) 100%)' }}
                     />
 
                     {/* Main Branch & Selected Pills */}
@@ -832,11 +845,11 @@ export const Branches = () => {
                       <div className="col-12">
                         <div className="d-flex align-items-center text-secondary small">
                           <FiMail className="text-primary flex-shrink-0 me-2" size={14} />
-                          <a 
+                          <a
                             href={branch.email ? `mailto:${branch.email}` : undefined}
                             onClick={(e) => e.stopPropagation()}
-                            className="text-secondary text-decoration-none fw-medium" 
-                            title={branch.email} 
+                            className="text-secondary text-decoration-none fw-medium"
+                            title={branch.email}
                             style={{ fontSize: '11.5px', wordBreak: 'break-all' }}
                           >
                             {branch.email || 'Email: N/A'}
@@ -855,11 +868,10 @@ export const Branches = () => {
                               e.stopPropagation();
                               handleSelectBranch(branch);
                             }}
-                            className={`btn btn-sm rounded-pill px-3 py-1 fw-bold d-flex align-items-center gap-1.5 shadow-2xs transition-all ${
-                              isCurrentSelected 
-                                ? 'btn-danger text-white' 
+                            className={`btn btn-sm rounded-pill px-3 py-1 fw-bold d-flex align-items-center gap-1.5 shadow-2xs transition-all ${isCurrentSelected
+                                ? 'btn-danger text-white'
                                 : 'btn-outline-danger'
-                            }`}
+                              }`}
                             style={{ fontSize: '12px' }}
                             title={isCurrentSelected ? 'Click to Deselect (Reset to All Branches)' : `Select ${branch.name} and open Dashboard`}
                           >
@@ -919,11 +931,11 @@ export const Branches = () => {
         >
           <div className="p-2">
             {/* Top Green Banner */}
-            <div 
-              className="d-flex align-items-center gap-3 p-3 rounded-4 mb-4" 
+            <div
+              className="d-flex align-items-center gap-3 p-3 rounded-4 mb-4"
               style={{ backgroundColor: '#ECFDF5', border: '1px solid #A7F3D0' }}
             >
-              <div 
+              <div
                 className="rounded-circle d-flex align-items-center justify-content-center text-white flex-shrink-0 shadow-xs"
                 style={{ width: '44px', height: '44px', backgroundColor: '#10B981' }}
               >

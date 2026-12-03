@@ -58,7 +58,7 @@ export const AppRoutes = () => {
         <Route path="/customer/welcome" element={<Welcome />} />
         <Route path="/customer/login" element={<CustomerLogin />} />
         <Route path="/welcome" element={<Welcome />} />
-        <Route path="/login" element={<Login />} />
+        <Route path="/login" element={<Navigate to="/admin/login" replace />} />
         <Route path="/admin/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
 
