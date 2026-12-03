@@ -334,8 +334,8 @@ export const Dashboard = () => {
         </div>
         <div className="col-12 col-sm-6 col-lg-3">
           <StatCard
-            title="Orders In Progress"
-            value={summary?.activeOrders ?? 0}
+            title="Order Preparing"
+            value={summary?.preparingOrders ?? 0}
             icon={FiShoppingBag}
             color="warning"
             onClick={() => navigate('/admin/orders?status=Preparing')}

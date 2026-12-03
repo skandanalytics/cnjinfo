@@ -189,7 +189,7 @@ export const FoodCard = ({ dish }) => {
           </div>
 
           {/* Fixed-position Add / Customize / Quantity Controls */}
-          <div className="d-flex align-items-center justify-content-end gap-1.5" style={{ minWidth: '90px' }}>
+          <div className="d-flex align-items-center justify-content-end gap-2 flex-wrap" style={{ minWidth: '90px' }}>
             {Array.isArray(dish.customizations) && dish.customizations.some(c => c && c.is_active !== false && c.isActive !== false) && !isOutOfStock && (
               <button
                 type="button"

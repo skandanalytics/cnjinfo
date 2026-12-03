@@ -221,6 +221,22 @@ export function BranchProvider({ children }) {
     return branchesLoading ? true : (Array.isArray(branches) && branches.length > 0);
   }, [branchesLoading, branches]);
 
+  // Bug 8: Check if a branch is Closed or Inactive (read-only mode)
+  const isBranchReadOnly = useCallback((branchOrId) => {
+    if (!branchOrId || branchOrId === 'ALL') return false;
+    const bObj = typeof branchOrId === 'object'
+      ? branchOrId
+      : (branches || []).find((b) => String(b.id) === String(branchOrId));
+    if (!bObj) return false;
+    const st = String(bObj.status || '').trim().toLowerCase();
+    return bObj.is_active === false || st === 'inactive' || st === 'closed';
+  }, [branches]);
+
+  const isSelectedBranchReadOnly = useMemo(() => {
+    const activeId = isSuperAdmin ? selectedBranch : (user?.branchId || selectedBranch);
+    return isBranchReadOnly(activeId);
+  }, [isSuperAdmin, selectedBranch, user?.branchId, isBranchReadOnly]);
+
   const value = useMemo(() => ({
     selectedBranch,
     setSelectedBranch: setBranch,
@@ -234,6 +250,8 @@ export function BranchProvider({ children }) {
     workingBranchName,
     getWorkingBranchId,
     getWorkingBranchName,
+    isBranchReadOnly,
+    isSelectedBranchReadOnly,
   }), [
     selectedBranch,
     setBranch,
@@ -247,6 +265,8 @@ export function BranchProvider({ children }) {
     workingBranchName,
     getWorkingBranchId,
     getWorkingBranchName,
+    isBranchReadOnly,
+    isSelectedBranchReadOnly,
   ]);
 
   return (

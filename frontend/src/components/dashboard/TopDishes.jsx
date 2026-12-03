@@ -81,10 +81,10 @@ export const TopDishes = ({ dishes = [] }) => {
                         : '') ||
                       (branches || []).find(b => b.is_primary || b.isMainBranch)?.name ||
                       branches?.[0]?.name ||
-                      '';
+                      'Main Branch';
                     return (
                       <div className="text-secondary small text-truncate" style={{ fontSize: '11.5px' }}>
-                        {resolvedBranch ? `Branch: ${resolvedBranch} • ` : ''}{dish.count} orders
+                        Branch: {resolvedBranch} • {dish.count} orders
                       </div>
                     );
                   })()}

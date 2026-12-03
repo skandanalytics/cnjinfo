@@ -207,9 +207,35 @@ class Phase3BackendValidationTests(TestCase):
                 {
                     "name": valid_name,
                     "contact_number": phone,
-                    "address": "123 Main St",
+                    "address": f"123 Main St {phone[-2:]}",
                     "opening_hours": "09:00 AM - 10:00 PM",
                 },
                 format="json",
             )
             self.assertEqual(res.status_code, 201, f"Expected 201 for {valid_name}, got {res.data}")
+
+    def test_15_duplicate_branch_address_blocked(self):
+        res1 = self.client.post(
+            "/api/branches/",
+            {
+                "name": "Addr Branch 1",
+                "contact_number": "9876533341",
+                "address": "456 Park Avenue",
+                "opening_hours": "09:00 AM - 10:00 PM",
+            },
+            format="json",
+        )
+        self.assertEqual(res1.status_code, 201)
+        res2 = self.client.post(
+            "/api/branches/",
+            {
+                "name": "Addr Branch 2",
+                "contact_number": "9876533342",
+                "address": "456 park avenue",
+                "opening_hours": "09:00 AM - 10:00 PM",
+            },
+            format="json",
+        )
+        self.assertEqual(res2.status_code, 400)
+        self.assertIn("address", res2.data)
+        self.assertIn("Address already exists.", str(res2.data["address"]))

@@ -20,6 +20,7 @@ import { notifyOrderCreated } from '../../services/notificationService';
 import { normalizeFoodType } from '../../utils/filters';
 import { calculateCouponDiscount } from '../../utils/pricing';
 import { getCategoryIcon } from '../../utils/categoryIcons';
+import { formatOrderDisplayNumber } from '../../utils/orderNumber';
 import EBillModal from '../../components/orders/EBillModal';
 import PaymentModal from '../../components/common/PaymentModal';
 import OrderDetailsModal from '../../components/orders/OrderDetailsModal';
@@ -44,7 +45,7 @@ export const Pos = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { selectedBranch: globalBranch, branches: contextBranches } = useBranch();
+  const { selectedBranch: globalBranch, branches: contextBranches, isSelectedBranchReadOnly } = useBranch();
   const isAdmin = user?.role === 'admin';
 
   // Loading & Data State
@@ -76,7 +77,7 @@ export const Pos = () => {
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [selectedFoodType, setSelectedFoodType] = useState('ALL'); // 'ALL' | 'VEG' | 'NON_VEG'
   const [availabilityFilter, setAvailabilityFilter] = useState('ALL'); // 'ALL' | 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK'
-  const [posViewMode, setPosViewMode] = useState('grid');
+  const [posViewMode, setPosViewMode] = useState('table');
 
   // POS Order State & Sprint I.4 Employee Scoped Draft Resolution
   const typeParam = (searchParams.get('type') || '').toLowerCase();
@@ -1664,16 +1665,16 @@ export const Pos = () => {
         sessionStorage.removeItem('foodie_pos_cart');
       } catch (e) { }
       setHasSavedCart(false);
-      if (orderType === 'DINE_IN') {
-        setSelectedTable(null);
-        previouslySelectedTableRef.current = null;
-        previousParentOrderRef.current = null;
-        setSearchParams({}, { replace: true });
-      }
+      setSelectedTable(null);
+      previouslySelectedTableRef.current = null;
+      previousParentOrderRef.current = null;
+      setOrderType('DINE_IN');
+      setSearchParams({}, { replace: true });
 
       // Live sync trigger & notification
       notifyOrderCreated({
         id: order.id,
+        display_order_number: order.display_order_number || order.display_number,
         order_number: order.order_number || order.orderNumber,
         table: selectedTable?.number || selectedTable?.table_number || (orderType === 'TAKEAWAY' ? 'Takeaway' : orderType === 'SELF_SERVICE' ? 'Self Service' : 'N/A'),
         total_amount: billSummary.grandTotal
@@ -1720,7 +1721,7 @@ export const Pos = () => {
     setHasSavedCart(false);
   };
 
-  const canSubmitOrder = !submittingOrder && cartItems.length > 0 && (orderType === 'TAKEAWAY' || orderType === 'SELF_SERVICE' || Boolean(selectedTable));
+  const canSubmitOrder = !isSelectedBranchReadOnly && !submittingOrder && cartItems.length > 0 && (orderType === 'TAKEAWAY' || orderType === 'SELF_SERVICE' || Boolean(selectedTable));
 
   // Block Cooks / Kitchen Staff from creating POS assisted orders
   const isCook = Boolean(
@@ -1830,6 +1831,7 @@ export const Pos = () => {
           </span>
         </td>
 
+        {/* Temporary Inventory Disable Mode: Availability stock column hidden
         <td className="py-2.5">
           <span
             className="fw-semibold small"
@@ -1841,72 +1843,94 @@ export const Pos = () => {
             {isOutOfStock ? 'Out of Stock' : isLowStock ? `${dish.stock} Left` : 'In Stock'}
           </span>
         </td>
+        */}
 
         <td className="text-end pe-3 py-2.5">
-          <div className="d-flex align-items-center justify-content-end gap-1.5">
+          <div className="d-inline-flex align-items-center justify-content-end gap-2 flex-nowrap">
             {cartQty > 0 ? (
-              <div className="d-flex align-items-center gap-1 bg-light border rounded-pill px-1.5 py-0.5 shadow-2xs">
-                <button
-                  type="button"
-                  onClick={() => handleDecrementDish(dish)}
-                  className="btn btn-sm btn-light rounded-circle p-0 d-flex align-items-center justify-content-center text-danger border"
-                  style={{ width: '24px', height: '24px', backgroundColor: '#FFFFFF' }}
-                  title="Decrease quantity"
-                  data-testid={`dish-decrement-${dish.id}`}
-                >
-                  <FiMinus size={11} />
-                </button>
-                <span className="fw-bold px-1.5 text-dark" style={{ fontSize: '12px', minWidth: '20px', textAlign: 'center' }}>
-                  {cartQty}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleIncrementDish(dish)}
-                  className="btn btn-sm btn-danger rounded-circle p-0 d-flex align-items-center justify-content-center text-white"
-                  style={{ width: '24px', height: '24px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
-                  disabled={isOutOfStock}
-                  title="Increase quantity"
-                  data-testid={`dish-increment-${dish.id}`}
-                >
-                  <FiPlus size={11} />
-                </button>
-              </div>
-            ) : (
-              <div className="d-inline-flex align-items-center justify-content-end gap-1.5 flex-wrap">
+              <>
+                <div className="d-flex align-items-center gap-1 bg-light border rounded-pill px-1.5 py-0.5 shadow-2xs flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleDecrementDish(dish)}
+                    className="btn btn-sm btn-light rounded-circle p-0 d-flex align-items-center justify-content-center text-danger border"
+                    style={{ width: '24px', height: '24px', backgroundColor: '#FFFFFF' }}
+                    title="Decrease quantity"
+                    data-testid={`dish-decrement-${dish.id}`}
+                  >
+                    <FiMinus size={11} />
+                  </button>
+                  <span className="fw-bold px-1.5 text-dark" style={{ fontSize: '12px', minWidth: '20px', textAlign: 'center' }}>
+                    {cartQty}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleIncrementDish(dish)}
+                    className="btn btn-sm btn-danger rounded-circle p-0 d-flex align-items-center justify-content-center text-white"
+                    style={{ width: '24px', height: '24px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
+                    disabled={isOutOfStock}
+                    title="Increase quantity"
+                    data-testid={`dish-increment-${dish.id}`}
+                  >
+                    <FiPlus size={11} />
+                  </button>
+                </div>
                 {hasToppings && (
                   <button
                     type="button"
                     onClick={() => handleOpenCustomizationModal(dish)}
-                    className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs"
+                    className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs flex-shrink-0"
                     style={{
                       fontSize: '11.5px',
                       borderColor: '#F20D2D',
                       color: '#F20D2D',
-                      backgroundColor: '#FFFFFF'
+                      backgroundColor: '#FFFFFF',
+                      whiteSpace: 'nowrap'
                     }}
                     disabled={isOutOfStock}
                   >
                     Customize
                   </button>
                 )}
+              </>
+            ) : (
+              <>
                 <button
                   type="button"
                   onClick={() => handleAddDish(dish)}
-                  className="btn btn-sm btn-danger rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs"
+                  className="btn btn-sm btn-danger rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs flex-shrink-0"
                   style={{
                     backgroundColor: '#F20D2D',
                     borderColor: '#F20D2D',
                     color: '#FFFFFF',
                     cursor: isOutOfStock ? 'not-allowed' : 'pointer',
                     opacity: isOutOfStock ? 0.4 : 1,
-                    fontSize: '12px'
+                    fontSize: '12px',
+                    whiteSpace: 'nowrap'
                   }}
                   disabled={isOutOfStock}
                   title={isOutOfStock ? "Out of Stock" : `Add ${dish.name} to order`}
                 >
                   <FiPlus size={13} /> Add
                 </button>
-              </div>
+                {hasToppings && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCustomizationModal(dish)}
+                    className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs flex-shrink-0"
+                    style={{
+                      fontSize: '11.5px',
+                      borderColor: '#F20D2D',
+                      color: '#F20D2D',
+                      backgroundColor: '#FFFFFF',
+                      whiteSpace: 'nowrap'
+                    }}
+                    disabled={isOutOfStock}
+                  >
+                    Customize
+                  </button>
+                )}
+              </>
             )}
           </div>
         </td>
@@ -2051,7 +2075,7 @@ export const Pos = () => {
 
               <div className="d-flex align-items-center justify-content-between pt-2 mt-2 border-top border-light-subtle">
                 {cartQty > 0 ? (
-                  <div className="d-flex align-items-center gap-1.5 w-100">
+                  <div className="d-flex align-items-center gap-2 flex-wrap w-100">
                     <div className="d-flex align-items-center justify-content-between flex-grow-1 bg-light border rounded-pill p-1 shadow-2xs">
                       <button
                         type="button"
@@ -2091,7 +2115,7 @@ export const Pos = () => {
                     )}
                   </div>
                 ) : (
-                  <div className="d-flex align-items-center gap-1.5 w-100">
+                  <div className="d-flex align-items-center gap-2 flex-wrap w-100">
                     {hasToppings && (
                       <button
                         type="button"
@@ -2251,7 +2275,7 @@ export const Pos = () => {
                     )}
                   </div>
 
-                  {/* Availability Filter beside Search Bar */}
+                  {/* Temporary Inventory Disable Mode: Availability Filter hidden
                   <select
                     className="form-select rounded-pill shadow-xs fw-semibold border"
                     style={{
@@ -2273,6 +2297,7 @@ export const Pos = () => {
                     <option value="LOW_STOCK">Low Stock</option>
                     <option value="OUT_OF_STOCK">Out of Stock</option>
                   </select>
+                  */}
                 </div>
               )}
             </div>
@@ -2776,8 +2801,8 @@ export const Pos = () => {
                                                 <th className="py-3" style={{ width: '13%' }}>Original Price</th>
                                                 <th className="py-3" style={{ width: '13%' }}>Discount</th>
                                                 <th className="py-3" style={{ width: '14%' }}>Final Price</th>
-                                                <th className="py-3" style={{ width: '14%' }}>Availability</th>
-                                                <th className="text-end pe-3 py-3" style={{ width: '14%' }}>Actions</th>
+                                                {/* <th className="py-3" style={{ width: '14%' }}>Availability</th> */}
+                                                <th className="text-end pe-3 py-3" style={{ width: '18%' }}>Actions</th>
                                               </tr>
                                             </thead>
                                             <tbody>
@@ -2823,8 +2848,8 @@ export const Pos = () => {
                           <th className="py-3" style={{ width: '13%' }}>Original Price</th>
                           <th className="py-3" style={{ width: '13%' }}>Discount</th>
                           <th className="py-3" style={{ width: '14%' }}>Final Price</th>
-                          <th className="py-3" style={{ width: '14%' }}>Availability</th>
-                          <th className="text-end pe-3 py-3" style={{ width: '14%' }}>Actions</th>
+                          {/* <th className="py-3" style={{ width: '14%' }}>Availability</th> */}
+                          <th className="text-end pe-3 py-3" style={{ width: '18%' }}>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -3113,7 +3138,7 @@ export const Pos = () => {
                         </button>
                       </div>
                     ) : (
-                      <div className="d-flex align-items-center gap-1.5 w-100">
+                      <div className="d-flex align-items-center gap-2 flex-wrap w-100">
                         <input
                           type="text"
                           className="form-control form-control-sm border-light-subtle shadow-xs"
@@ -4010,7 +4035,7 @@ export const Pos = () => {
                 <FiCheck size={36} />
               </div>
               <h5 className="fw-bold text-dark mb-3">
-                Order #{placedOrder.order_number || placedOrder.orderNumber || placedOrder.id}
+                Order #{formatOrderDisplayNumber(placedOrder, placedOrder.id)}
               </h5>
 
               <div className="p-3 rounded-3 bg-light text-start mb-4">
@@ -4088,7 +4113,7 @@ export const Pos = () => {
               window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId: targetId, status: 'Completed' } }));
               window.dispatchEvent(new CustomEvent('foodie_tables_updated', { detail: { orderId: targetId } }));
               setViewingEBill(prev => prev ? { ...prev, status: 'Completed', backendStatus: 'COMPLETED' } : null);
-              setToast({ show: true, message: `Order #${targetOrder.orderNumber || targetOrder.display_order_number || targetId} marked as Completed.`, type: 'add' });
+              setToast({ show: true, message: `Order #${formatOrderDisplayNumber(targetOrder, targetId)} marked as Completed.`, type: 'add' });
             } catch (err) {
               console.error('Failed to complete order on Proceed to Bill:', err);
               const msg = err?.response?.data?.detail || err?.message || 'Could not complete order.';

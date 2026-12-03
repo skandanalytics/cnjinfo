@@ -106,7 +106,8 @@ class GuestCheckoutOrdersTrackingTests(TestCase):
             src = f.read()
         self.assertIn("coupon-login-prompt", src)
         self.assertIn("Login to unlock coupons and exclusive offers.", src)
-        self.assertIn("Sign In / Register", src)
+        self.assertIn("Sign In", src)
+        self.assertNotIn("Sign In / Register", src)
         self.assertIn("navigate('/customer/login'", src)
 
     def test_5_order_confirmation_has_track_and_my_orders(self):

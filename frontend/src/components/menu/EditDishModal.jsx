@@ -591,6 +591,7 @@ export const EditDishModal = ({
               </div>
 
               <div className="row g-2">
+                {/* Temporary Inventory Disable Mode: Stock Quantity input hidden
                 <div className="col-6">
                   <Input 
                     label="Stock Quantity" 
@@ -607,7 +608,8 @@ export const EditDishModal = ({
                     }} 
                   />
                 </div>
-                <div className="col-6">
+                */}
+                <div className="col-12">
                   <Input 
                     label="Description" 
                     placeholder="Detail recipe ingredients" 

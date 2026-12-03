@@ -1303,7 +1303,7 @@ export const Orders = () => {
               window.dispatchEvent(new CustomEvent('foodie_tables_updated', { detail: { orderId: targetId } }));
               setToast({
                 show: true,
-                message: `Order #${targetOrder.orderNumber || targetOrder.display_order_number || targetId} marked as Completed.`,
+                message: `Order #${formatOrderDisplayNumber(targetOrder, targetId)} marked as Completed.`,
                 type: 'add'
               });
             } catch (err) {

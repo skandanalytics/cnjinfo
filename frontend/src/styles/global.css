@@ -2,6 +2,15 @@
   box-sizing: border-box;
 }
 
+/* Bug 3: Prevent unintended blinking text cursor on non-editable elements */
+*:not(input):not(textarea):not(select):not([contenteditable="true"]) {
+  caret-color: transparent !important;
+}
+
+input, textarea, [contenteditable="true"] {
+  caret-color: auto !important;
+}
+
 html, body {
   width: 100%;
   max-width: 100vw;

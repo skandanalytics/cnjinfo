@@ -34,7 +34,7 @@ import {
 
 export const Users = () => {
   const { user: currentUser } = useAuth();
-  const { selectedBranch, setSelectedBranch, branches: loadedBranches, hasBranches } = useBranch();
+  const { selectedBranch, setSelectedBranch, branches: loadedBranches, hasBranches, isSelectedBranchReadOnly } = useBranch();
   const [employees, setEmployees] = useState([]);
   const [createdName, setCreatedName] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -380,15 +380,17 @@ export const Users = () => {
                 </select>
               )}
 
-              <button
-                id="add-employee-btn"
-                className="btn btn-danger btn-sm rounded-pill px-3.5 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 shadow-sm text-nowrap"
-                style={{ height: '38px', fontSize: '13px', backgroundColor: 'var(--primary-color, #C8102E)', borderColor: 'var(--primary-color, #C8102E)', color: '#FFFFFF' }}
-                onClick={handleOpenAddModal}
-              >
-                <FiPlus size={16} />
-                <span>Add Employee</span>
-              </button>
+              {!isSelectedBranchReadOnly && (
+                <button
+                  id="add-employee-btn"
+                  className="btn btn-danger btn-sm rounded-pill px-3.5 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 shadow-sm text-nowrap"
+                  style={{ height: '38px', fontSize: '13px', backgroundColor: 'var(--primary-color, #C8102E)', borderColor: 'var(--primary-color, #C8102E)', color: '#FFFFFF' }}
+                  onClick={handleOpenAddModal}
+                >
+                  <FiPlus size={16} />
+                  <span>Add Employee</span>
+                </button>
+              )}
             </div>
           ) : null
         }

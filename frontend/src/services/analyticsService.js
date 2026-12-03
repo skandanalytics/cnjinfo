@@ -170,6 +170,13 @@ export const analyticsService = {
     };
     const activeOrders = allOrders.filter(o => !isSuborder(o) && isInProgressStatus(o.status)).length;
 
+    // Order Preparing card: strictly PREPARING status orders (root parent orders only)
+    const isPreparingOnlyStatus = (st) => {
+      const s = String(st || '').toLowerCase().trim();
+      return s === 'preparing' || s === 'cooking' || s === 'accepted' || s === 'in_kitchen';
+    };
+    const preparingOrders = allOrders.filter(o => !isSuborder(o) && isPreparingOnlyStatus(o.status)).length;
+
     // Available tables: synchronized directly with tableService.getTables() from Tables page
     const availableTables = (allTables || []).filter(t => {
       const s = String(t.status || '').trim().toLowerCase();
@@ -186,6 +193,7 @@ export const analyticsService = {
       yearlyRevenue: Math.round(yearlyRevenue),
       pendingOrders,
       activeOrders,
+      preparingOrders,
       availableTables,
       totalTables: (allTables || []).length
     };
@@ -298,9 +306,13 @@ export const analyticsService = {
     const dishCounts = {};
     const dishNames = {};
     const dishImages = {};
+    const dishBranchIds = {};
+    const dishBranchNames = {};
 
     (allOrders || []).forEach(o => {
       if ((o.status || '').toUpperCase() === 'CANCELLED') return;
+      const orderBranchId = o.branch?.id ?? o.branch_id ?? o.branchId ?? o.branch ?? null;
+      const orderBranchName = o.branch_name || o.branchName || o.branch?.name || '';
       (o.items || []).forEach(item => {
         const foodName = (item.name || item.food_name || '').trim();
         const foodId = item.id || item.food_item || item.foodId || item.food;
@@ -312,6 +324,8 @@ export const analyticsService = {
           dishCounts[key] = (dishCounts[key] || 0) + qty;
           if (foodName && !dishNames[key]) dishNames[key] = foodName;
           if (item.image && !dishImages[key]) dishImages[key] = item.image;
+          if (orderBranchId && !dishBranchIds[key]) dishBranchIds[key] = orderBranchId;
+          if (orderBranchName && !dishBranchNames[key]) dishBranchNames[key] = orderBranchName;
         }
       });
     });
@@ -345,8 +359,8 @@ export const analyticsService = {
         foodImg = dishImages[key];
       }
 
-      const branchId = foodObj?.branch?.id ?? foodObj?.branch_id ?? foodObj?.branchId ?? foodObj?.branch ?? null;
-      const branchName = foodObj?.branch_name || foodObj?.branchName || '';
+      const branchId = foodObj?.branch?.id ?? foodObj?.branch_id ?? foodObj?.branchId ?? foodObj?.branch ?? dishBranchIds[key] ?? null;
+      const branchName = foodObj?.branch_name || foodObj?.branchName || dishBranchNames[key] || '';
 
       return {
         id: isNaN(foodId) ? key : foodId,

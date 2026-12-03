@@ -100,8 +100,8 @@ export const Sidebar = () => {
         >
           <NavLink 
             to={isEmployee ? "/employee/dashboard" : "/admin/dashboard"}
-            className="d-flex align-items-center gap-3 text-decoration-none"
-            style={{ cursor: 'pointer' }}
+            className="d-flex align-items-center text-decoration-none"
+            style={{ cursor: 'pointer', gap: '16px' }}
             onClick={handleLinkClick}
           >
             <span 
@@ -183,12 +183,14 @@ export const Sidebar = () => {
               </NavLink>
             </li>
           )}
+          {/* Temporarily disabled per Temporary Inventory Disable Mode (retain for future re-enable)
           <li>
             <NavLink to={isEmployee ? "/employee/inventory" : "/admin/inventory"} className="sidebar-link" onClick={handleLinkClick}>
               <FiSliders size={18} className="flex-shrink-0" />
               {(!sidebarCollapsed || mobileDrawerOpen) && <span>Inventory</span>}
             </NavLink>
           </li>
+          */}
           {!isEmployee && (
             <>
               <li>

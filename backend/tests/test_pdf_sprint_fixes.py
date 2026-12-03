@@ -49,7 +49,7 @@ class PdfSprintUiAndGuestCleanupTests(SimpleTestCase):
 
         details = self._read("components/orders/OrderDetailsModal.jsx")
         self.assertIn("mt-4 mb-3 pt-3.5 border-top", details)
-        self.assertIn("w-100 w-sm-auto", details)
+        self.assertIn('<span className="d-lg-none">Bill</span>', details)
 
         home = self._read("pages/customer/Home.jsx")
         self.assertNotIn("<span>Order Again</span>", home)
@@ -75,7 +75,7 @@ class PdfSprintUiAndGuestCleanupTests(SimpleTestCase):
         self.assertIn("const tabs = ['All', 'Pending', 'Preparing', 'Ready', 'Serving', 'Completed'];", orders)
 
         sidebar = self._read("components/layout/Sidebar.jsx")
-        self.assertIn("gap-3 text-decoration-none", sidebar)
+        self.assertIn("gap: '16px'", sidebar)
 
         emp_dash = self._read("pages/employee/EmployeeDashboard.jsx")
         self.assertIn('title="Select From Date"', emp_dash)
@@ -93,7 +93,20 @@ class PdfSprintUiAndGuestCleanupTests(SimpleTestCase):
         self.assertIn("col-12 col-sm-6", edit_dish)
 
         kitchen = self._read("pages/admin/Kitchen.jsx")
-        self.assertIn("gap-2.5 mb-3 overflow-x-auto", kitchen)
+        self.assertIn("gap-3 mb-3 overflow-x-auto", kitchen)
+
+        # Phase 5 UX & Operational Polish checks
+        dashboard = self._read("pages/admin/Dashboard.jsx")
+        self.assertIn('title="Order Preparing"', dashboard)
+        self.assertNotIn('title="Orders In Progress"', dashboard)
+
+        header = self._read("components/layout/Header.jsx")
+        self.assertNotIn("Sign In / Register", header)
+
+        self.assertNotIn("expandedCategories", menu)
+
+        order_num_util = self._read("utils/orderNumber.js")
+        self.assertIn("stripFdPrefix", order_num_util)
 
 
 class PdfSprintBackendTests(TestCase):

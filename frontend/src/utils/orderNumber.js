@@ -3,10 +3,18 @@
  * Resolves logical display numbers (e.g. 77, 77.1, 77.2, 77.4) consistently
  * across customer, admin, employee, kitchen, POS, and bill components.
  */
+export function stripFdPrefix(value) {
+  const s = String(value ?? '').trim();
+  if (!s) return '';
+  const match = s.match(/^#?FD0*(\d+(?:[.-]\d+)?)$/i);
+  if (match) return match[1];
+  return s.replace(/^#/, '');
+}
+
 export function formatOrderDisplayNumber(order, fallbackId = '') {
-  if (!order) return String(fallbackId || '');
+  if (!order) return stripFdPrefix(fallbackId);
   if (typeof order === 'string' || typeof order === 'number') {
-    return String(order);
+    return stripFdPrefix(order);
   }
   let displayNo =
     order.serialNumber ||
@@ -22,7 +30,7 @@ export function formatOrderDisplayNumber(order, fallbackId = '') {
     order.order_id ||
     fallbackId ||
     '';
-  let str = String(displayNo);
+  let str = stripFdPrefix(displayNo);
   if (str.includes('.') && (order.parent_order_id || Number(order.continuation_index) > 0 || order.isSubOrder)) {
     str = str.replace('.', '-');
   }

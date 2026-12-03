@@ -62,13 +62,15 @@ const saveLocalNotification = (notification) => {
   }
 };
 
+import { formatOrderDisplayNumber } from '../utils/orderNumber';
+
 export const notifyOrderCreated = (order) => {
   if (!order || !order.id) return;
   const rawStatus = String(order.status || order.backendStatus || 'PENDING').toUpperCase();
   if (['COMPLETED', 'CANCELLED', 'SERVED', 'READY'].includes(rawStatus) || order.isHistorical || order.is_historical) {
     return;
   }
-  const num = order.orderNumber || order.order_number || order.display_order_number || order.id;
+  const num = formatOrderDisplayNumber(order, order.id);
   const tableRaw = order.tableNumber || order.table_number || order.table || (order.orderType === 'TAKEAWAY' || order.order_type === 'TAKEAWAY' ? 'Takeaway' : 'N/A');
   const tableStr = typeof tableRaw === 'object' ? (tableRaw.number || tableRaw.label || 'N/A') : String(tableRaw || 'N/A');
   const total = order.totalAmount || order.total_amount || order.grandTotal || order.total || 0;

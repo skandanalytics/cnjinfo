@@ -22,6 +22,7 @@ import { FiPlus, FiShoppingCart, FiAlertTriangle, FiSearch } from 'react-icons/f
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCart } from '../../hooks/useCart';
 import { OrderContext } from '../../context/OrderContext';
+import { formatOrderDisplayNumber } from '../../utils/orderNumber';
 import TrackOrderModal from '../../components/orders/TrackOrderModal';
 import OrderDetailsModal from '../../components/orders/OrderDetailsModal';
 import EBillModal from '../../components/orders/EBillModal';
@@ -39,7 +40,7 @@ export const Tables = () => {
   const statusFilterParam = (searchParams.get('status') || searchParams.get('filter') || '').toLowerCase();
   const isAvailableOnly = statusFilterParam === 'available';
 
-  const { branchesLoading, hasBranches, branches, selectedBranch, setSelectedBranch } = useBranch();
+  const { branchesLoading, hasBranches, branches, selectedBranch, setSelectedBranch, isSelectedBranchReadOnly } = useBranch();
   const isSuperAdmin = user?.backendRole === 'SUPER_ADMIN' || user?.is_superuser || (user?.role === 'admin' && !user?.branchId);
   const isEmployeeRole = user?.role === 'employee' || ['CASHIER', 'CHEF', 'STAFF', 'WAITER', 'EMPLOYEE'].includes(user?.backendRole?.toUpperCase());
   const canManageTables = !isEmployeeRole && Boolean(
@@ -668,7 +669,7 @@ export const Tables = () => {
                 })}
                 style={{ width: '280px', height: '42px' }}
               />
-              {isAdmin && hasBranches && (
+              {isAdmin && hasBranches && !isSelectedBranchReadOnly && (
                 <Button
                   onClick={() => setIsAddOpen(true)}
                   variant="primary"
@@ -779,15 +780,15 @@ export const Tables = () => {
                     <TableCard
                       key={table.id}
                       table={effectiveTable}
-                      onSelect={handleTakeOrder}
+                      onSelect={isSelectedBranchReadOnly ? undefined : handleTakeOrder}
                       onTrackOrder={handleTrackTableOrder}
-                      onOrderAgain={handleTakeOrder}
-                      onStatusChange={handleStatusChange}
-                      onEdit={(t) => setEditingTable(t)}
-                      onDelete={(t) => { setDeleteError(''); setDeletingTable(t); }}
+                      onOrderAgain={isSelectedBranchReadOnly ? undefined : handleTakeOrder}
+                      onStatusChange={isSelectedBranchReadOnly ? undefined : handleStatusChange}
+                      onEdit={isSelectedBranchReadOnly ? undefined : (t) => setEditingTable(t)}
+                      onDelete={isSelectedBranchReadOnly ? undefined : (t) => { setDeleteError(''); setDeletingTable(t); }}
                       onViewQR={(t) => setQrModalTable(t)}
                       isAdmin={canManageTables}
-                      showActions={canManageTables}
+                      showActions={canManageTables && !isSelectedBranchReadOnly}
                       hasDishes={hasDishes}
                       hasActiveOrder={isTableOccupiedWithOrder}
                     />
@@ -941,7 +942,7 @@ export const Tables = () => {
                 setViewingBillOrder(prev => prev ? { ...prev, status: 'Completed', backendStatus: 'COMPLETED' } : null);
                 setTableNotice({
                   title: 'Order Completed',
-                  message: `Order #${targetOrder.orderNumber || targetOrder.display_order_number || targetId} has been marked as Completed.`,
+                  message: `Order #${formatOrderDisplayNumber(targetOrder, targetId)} has been marked as Completed.`,
                 });
               } catch (err) {
                 console.error('Failed to complete order on Proceed to Bill:', err);

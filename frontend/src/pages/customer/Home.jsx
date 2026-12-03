@@ -642,8 +642,20 @@ export const Home = () => {
     return <FiGrid size={13} />;
   };
 
+  // Bug 7: Hide Out of Stock dishes from Customer Menu
+  const visibleCustomerProducts = (products || []).filter((dish) => {
+    const outOfStock =
+      dish.is_sold_out === true ||
+      dish.is_orderable === false ||
+      dish.status === 'Out of Stock' ||
+      dish.status === 'OUT_OF_STOCK' ||
+      dish.stock_status === 'OUT_OF_STOCK' ||
+      (dish.stock !== undefined && dish.stock !== null && dish.stock !== '' && Number.isFinite(Number(dish.stock)) && Number(dish.stock) <= 0);
+    return !outOfStock;
+  });
+
   // First filter by category and search (without foodType filter)
-  const baseFilteredDishes = filterAndSortProducts(products, {
+  const baseFilteredDishes = filterAndSortProducts(visibleCustomerProducts, {
     selectedCategories,
     category: primarySelectedCategory || 'All',
     search: search,

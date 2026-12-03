@@ -5,7 +5,7 @@ import formatCurrency from '../../utils/formatCurrency';
 import { sanitizeCustomizationText } from '../../utils/orderNumber';
 import { cleanDisplayPhone } from '../../utils/phoneUtils';
 import { useAuth } from '../../hooks/useAuth';
-import { FiChevronRight, FiClock, FiCreditCard, FiDollarSign, FiDownload, FiEye, FiInfo, FiPercent, FiPlus, FiPrinter, FiRotateCcw, FiTag, FiX } from 'react-icons/fi';
+import { FiCheck, FiChevronRight, FiClock, FiCreditCard, FiDollarSign, FiDownload, FiEye, FiInfo, FiPercent, FiPlus, FiPrinter, FiRotateCcw, FiTag, FiX } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import { getInvoiceData, shareBillViaWhatsApp, printThermalReceipt } from '../../utils/invoiceEngine';
 import AvailableCouponsModal from './AvailableCouponsModal';
@@ -444,18 +444,19 @@ export const OrderDetailsModal = ({
 
     return (
       <div className="d-flex align-items-center justify-content-between w-100 flex-wrap gap-2">
-        <div className="d-flex align-items-center gap-2">
+        <div className="d-flex align-items-center gap-2 flex-wrap" style={{ maxWidth: '100%' }}>
           <button
             type="button"
             onClick={() => {
               if (onViewEBill) onViewEBill(currentOrder);
               else if (onProceedToBill) onProceedToBill(currentOrder);
             }}
-            className="btn btn-outline-danger fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-3.5 shadow-2xs"
-            style={{ height: '38px', fontSize: '13px', gap: '8px' }}
+            className="btn btn-outline-danger fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-3 px-lg-3.5 shadow-2xs"
+            style={{ minHeight: '38px', fontSize: '13px', gap: '10px', whiteSpace: 'nowrap' }}
           >
-            <FiEye size={15} />
-            <span>{isCompleted ? 'View E-Bill' : 'View Bill'}</span>
+            <FiEye size={15} className="flex-shrink-0" />
+            <span className="d-lg-none">Bill</span>
+            <span className="d-none d-lg-inline">{isCompleted ? 'View E-Bill' : 'View Bill'}</span>
           </button>
 
           <button
@@ -468,64 +469,69 @@ export const OrderDetailsModal = ({
             }}
             disabled={!hasCustomerPhone}
             title={!hasCustomerPhone ? "Customer mobile number required." : "Share Tax Invoice via WhatsApp"}
-            className={`btn ${hasCustomerPhone ? 'btn-outline-success' : 'btn-outline-secondary opacity-50'} fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-3.5 shadow-2xs`}
-            style={{ height: '38px', fontSize: '13px', gap: '6px' }}
+            className={`btn ${hasCustomerPhone ? 'btn-outline-success' : 'btn-outline-secondary opacity-50'} fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-2.5 px-lg-3.5 shadow-2xs`}
+            style={{ minHeight: '38px', fontSize: '13px', gap: '10px', whiteSpace: 'nowrap' }}
             data-testid="whatsapp-bill-btn"
           >
-            <FaWhatsapp size={15} />
-            <span>WhatsApp Bill</span>
+            <FaWhatsapp size={15} className="flex-shrink-0" />
+            <span className="d-none d-lg-inline">WhatsApp Bill</span>
           </button>
 
           <button
             type="button"
             onClick={() => printThermalReceipt(currentOrder, { width: '80mm' })}
-            className="btn btn-outline-dark fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-3.5 shadow-2xs"
-            style={{ height: '38px', fontSize: '13px', gap: '6px' }}
+            className="btn btn-outline-dark fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-2.5 px-lg-3.5 shadow-2xs"
+            style={{ minHeight: '38px', fontSize: '13px', gap: '10px', whiteSpace: 'nowrap' }}
             title="Print 80mm Thermal Receipt"
             data-testid="print-bill-btn"
           >
-            <FiPrinter size={15} />
-            <span>Print Bill</span>
+            <FiPrinter size={15} className="flex-shrink-0" />
+            <span className="d-none d-lg-inline">Print Bill</span>
           </button>
 
           <button
             type="button"
             onClick={handleDownloadPdf}
             disabled={downloadingPdf}
-            className="btn btn-outline-secondary fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-3 shadow-2xs"
-            style={{ height: '38px', fontSize: '13px', gap: '6px' }}
+            className="btn btn-outline-secondary fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-2.5 px-lg-3 shadow-2xs"
+            style={{ minHeight: '38px', fontSize: '13px', gap: '10px', whiteSpace: 'nowrap' }}
             title="Download PDF Invoice"
             data-testid="download-pdf-btn"
           >
-            <FiDownload size={15} />
-            <span>{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
+            <FiDownload size={15} className="flex-shrink-0" />
+            <span className="d-none d-lg-inline">{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
           </button>
 
           {onContinueOrder && isDineIn && isActive && !isPaid && (
             <button
               type="button"
               onClick={() => onContinueOrder(currentOrder)}
-              className="btn btn-danger fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-3.5 shadow-xs w-100 w-sm-auto"
-              style={{ minHeight: '38px', fontSize: '13px', gap: '8px', backgroundColor: '#F20D2D', borderColor: '#F20D2D', whiteSpace: 'nowrap' }}
+              className="btn btn-danger fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-2.5 px-lg-3.5 shadow-xs"
+              style={{ minHeight: '38px', fontSize: '13px', gap: '10px', backgroundColor: '#F20D2D', borderColor: '#F20D2D', whiteSpace: 'nowrap' }}
+              title="Continue Order"
             >
-              <TakeOrderIcon size={16} />
-              <span>Continue Order</span>
+              <TakeOrderIcon size={16} className="flex-shrink-0" />
+              <span className="d-none d-lg-inline">Continue Order</span>
             </button>
           )}
         </div>
 
         {isAdmin && (
-          <div className="d-flex align-items-center gap-2 flex-wrap">
+          <div className="d-flex align-items-center gap-2 flex-wrap" style={{ maxWidth: '100%' }}>
             {ord.status === 'Preparing' && (
               <Button
                 variant="success"
                 onClick={() => handleStatusUpdate('Ready')}
                 loading={loading}
                 disabled={togglingServiceCharge || paymentProcessing}
-                className="rounded-pill px-3.5 bg-success border-success text-white fw-bold d-inline-flex align-items-center justify-content-center"
-                style={{ height: '38px', fontSize: '13px' }}
+                className="rounded-pill px-3 px-lg-3.5 bg-success border-success text-white fw-bold d-inline-flex align-items-center justify-content-center"
+                style={{ minHeight: '38px', fontSize: '13px', whiteSpace: 'nowrap' }}
+                title="Mark Ready"
               >
-                Mark Ready
+                <span className="d-inline-flex align-items-center" style={{ gap: '10px' }}>
+                  <FiCheck size={15} className="flex-shrink-0" />
+                  <span className="d-none d-lg-inline">Mark Ready</span>
+                </span>
               </Button>
             )}
             {ord.status === 'Ready' && (
@@ -534,10 +540,14 @@ export const OrderDetailsModal = ({
                 onClick={() => handleStatusUpdate('Serving')}
                 loading={loading}
                 disabled={togglingServiceCharge || paymentProcessing}
-                className="rounded-pill px-3.5 fw-bold d-inline-flex align-items-center justify-content-center"
-                style={{ height: '38px', fontSize: '13px' }}
+                className="rounded-pill px-3 px-lg-3.5 fw-bold d-inline-flex align-items-center justify-content-center"
+                style={{ minHeight: '38px', fontSize: '13px', whiteSpace: 'nowrap' }}
+                title="Serve to Table"
               >
-                Serve to Table
+                <span className="d-inline-flex align-items-center" style={{ gap: '10px' }}>
+                  <FiCheck size={15} className="flex-shrink-0" />
+                  <span className="d-none d-lg-inline">Serve to Table</span>
+                </span>
               </Button>
             )}
             {(ord.status === 'Serving' || ord.status === 'Served') && (
@@ -546,10 +556,14 @@ export const OrderDetailsModal = ({
                 onClick={() => handleStatusUpdate('Completed')}
                 loading={loading}
                 disabled={togglingServiceCharge || paymentProcessing}
-                className="rounded-pill px-3.5 fw-bold d-inline-flex align-items-center justify-content-center"
-                style={{ height: '38px', fontSize: '13px' }}
+                className="rounded-pill px-3 px-lg-3.5 fw-bold d-inline-flex align-items-center justify-content-center"
+                style={{ minHeight: '38px', fontSize: '13px', whiteSpace: 'nowrap' }}
+                title="Complete Session"
               >
-                Complete Session
+                <span className="d-inline-flex align-items-center" style={{ gap: '10px' }}>
+                  <FiCheck size={15} className="flex-shrink-0" />
+                  <span className="d-none d-lg-inline">Complete Session</span>
+                </span>
               </Button>
             )}
             {!isPaid && String(ord.status || '').toLowerCase() !== 'cancelled' && (
@@ -557,26 +571,37 @@ export const OrderDetailsModal = ({
                 variant="primary"
                 onClick={() => setIsPaymentModalOpen(true)}
                 disabled={loading || togglingServiceCharge || paymentProcessing}
-                className="rounded-pill px-3.5 d-inline-flex align-items-center justify-content-center fw-bold shadow-xs"
-                style={{ height: '38px', fontSize: '13px', backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
+                className="rounded-pill px-3 px-lg-3.5 d-inline-flex align-items-center justify-content-center fw-bold shadow-xs"
+                style={{ minHeight: '38px', fontSize: '13px', backgroundColor: '#F20D2D', borderColor: '#F20D2D', whiteSpace: 'nowrap' }}
+                title="Payment"
+                data-testid="order-details-payment-btn"
               >
-                <FiCreditCard size={15} style={{ marginRight: '8px' }} />
-                <span>Payment</span>
+                <span className="d-inline-flex align-items-center" style={{ gap: '10px' }}>
+                  <FiCreditCard size={15} className="flex-shrink-0" />
+                  <span>Payment</span>
+                </span>
               </Button>
             )}
             {isPaid ? (
-              <span className="badge bg-success rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center" style={{ height: '38px', fontSize: '13px' }}>Paid</span>
+              <span className="badge bg-success rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center" style={{ minHeight: '38px', fontSize: '13px' }}>Paid</span>
             ) : String(ord.status || '').toLowerCase() !== 'cancelled' && (
               <Button
                 variant="outline-danger"
                 onClick={handleCounterPay}
                 disabled={loading || togglingServiceCharge || paymentProcessing}
-                className="rounded-pill px-3.5 fw-bold d-inline-flex align-items-center justify-content-center"
-                style={{ height: '38px', fontSize: '13px' }}
+                className="rounded-pill px-3 px-lg-3.5 fw-bold d-inline-flex align-items-center justify-content-center"
+                style={{ minHeight: '38px', fontSize: '13px', whiteSpace: 'nowrap' }}
+                title={(String(ord.payment_status || '').toUpperCase() === 'PENDING' || String(ord.payment_method || '').toUpperCase() === 'UPI') ? 'Confirm Payment (UPI Received)' : 'Mark as Paid'}
+                data-testid="order-details-mark-paid-btn"
               >
-                {(String(ord.payment_status || '').toUpperCase() === 'PENDING' || String(ord.payment_method || '').toUpperCase() === 'UPI')
-                  ? 'Confirm Payment (UPI Received)'
-                  : 'Mark as Paid'}
+                <span className="d-inline-flex align-items-center" style={{ gap: '10px' }}>
+                  <span className="fw-bold flex-shrink-0">₹</span>
+                  <span>
+                    {(String(ord.payment_status || '').toUpperCase() === 'PENDING' || String(ord.payment_method || '').toUpperCase() === 'UPI')
+                      ? 'Confirm Payment (UPI Received)'
+                      : 'Mark as Paid'}
+                  </span>
+                </span>
               </Button>
             )}
           </div>

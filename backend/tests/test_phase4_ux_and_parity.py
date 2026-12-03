@@ -19,12 +19,12 @@ class Phase4UxAndParityTests(SimpleTestCase):
         self.assertIn("{displayTableNum}", card)
         self.assertIn('data-testid="table-qr-btn"', card)
         # Occupied: Order ID ONLY, no customer data
-        self.assertIn("`Order #${rawOrderId}`", card)
+        self.assertIn("`Order #${formattedOrderNo}`", card)
         self.assertIn("{isOccupied && displayOrderId && (", card)
         self.assertNotIn("customer_name", card)
         self.assertNotIn("customer_phone", card)
         # Bug 3 & Action Row Fix: equal height, spacing between actions & divider
-        self.assertIn("height: '168px'", card)
+        self.assertIn("minHeight: '176px'", card)
         self.assertIn("paddingTop: '10px', paddingBottom: '4px'", card)
 
     def test_02_03_qr_visibility_matrix_roles(self):
@@ -78,7 +78,7 @@ class Phase4UxAndParityTests(SimpleTestCase):
     def test_12_top_selling_items_always_display_branch(self):
         top = self._read("components/dashboard/TopDishes.jsx")
         svc = self._read("services/analyticsService.js")
-        self.assertIn("Branch: ${resolvedBranch}", top)
+        self.assertIn("Branch: {resolvedBranch}", top)
         self.assertIn("branchName", svc)
 
     def test_13_14_15_responsive_build_and_dashboard_graph_stabilized(self):

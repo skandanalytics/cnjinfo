@@ -29,7 +29,7 @@ export const MenuEditor = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
-  const { hasBranches, branchesLoading, branches, selectedBranch } = useBranch();
+  const { hasBranches, branchesLoading, branches, selectedBranch, isBranchReadOnly, isSelectedBranchReadOnly } = useBranch();
 
   const [allMenus, setAllMenus] = useState([]);
   const [menu, setMenu] = useState(null);
@@ -70,7 +70,6 @@ export const MenuEditor = () => {
   const isAllBranchesMode = Boolean(selectedBranch === 'ALL');
   const activeBranchObj = (branches || []).find(b => String(b.id) === String(selectedBranch));
   const [expandedBranches, setExpandedBranches] = useState({});
-  const [expandedCategories, setExpandedCategories] = useState({});
 
   const toggleBranchAccordion = (bId) => {
     setExpandedBranches(prev => ({
@@ -80,19 +79,6 @@ export const MenuEditor = () => {
 
   const isBranchExpanded = (bId) => {
     return Boolean(expandedBranches[String(bId)]);
-  };
-
-  const toggleCategoryAccordion = (bId, catIdOrName) => {
-    const key = `${bId}_${catIdOrName}`;
-    setExpandedCategories(prev => ({
-      ...prev,
-      [key]: prev[key] === undefined ? false : !prev[key]
-    }));
-  };
-
-  const isCategoryExpanded = (bId, catIdOrName) => {
-    const key = `${bId}_${catIdOrName}`;
-    return expandedCategories[key] !== false; // Default expanded
   };
 
   // Show ALL branches (including empty branches with 0 categories / 0 dishes) sorted alphabetically A-Z in All Branches mode
@@ -479,6 +465,31 @@ export const MenuEditor = () => {
     await fetchDetailsSilently();
   };
 
+  const handleToggleOutOfStock = async (dish) => {
+    const currentlyOutOfStock =
+      dish.is_sold_out === true ||
+      dish.is_orderable === false ||
+      dish.status === 'Out of Stock' ||
+      dish.status === 'OUT_OF_STOCK' ||
+      dish.stock_status === 'OUT_OF_STOCK' ||
+      (dish.stock !== undefined && dish.stock !== null && dish.stock !== '' && Number.isFinite(Number(dish.stock)) && Number(dish.stock) <= 0);
+    try {
+      await productService.updateProduct(dish.id, {
+        is_sold_out: !currentlyOutOfStock,
+        is_orderable: currentlyOutOfStock,
+        status: currentlyOutOfStock ? 'In Stock' : 'Out of Stock',
+        stock: currentlyOutOfStock ? Math.max(Number(dish.stock) || 0, 50) : 0,
+      });
+      clearStaticProductCache();
+      await fetchDetailsSilently();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('foodie_inventory_updated'));
+      }
+    } catch (err) {
+      console.error('Failed to toggle out of stock status:', err);
+    }
+  };
+
   const renderMenuDishRow = (dish, branchName, branchId) => {
     const foodType = String(dish.foodType || dish.type || 'veg').toLowerCase();
     const isVeg = !foodType.includes('non') && foodType !== 'non-veg';
@@ -561,6 +572,7 @@ export const MenuEditor = () => {
           </span>
         </td>
 
+        {/* Temporary Inventory Disable Mode: Stock Status column hidden
         <td className="py-2.5">
           {isOutOfStock ? (
             <span className="badge bg-dark text-white rounded-pill px-2.5 py-1 fw-bold" style={{ fontSize: '11px' }}>
@@ -576,6 +588,7 @@ export const MenuEditor = () => {
             </span>
           )}
         </td>
+        */}
 
         <td className="text-end pe-3 py-2.5">
           <div className="d-flex align-items-center justify-content-end gap-2 gap-2.5" style={{ gap: '10px' }}>
@@ -642,7 +655,7 @@ export const MenuEditor = () => {
         showBackButton
         backUrl="/admin/dashboard"
         actions={
-          isAdmin && !isAllBranchesMode && (
+          isAdmin && !isAllBranchesMode && !isSelectedBranchReadOnly && (
             <div className="d-flex align-items-center gap-2">
               <Button
                 onClick={() => { if (hasBranches) setIsAddCategoryOpen(true); }}
@@ -767,7 +780,7 @@ export const MenuEditor = () => {
                 )}
               </div>
 
-              {/* Status Dropdown */}
+              {/* Temporary Inventory Disable Mode: Status Dropdown hidden
               <select
                 aria-label="Filter dishes by stock status"
                 className="form-select rounded-pill bg-light border-light-subtle fw-semibold shadow-xs"
@@ -780,6 +793,7 @@ export const MenuEditor = () => {
                 <option value="low_stock">Low Stock</option>
                 <option value="out_of_stock">Out of Stock</option>
               </select>
+              */}
 
               {/* View Mode Toggle: Grid Icon (Card View) vs Table/List Icon (List View) */}
               <div className="btn-group p-1 bg-light rounded-pill border border-light-subtle shadow-xs" role="group" aria-label="Menu view mode">
@@ -1002,7 +1016,7 @@ export const MenuEditor = () => {
                           )}
                         </div>
 
-                        {/* Status Dropdown */}
+                        {/* Temporary Inventory Disable Mode: Status Dropdown hidden
                         <select
                           aria-label="Filter dishes by stock status"
                           className="form-select form-select-sm rounded-pill bg-light border-light-subtle fw-semibold shadow-xs"
@@ -1015,6 +1029,7 @@ export const MenuEditor = () => {
                           <option value="low_stock">Low Stock</option>
                           <option value="out_of_stock">Out of Stock</option>
                         </select>
+                        */}
 
                         {/* View Mode Toggle: Grid Icon (Card View) vs Table/List Icon (List View) */}
                         <div className="btn-group p-1 bg-light rounded-pill border border-light-subtle shadow-xs" role="group" aria-label="Branch menu view mode">
@@ -1045,7 +1060,7 @@ export const MenuEditor = () => {
                         </div>
                       </div>
 
-                      {isAdmin && (
+                      {isAdmin && !isBranchReadOnly(b) && (
                         <div className="d-flex align-items-center gap-2">
                           <Button
                             onClick={(e) => {
@@ -1157,7 +1172,7 @@ export const MenuEditor = () => {
                             <span>Dish count: <strong className="text-dark">{filteredBranchDishes.length}</strong></span>
                             <span>Status: <strong className="text-dark">{currentBranchCatObj.status || 'Active'}</strong></span>
                           </div>
-                          {isAdmin && (
+                          {isAdmin && !isBranchReadOnly(b) && (
                             <div className="d-flex align-items-center gap-2">
                               <button
                                 type="button"
@@ -1235,8 +1250,8 @@ export const MenuEditor = () => {
                                             <th className="py-3" style={{ width: '14%' }}>Category</th>
                                             <th className="py-3" style={{ width: '13%' }}>Price</th>
                                             <th className="py-3" style={{ width: '13%' }}>Final Price</th>
-                                            <th className="py-3" style={{ width: '14%' }}>Status</th>
-                                            <th className="text-end pe-3 py-3" style={{ width: '14%' }}>Actions</th>
+                                            {/* <th className="py-3" style={{ width: '14%' }}>Status</th> */}
+                                            <th className="text-end pe-3 py-3" style={{ width: '18%' }}>Actions</th>
                                           </tr>
                                         </thead>
                                         <tbody>
@@ -1264,7 +1279,9 @@ export const MenuEditor = () => {
                                             setDeletingDishId(dish.id);
                                           }}
                                           isAdmin={isAdmin}
+                                          isReadOnly={b.is_active === false || ['inactive', 'closed'].includes(String(b.status || '').toLowerCase())}
                                           onRestock={handleRestock}
+                                          onToggleOutOfStock={handleToggleOutOfStock}
                                         />
                                       </div>
                                     ))}
@@ -1443,8 +1460,8 @@ export const MenuEditor = () => {
                     <th className="py-3" style={{ width: '14%' }}>Category</th>
                     <th className="py-3" style={{ width: '13%' }}>Price</th>
                     <th className="py-3" style={{ width: '13%' }}>Final Price</th>
-                    <th className="py-3" style={{ width: '14%' }}>Status</th>
-                    <th className="text-end pe-3 py-3" style={{ width: '14%' }}>Actions</th>
+                    {/* <th className="py-3" style={{ width: '14%' }}>Status</th> */}
+                    <th className="text-end pe-3 py-3" style={{ width: '18%' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1470,7 +1487,9 @@ export const MenuEditor = () => {
                   onEdit={() => setEditingDish(dish)}
                   onDelete={() => { setDishDeleteError(''); setDeletingDishId(dish.id); }}
                   isAdmin={isAdmin}
+                  isReadOnly={Boolean(activeBranchObj && (activeBranchObj.is_active === false || ['inactive', 'closed'].includes(String(activeBranchObj.status || '').toLowerCase())))}
                   onRestock={handleRestock}
+                  onToggleOutOfStock={handleToggleOutOfStock}
                 />
               </div>
             ))}

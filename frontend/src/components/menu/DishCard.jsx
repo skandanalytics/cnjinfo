@@ -8,12 +8,15 @@ export const DishCard = ({
   onEdit,
   onDelete,
   onRestock,
-  isAdmin = false
+  onToggleOutOfStock,
+  isAdmin = false,
+  isReadOnly = false
 }) => {
   const [restockQty, setRestockQty] = useState('');
   const [restockError, setRestockError] = useState('');
   const [restocking, setRestocking] = useState(false);
   const [showRestockForm, setShowRestockForm] = useState(false);
+  const [togglingStock, setTogglingStock] = useState(false);
   const foodType = String(dish.foodType || dish.type || 'veg').toLowerCase();
 
   const baseOriginalPrice = parseFloat(dish.originalPrice || dish.price || 0);
@@ -66,10 +69,7 @@ export const DishCard = ({
       style={{ 
         backgroundColor: '#FFFFFF', 
         borderColor: '#E2E8F0',
-        borderRadius: '16px',
-        filter: isOutOfStock ? 'grayscale(100%)' : 'none',
-        opacity: isOutOfStock ? 0.8 : 1,
-        transition: 'filter 0.2s ease, opacity 0.2s ease'
+        borderRadius: '16px'
       }}
     >
       {/* Dish Image Box with Badges (Visible and functional in Menu Management) */}
@@ -78,6 +78,10 @@ export const DishCard = ({
           src={getImageUrl(dish.image) || FOOD_IMAGE_PLACEHOLDER}
           alt={dish.name}
           className="w-100 h-100 object-fit-cover"
+          style={{
+            filter: isOutOfStock ? 'grayscale(100%)' : 'none',
+            transition: 'filter 0.2s ease'
+          }}
           onError={(e) => {
             e.currentTarget.src = FOOD_IMAGE_PLACEHOLDER;
           }}
@@ -100,13 +104,14 @@ export const DishCard = ({
           )}
         </div>
 
-        {/* Stock Badge (Top Right) */}
+        {/* Temporary Inventory Disable Mode: Stock Badge (Top Right) hidden
         <span
           className="position-absolute badge rounded-pill fw-semibold px-2.5 py-1 shadow-2xs"
           style={{ ...stockBadgeStyle, top: '10px', right: '10px', fontSize: '11px' }}
         >
           {stockLabel}
         </span>
+        */}
       </div>
 
       {/* Card Content (Matches Reference Image 2) */}
@@ -143,6 +148,7 @@ export const DishCard = ({
             )}
           </div>
 
+          {/* Temporary Inventory Disable Mode: Stock Badge in price row hidden
           {stockLabel !== 'In Stock' && (
             <span 
               className="badge rounded-pill fw-bold px-2.5 py-1 shadow-2xs" 
@@ -151,23 +157,43 @@ export const DishCard = ({
               {stockLabel}
             </span>
           )}
+          */}
         </div>
 
-        {/* Card Footer: Restock Toggle & Circular Edit / Delete Buttons */}
-        <div className="d-flex align-items-center justify-content-between pt-2.5 mt-1 border-top" style={{ borderColor: '#F1F5F9' }}>
-          {isAdmin && onRestock && (
+        {/* Card Footer: Out of stock / Restock Pill Button & Circular Edit / Delete Buttons */}
+        <div className="d-flex align-items-center justify-content-between pt-2.5 mt-1 border-top gap-2" style={{ borderColor: '#F1F5F9' }}>
+          {isAdmin && !isReadOnly && (onToggleOutOfStock || onRestock) && (
             <button
               type="button"
-              onClick={() => setShowRestockForm(!showRestockForm)}
-              className="btn btn-link p-0 text-decoration-none small text-muted fw-semibold d-inline-flex align-items-center gap-1"
-              style={{ fontSize: '11.5px' }}
+              disabled={togglingStock}
+              onClick={async () => {
+                setTogglingStock(true);
+                try {
+                  if (onToggleOutOfStock) {
+                    await onToggleOutOfStock(dish);
+                  } else if (onRestock) {
+                    await onRestock(dish, isOutOfStock ? 50 : 0);
+                  }
+                } finally {
+                  setTogglingStock(false);
+                }
+              }}
+              className="btn btn-sm rounded-pill fw-semibold px-3 py-1.5 flex-grow-1 shadow-2xs transition-all"
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1.5px solid #F20D2D',
+                color: '#F20D2D',
+                fontSize: '12.5px',
+                whiteSpace: 'nowrap'
+              }}
+              data-testid={`dish-stock-toggle-${dish.id}`}
             >
-              <span>Stock: <strong>{currentStock}</strong></span>
+              {togglingStock ? 'Updating...' : isOutOfStock ? 'Restock' : 'Out of stock'}
             </button>
           )}
 
-          {isAdmin && (
-            <div className="d-flex align-items-center gap-2.5 ms-auto pe-1 pb-1">
+          {isAdmin && !isReadOnly && (
+            <div className="d-flex align-items-center gap-2 ms-auto flex-shrink-0">
               <button
                 type="button"
                 onClick={onEdit}

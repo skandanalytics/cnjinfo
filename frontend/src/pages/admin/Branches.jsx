@@ -177,16 +177,25 @@ export const Branches = () => {
       setErrorMessage('Branch name is required.');
       return;
     }
-    if (formData.name.trim().length > 15) {
-      setErrorMessage('Branch name cannot exceed 15 characters.');
+    if (formData.name.trim().length > 30) {
+      setErrorMessage('Branch name cannot exceed 30 characters.');
       return;
     }
-    if (/\d/.test(formData.name)) {
-      setErrorMessage('Branch name cannot contain numbers.');
+    if (!/^[A-Za-z0-9 ]+$/.test(formData.name.trim())) {
+      setErrorMessage('Branch name can only contain letters, numbers, and spaces.');
       return;
     }
     if (!formData.address?.trim()) {
       setErrorMessage('Branch address is required.');
+      return;
+    }
+    const normalizedAddr = formData.address.trim().toLowerCase();
+    const duplicateAddr = (branches || []).some(
+      (b) => (!editingBranch || String(b.id) !== String(editingBranch.id)) &&
+        String(b.address || '').trim().toLowerCase() === normalizedAddr
+    );
+    if (duplicateAddr) {
+      setErrorMessage('Address already exists.');
       return;
     }
     if (!formData.phone?.trim()) {
@@ -297,22 +306,22 @@ export const Branches = () => {
   const getStatusBadge = (status) => {
     if (status === 'Under Renovation') {
       return (
-        <span className="badge bg-warning text-dark fw-bold rounded-pill px-2.5 py-1 shadow-sm d-flex align-items-center" style={{ fontSize: '11px', gap: '8px' }}>
-          <span className="rounded-circle bg-dark d-inline-block flex-shrink-0" style={{ width: '6px', height: '6px' }}></span> Under Renovation
+        <span className="px-2 py-0.5 rounded-2 fw-semibold d-inline-flex align-items-center" style={{ fontSize: '11px', gap: '6px', backgroundColor: 'rgba(255, 255, 255, 0.92)', color: '#B45309', cursor: 'default' }}>
+          <span className="rounded-circle d-inline-block flex-shrink-0" style={{ width: '6px', height: '6px', backgroundColor: '#D97706' }}></span> Under Renovation
         </span>
       );
     }
     const isAct = status === 'Active';
     if (isAct) {
       return (
-        <span className="badge bg-success text-white fw-bold rounded-pill px-2.5 py-1 shadow-sm d-flex align-items-center" style={{ fontSize: '11px', gap: '8px' }}>
-          <span className="rounded-circle bg-white d-inline-block flex-shrink-0" style={{ width: '6px', height: '6px' }}></span> Active
+        <span className="px-2 py-0.5 rounded-2 fw-semibold d-inline-flex align-items-center" style={{ fontSize: '11px', gap: '6px', backgroundColor: 'rgba(255, 255, 255, 0.92)', color: '#15803D', cursor: 'default' }}>
+          <span className="rounded-circle d-inline-block flex-shrink-0" style={{ width: '6px', height: '6px', backgroundColor: '#16A34A' }}></span> Active
         </span>
       );
     }
     return (
-      <span className="badge bg-danger text-white fw-bold rounded-pill px-2.5 py-1 shadow-sm d-flex align-items-center" style={{ fontSize: '11px', gap: '8px' }}>
-        <span className="rounded-circle bg-white d-inline-block flex-shrink-0" style={{ width: '6px', height: '6px' }}></span> Inactive
+      <span className="px-2 py-0.5 rounded-2 fw-semibold d-inline-flex align-items-center" style={{ fontSize: '11px', gap: '6px', backgroundColor: 'rgba(255, 255, 255, 0.92)', color: '#B91C1C', cursor: 'default' }}>
+        <span className="rounded-circle d-inline-block flex-shrink-0" style={{ width: '6px', height: '6px', backgroundColor: '#DC2626' }}></span> Inactive
       </span>
     );
   };
@@ -881,21 +890,7 @@ export const Branches = () => {
                             <FiEdit2 size={14} />
                           </button>
 
-                          {isSuperAdmin && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openDelete(branch);
-                              }}
-                              className="btn btn-sm btn-outline-danger rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-xs transition-all"
-                              style={{ width: '32px', height: '32px' }}
-                              title={`Delete branch ${branch.name}`}
-                              aria-label={`Delete branch ${branch.name}`}
-                            >
-                              <FiTrash2 size={14} />
-                            </button>
-                          )}
+                          {/* Bug 9: Delete button removed from Branch Card */}
                         </div>
                       </div>
                     )}

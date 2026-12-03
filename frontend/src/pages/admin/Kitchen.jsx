@@ -597,7 +597,7 @@ export const Kitchen = () => {
         ) : (
           <>
             {/* Mobile Stage Selector Tabs (Visible only on < 768px) */}
-            <div className="d-flex d-md-none gap-2.5 mb-3 overflow-x-auto pb-1" style={{ WebkitOverflowScrolling: 'touch' }}>
+            <div className="d-flex d-md-none gap-3 mb-3 overflow-x-auto pb-1.5" style={{ WebkitOverflowScrolling: 'touch' }}>
               <button
                 type="button"
                 onClick={() => setActiveStageTab('ALL')}

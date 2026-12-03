@@ -120,6 +120,18 @@ class BranchSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Cover image URL must start with http:// or https://.")
         return value
 
+    def validate_address(self, value):
+        val = (value or "").strip()
+        if not val:
+            raise serializers.ValidationError("Branch address is required.")
+        qs = Branch.objects.filter(address__iexact=val)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("Address already exists.")
+        return val
+        return value
+
     def validate_configured_table_count(self, value):
         if value < 0:
             raise serializers.ValidationError("Total tables cannot be negative.")

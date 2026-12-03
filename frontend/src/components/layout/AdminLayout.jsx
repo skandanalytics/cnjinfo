@@ -25,6 +25,7 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
 
   const [toastOrder, setToastOrder] = useState(null);
   const knownNotifIdsRef = useRef(null);
+  const [operationalOrderKeys, setOperationalOrderKeys] = useState(null);
 
   const { sidebarCollapsed } = useContext(AppContext);
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' ? window.innerWidth < 992 : false);
@@ -48,6 +49,38 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
     getWorkingBranchId,
     getWorkingBranchName,
   } = useBranch();
+
+  useEffect(() => {
+    let mounted = true;
+    const syncOperationalOrders = async () => {
+      try {
+        const list = await orderService.getOrders();
+        if (!mounted || !Array.isArray(list)) return;
+        const activeStatuses = new Set(['pending', 'confirmed', 'placed', 'new', 'created', 'preparing', 'cooking', 'accepted', 'in_kitchen', 'ready', 'serving', 'served']);
+        const keys = new Set();
+        list.forEach((o) => {
+          const st = String(o.status || o.backendStatus || '').toLowerCase().trim();
+          if (!activeStatuses.has(st)) return;
+          if (o.id != null) keys.add(String(o.id));
+          const disp = formatOrderDisplayNumber(o);
+          if (disp) keys.add(String(disp));
+          if (o.display_order_number) keys.add(String(o.display_order_number));
+          if (o.orderNumber) keys.add(String(o.orderNumber));
+          if (o.order_number) keys.add(String(o.order_number));
+        });
+        setOperationalOrderKeys(keys);
+      } catch (e) {
+        // Keep previous keys on transient error
+      }
+    };
+    syncOperationalOrders();
+    const handleOrdersUpdated = () => syncOperationalOrders();
+    window.addEventListener('foodie_orders_updated', handleOrdersUpdated);
+    return () => {
+      mounted = false;
+      window.removeEventListener('foodie_orders_updated', handleOrdersUpdated);
+    };
+  }, [selectedBranch]);
 
   const isAggregationPage =
     window.location.pathname.includes('/dashboard') ||
@@ -76,19 +109,34 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
     return () => window.removeEventListener('focus', handleFocus);
   }, []);
 
-  // Filter notifications by branch context
+  // Filter notifications by branch context AND current operational workflow (Bug 13)
   const branchFilteredNotifications = React.useMemo(() => {
     if (!notifications) return [];
     const effectiveBranch = isSuperAdmin ? selectedBranch : (user?.branchId || selectedBranch);
-    if (!effectiveBranch || effectiveBranch === 'ALL') {
-      return isSuperAdmin ? notifications : [];
-    }
     return notifications.filter((n) => {
       const nBranch = n.branchId || n.branch_id;
-      if (!nBranch) return isSuperAdmin;
-      return String(nBranch) === String(effectiveBranch);
+      if (effectiveBranch && effectiveBranch !== 'ALL') {
+        if (!nBranch && !isSuperAdmin) return false;
+        if (nBranch && String(nBranch) !== String(effectiveBranch)) return false;
+      } else if (!isSuperAdmin) {
+        return false;
+      }
+
+      // Bug 13: Only show order notifications when the order exists in current operational workflow
+      const textMatch = n.text && String(n.text).match(/Order #([^\s!]+)/i)?.[1];
+      const notifOrderId = n.orderId != null ? String(n.orderId) : null;
+      const notifOrderNum = n.orderNumber != null ? formatOrderDisplayNumber(String(n.orderNumber)) : (textMatch ? formatOrderDisplayNumber(textMatch) : null);
+
+      if (notifOrderId || notifOrderNum) {
+        if (operationalOrderKeys === null) return false;
+        const hasId = notifOrderId && operationalOrderKeys.has(notifOrderId);
+        const hasNum = notifOrderNum && operationalOrderKeys.has(notifOrderNum);
+        if (!hasId && !hasNum) return false;
+      }
+
+      return true;
     });
-  }, [notifications, selectedBranch, isSuperAdmin, user?.branchId]);
+  }, [notifications, selectedBranch, isSuperAdmin, user?.branchId, operationalOrderKeys]);
 
   const unreadCount = branchFilteredNotifications.filter(n => !n.read).length;
 
@@ -98,8 +146,8 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
   const assignedBranchCode = assignedBranchObj?.code || '';
   const activeBranchText = isSuperAdmin
     ? (selectedBranch === 'ALL' || !selectedBranch
-        ? 'All Branches'
-        : (currentBranchObj ? `${currentBranchObj.name} (${currentBranchObj.code})` : (branches.length === 0 ? 'All Branches' : 'All Branches')))
+      ? 'All Branches'
+      : (currentBranchObj ? `${currentBranchObj.name} (${currentBranchObj.code})` : (branches.length === 0 ? 'All Branches' : 'All Branches')))
     : (assignedBranchName ? (assignedBranchCode ? `${assignedBranchName} (${assignedBranchCode})` : assignedBranchName) : (currentBranchObj ? `${currentBranchObj.name} (${currentBranchObj.code})` : ''));
 
   useEffect(() => {
@@ -154,9 +202,9 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
 
       {/* Floating Live New Order Toast Alert (Top-Right) */}
       {toastOrder && (
-        <div 
-          className="position-fixed top-0 end-0 m-4 p-3 bg-dark text-white rounded-4 shadow-lg d-flex align-items-center justify-content-between gap-3 border border-secondary"
-          style={{ zIndex: 9999, minWidth: '320px', animation: 'fadeInDown 0.3s ease' }}
+        <div
+          className="position-fixed top-0 end-0 m-3 m-sm-4 p-3 bg-dark text-white rounded-4 shadow-lg d-flex align-items-center justify-content-between gap-3 border border-secondary"
+          style={{ zIndex: 9999, width: 'min(360px, calc(100vw - 24px))', animation: 'fadeInDown 0.3s ease' }}
         >
           <div className="d-flex align-items-center gap-3">
             <div className="bg-danger text-white rounded-circle p-2 d-flex align-items-center justify-content-center">
@@ -170,7 +218,7 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
             </div>
           </div>
           <div className="d-flex align-items-center gap-1">
-            <button 
+            <button
               onClick={() => {
                 setToastOrder(null);
                 navigate('/admin/orders');
@@ -180,7 +228,7 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
             >
               View
             </button>
-            <button 
+            <button
               onClick={() => setToastOrder(null)}
               className="btn btn-link text-white-50 p-1 border-0"
             >
@@ -190,11 +238,11 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
         </div>
       )}
 
-      <div 
-        className={`flex-grow-1 d-flex flex-column ${fullHeight ? 'admin-main-fullheight' : 'min-vh-100'} admin-main-content`} 
-        style={{ 
+      <div
+        className={`flex-grow-1 d-flex flex-column ${fullHeight ? 'admin-main-fullheight' : 'min-vh-100'} admin-main-content`}
+        style={{
           marginLeft: isMobile ? '0px' : sidebarWidth,
-          minWidth: 0, 
+          minWidth: 0,
           overflowX: 'hidden',
           transition: 'margin-left 0.2s ease'
         }}
@@ -202,9 +250,9 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
         {/* Admin Header */}
         <header className="admin-header shadow-sm position-relative flex-shrink-0 d-flex align-items-center justify-content-between px-2 px-sm-3 px-md-4 py-2" style={{ minHeight: '60px', backgroundColor: 'var(--surface-color)', borderBottom: '1px solid var(--border-color)' }}>
           <div className="d-flex align-items-center gap-2 gap-sm-3" style={{ minWidth: 0 }}>
-            <button 
-              className="btn border-0 text-secondary p-1.5 d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" 
-              onClick={toggleSidebar} 
+            <button
+              className="btn border-0 text-secondary p-1.5 d-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+              onClick={toggleSidebar}
               title="Toggle Navigation Menu"
               aria-label="Toggle Navigation Menu"
               style={{ width: '38px', height: '38px' }}
@@ -214,24 +262,25 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
 
             {/* Master Working Branch Display / Selector */}
             <div className="d-flex align-items-center gap-2 flex-shrink-0">
-              <div 
-                className="d-flex align-items-center gap-2 px-2.5 px-sm-3 rounded-pill border shadow-xs bg-white flex-shrink-0"
-                style={{ 
-                  height: '38px', 
+              <div
+                className="d-flex align-items-center flex-nowrap gap-2 px-2.5 px-sm-3 rounded-pill border shadow-xs bg-white flex-shrink-0"
+                style={{
+                  height: '38px',
                   borderColor: 'var(--border-color, #E2E8F0)',
                   backgroundColor: 'var(--surface-color, #FFFFFF)'
                 }}
               >
                 <FiMapPin className="text-danger flex-shrink-0" size={16} aria-hidden="true" />
-                <span className="text-secondary fw-semibold small d-none d-sm-inline me-1" style={{ fontSize: '12.5px', whiteSpace: 'nowrap' }}>
+                <span className="text-secondary fw-semibold small d-none d-sm-inline flex-shrink-0" style={{ fontSize: '12.5px', whiteSpace: 'nowrap' }}>
                   Working Branch:
                 </span>
                 {isSuperAdmin && activeBranches.length > 1 ? (
                   <select
                     value={selectedBranch}
                     onChange={(e) => setSelectedBranch(e.target.value)}
-                    className="form-select form-select-sm border-0 bg-transparent fw-bold text-dark ps-1 pe-4 py-1 shadow-none"
+                    className="form-select form-select-sm border-0 bg-transparent fw-bold text-dark ps-2 pe-4 py-1 shadow-none"
                     style={{
+                      width: 'auto',
                       fontSize: '13px',
                       height: '34px',
                       minWidth: isMobile ? '120px' : '190px',
@@ -283,133 +332,135 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
                     setShowNotifDropdown(!showNotifDropdown);
                     setShowProfileDropdown(false);
                   }}
-                  className="btn p-2 rounded-circle border-0 position-relative d-flex align-items-center justify-content-center"
+                  className="btn rounded-circle border position-relative d-inline-flex align-items-center justify-content-center shadow-2xs transition-all"
                   style={{
                     width: '38px',
                     height: '38px',
-                    backgroundColor: '#F1F5F9',
-                    color: 'var(--text-secondary)'
+                    backgroundColor: showNotifDropdown ? '#FEE2E2' : '#F8FAFC',
+                    borderColor: showNotifDropdown ? '#FCA5A5' : '#E2E8F0',
+                    color: showNotifDropdown ? '#DC2626' : '#334155',
+                    padding: 0
                   }}
                   title="Notifications"
+                  aria-label="Notifications"
                 >
-                  <FiBell size={18} />
+                  <FiBell size={18} strokeWidth={2.2} />
                   {unreadCount > 0 && (
-                    <span 
-                      className="position-absolute top-0 start-100 translate-middle badge rounded-circle bg-danger p-1"
-                      style={{ transform: 'translate(-30%, 30%) !important' }}
+                    <span
+                      className="position-absolute rounded-circle bg-danger border border-2 border-white"
+                      style={{ top: '2px', right: '2px', width: '10px', height: '10px' }}
                     >
-                      <span className="visually-hidden">unread messages</span>
+                      <span className="visually-hidden">{unreadCount} unread notifications</span>
                     </span>
                   )}
                 </button>
 
-              {/* Notification Dropdown Popup Menu */}
-              {showNotifDropdown && (
-                <>
-                  <div 
-                    className="position-fixed top-0 start-0 w-100 h-100" 
-                    style={{ zIndex: 999, cursor: 'default' }}
-                    onClick={() => setShowNotifDropdown(false)}
-                  />
-                  <div 
-                    className="dropdown-menu show position-absolute end-0 mt-2 shadow-lg border-0 p-3 rounded-4 bg-white text-start" 
-                    style={{ minWidth: isMobile ? '280px' : '320px', maxWidth: 'calc(100vw - 20px)', zIndex: 1000, top: '100%', backgroundColor: 'var(--surface-color)' }}
-                  >
-                    <div className="d-flex align-items-center justify-content-between border-bottom pb-2 mb-2">
-                      <div className="fw-bold text-dark fs-6 d-flex align-items-center gap-2">
-                        <span>Notifications</span>
-                        {unreadCount > 0 && (
-                          <span className="badge bg-danger rounded-pill px-2 py-0.5" style={{ fontSize: '10px' }}>
-                            {unreadCount} new
-                          </span>
-                        )}
-                      </div>
-                      <div className="d-flex align-items-center gap-2">
-                        {unreadCount > 0 && (
-                          <button 
-                            type="button"
-                            onClick={() => markAllRead && markAllRead()}
-                            className="btn btn-link btn-sm text-danger p-0 text-decoration-none fw-semibold"
-                            style={{ fontSize: '11px' }}
-                          >
-                            Mark all read
-                          </button>
-                        )}
-                        {notifications.length > 0 && (
-                          <button 
-                            type="button"
-                            onClick={() => clearAll && clearAll()}
-                            className="btn btn-link btn-sm text-secondary p-0 text-decoration-none fw-semibold"
-                            style={{ fontSize: '11px' }}
-                          >
-                            Clear all
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="d-flex flex-column gap-3 p-1" style={{ maxHeight: '360px', overflowY: 'auto' }}>
-                      {branchFilteredNotifications.length === 0 ? (
-                        <div className="text-center py-4 text-secondary small">
-                          <FiBell size={28} className="text-muted mb-2 opacity-50 d-block mx-auto" />
-                          No notifications yet
+                {/* Notification Dropdown Popup Menu */}
+                {showNotifDropdown && (
+                  <>
+                    <div
+                      className="position-fixed top-0 start-0 w-100 h-100"
+                      style={{ zIndex: 999, cursor: 'default' }}
+                      onClick={() => setShowNotifDropdown(false)}
+                    />
+                    <div
+                      className="dropdown-menu show position-absolute end-0 mt-2 shadow-lg border-0 p-3 rounded-4 bg-white text-start"
+                      style={{ minWidth: isMobile ? '280px' : '320px', maxWidth: 'calc(100vw - 20px)', zIndex: 1000, top: '100%', backgroundColor: 'var(--surface-color)' }}
+                    >
+                      <div className="d-flex align-items-center justify-content-between border-bottom pb-2 mb-2">
+                        <div className="fw-bold text-dark fs-6 d-flex align-items-center gap-2">
+                          <span>Notifications</span>
+                          {unreadCount > 0 && (
+                            <span className="badge bg-danger rounded-pill px-2 py-0.5" style={{ fontSize: '10px' }}>
+                              {unreadCount} new
+                            </span>
+                          )}
                         </div>
-                      ) : (
-                        branchFilteredNotifications.map((n) => (
-                          <div 
-                            key={n.id} 
-                            onClick={() => {
-                              if (markAsRead) markAsRead(n.id);
-                              setShowNotifDropdown(false);
-                              navigate('/admin/orders');
-                            }}
-                            className={`p-3 rounded-3 border transition-all cursor-pointer shadow-xs mb-1.5 ${
-                              !n.read ? 'bg-light-subtle border-danger-subtle' : 'border-light-subtle opacity-75'
-                            }`}
-                            style={{ 
-                              cursor: 'pointer', 
-                              backgroundColor: !n.read ? 'rgba(242, 13, 45, 0.04)' : '#FFFFFF'
-                            }}
-                          >
-                            <div className="d-flex align-items-start gap-2.5">
-                              <div className={`p-2 rounded-circle flex-shrink-0 ${!n.read ? 'bg-danger-subtle text-danger' : 'bg-secondary-subtle text-secondary'}`}>
-                                <FiShoppingBag size={15} />
-                              </div>
-                              <div className="flex-grow-1 min-w-0" style={{ fontSize: '12px' }}>
-                                <div className={`fw-semibold ${!n.read ? 'text-dark' : 'text-secondary'}`} style={{ lineHeight: '1.4' }}>
-                                  {n.text}
-                                </div>
-                                <div className="text-muted mt-1.5" style={{ fontSize: '10.5px' }}>
-                                  {n.date ? new Date(n.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'}
-                                </div>
-                              </div>
-                              {!n.read && (
-                                <span className="bg-danger rounded-circle d-inline-block mt-1 flex-shrink-0" style={{ width: '7px', height: '7px' }}></span>
-                              )}
-                            </div>
+                        <div className="d-flex align-items-center gap-2">
+                          {unreadCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => markAllRead && markAllRead()}
+                              className="btn btn-link btn-sm text-danger p-0 text-decoration-none fw-semibold"
+                              style={{ fontSize: '11px' }}
+                            >
+                              Mark all read
+                            </button>
+                          )}
+                          {notifications.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => clearAll && clearAll()}
+                              className="btn btn-link btn-sm text-secondary p-0 text-decoration-none fw-semibold"
+                              style={{ fontSize: '11px' }}
+                            >
+                              Clear all
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="d-flex flex-column gap-3 p-1" style={{ maxHeight: '360px', overflowY: 'auto' }}>
+                        {branchFilteredNotifications.length === 0 ? (
+                          <div className="text-center py-4 text-secondary small">
+                            <FiBell size={28} className="text-muted mb-2 opacity-50 d-block mx-auto" />
+                            No notifications yet
                           </div>
-                        ))
-                      )}
+                        ) : (
+                          branchFilteredNotifications.map((n) => (
+                            <div
+                              key={n.id}
+                              onClick={() => {
+                                if (markAsRead) markAsRead(n.id);
+                                setShowNotifDropdown(false);
+                                navigate('/admin/orders');
+                              }}
+                              className={`p-3 rounded-3 border transition-all cursor-pointer shadow-xs mb-1.5 ${!n.read ? 'bg-light-subtle border-danger-subtle' : 'border-light-subtle opacity-75'
+                                }`}
+                              style={{
+                                cursor: 'pointer',
+                                backgroundColor: !n.read ? 'rgba(242, 13, 45, 0.04)' : '#FFFFFF'
+                              }}
+                            >
+                              <div className="d-flex align-items-start gap-2.5">
+                                <div className={`p-2 rounded-circle flex-shrink-0 ${!n.read ? 'bg-danger-subtle text-danger' : 'bg-secondary-subtle text-secondary'}`}>
+                                  <FiShoppingBag size={15} />
+                                </div>
+                                <div className="flex-grow-1 min-w-0" style={{ fontSize: '12px' }}>
+                                  <div className={`fw-semibold ${!n.read ? 'text-dark' : 'text-secondary'}`} style={{ lineHeight: '1.4' }}>
+                                    {n.text}
+                                  </div>
+                                  <div className="text-muted mt-1.5" style={{ fontSize: '10.5px' }}>
+                                    {n.date ? new Date(n.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'}
+                                  </div>
+                                </div>
+                                {!n.read && (
+                                  <span className="bg-danger rounded-circle d-inline-block mt-1 flex-shrink-0" style={{ width: '7px', height: '7px' }}></span>
+                                )}
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </>
-              )}
-            </div>
+                  </>
+                )}
+              </div>
             )}
 
             {/* User Profile Pill & Dropdown */}
             <div className="position-relative">
-              <div 
+              <div
                 id="profile-dropdown-trigger"
                 className="d-flex align-items-center gap-2 p-1 pe-2.5 rounded-pill cursor-pointer border"
-                style={{ 
-                  cursor: 'pointer', 
+                style={{
+                  cursor: 'pointer',
                   backgroundColor: '#FFFFFF',
                   borderColor: 'var(--border-color, #E2E8F0)'
                 }}
                 onClick={() => setShowProfileDropdown(!showProfileDropdown)}
               >
-                <div 
+                <div
                   className="text-white rounded-circle d-flex align-items-center justify-content-center fw-bold shadow-xs flex-shrink-0"
                   style={{ width: '32px', height: '32px', fontSize: '14px', backgroundColor: 'var(--primary-color, #F20D2D)' }}
                 >
@@ -431,13 +482,13 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
               {/* Profile Dropdown Popup Menu */}
               {showProfileDropdown && (
                 <>
-                  <div 
-                    className="position-fixed top-0 start-0 w-100 h-100" 
+                  <div
+                    className="position-fixed top-0 start-0 w-100 h-100"
                     style={{ zIndex: 999, cursor: 'default' }}
                     onClick={() => setShowProfileDropdown(false)}
                   />
-                  <div 
-                    className="dropdown-menu show position-absolute end-0 mt-2 shadow border-0 p-3 rounded-3" 
+                  <div
+                    className="dropdown-menu show position-absolute end-0 mt-2 shadow border-0 p-3 rounded-3"
                     style={{ minWidth: '240px', zIndex: 1000, top: '100%', backgroundColor: 'var(--surface-color)' }}
                   >
                     {/* User details header: Full Name (formatted cleanly), Username/Phone, Role */}
@@ -461,7 +512,7 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
                     </div>
 
                     {/* Profile -> Security -> Change Password Option (Sprint H.6) */}
-                    <button 
+                    <button
                       id="security-change-password-btn"
                       type="button"
                       onClick={() => {
@@ -478,7 +529,7 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
                     </button>
 
                     {/* Logout Option */}
-                    <button 
+                    <button
                       onClick={handleLogout}
                       className="dropdown-item py-2 px-2 small text-danger rounded d-flex align-items-center gap-2 border-0 bg-transparent text-start fw-bold"
                     >

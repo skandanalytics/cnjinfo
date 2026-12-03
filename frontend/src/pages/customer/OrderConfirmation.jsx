@@ -79,6 +79,26 @@ export const OrderConfirmation = () => {
           sessionStorage.removeItem('foodie_parent_order_id');
           localStorage.removeItem('foodie_parent_order_id');
         }
+        // Clear Takeaway context upon settlement/cancellation so new Dine-In orders start fresh
+        const ordType = String(raw.order_type || raw.orderType || '').toUpperCase();
+        if (ordType === 'TAKEAWAY') {
+          try {
+            if ((sessionStorage.getItem('foodie_order_type') || '').toUpperCase() === 'TAKEAWAY') {
+              sessionStorage.removeItem('foodie_order_type');
+            }
+            if ((localStorage.getItem('foodie_order_type') || '').toUpperCase() === 'TAKEAWAY') {
+              localStorage.removeItem('foodie_order_type');
+            }
+            const tRaw = sessionStorage.getItem('foodie_table') || localStorage.getItem('foodie_table');
+            if (tRaw) {
+              const tParsed = JSON.parse(tRaw);
+              if (tParsed?.isTakeaway || String(tParsed?.orderType || '').toUpperCase() === 'TAKEAWAY' || String(tParsed?.tableNumber || '').toLowerCase() === 'takeaway') {
+                sessionStorage.removeItem('foodie_table');
+                localStorage.removeItem('foodie_table');
+              }
+            }
+          } catch (e) {}
+        }
       }
     }
   }, [raw?.status, raw?.payment_status, raw?.id, raw?.parent_order_id]);

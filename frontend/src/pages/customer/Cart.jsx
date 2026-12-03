@@ -498,7 +498,7 @@ export const Cart = () => {
                           navigate('/customer/login', { state: { from: '/customer/cart', preserveCart: true } });
                         }}
                       >
-                        Sign In / Register
+                        Sign In
                       </button>
                     </div>
                   </div>

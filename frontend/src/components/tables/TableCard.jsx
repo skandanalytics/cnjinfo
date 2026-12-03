@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { FiEdit2, FiEye, FiTrash2 } from 'react-icons/fi';
 import TakeOrderIcon from '../common/TakeOrderIcon';
+import { formatOrderDisplayNumber } from '../../utils/orderNumber';
 
 export function getShortTableNumber(val) {
   if (!val && val !== 0) return '1';
@@ -46,7 +47,10 @@ export const TableCard = ({
     table.active_order?.id ||
     table.active_order_id ||
     (table.current_session && String(table.current_session).startsWith('Order #') ? table.current_session.replace('Order #', '').trim() : null);
-  const displayOrderId = isOccupied && rawOrderId ? `Order #${rawOrderId}` : null;
+  const formattedOrderNo = table.active_order
+    ? formatOrderDisplayNumber(table.active_order, rawOrderId)
+    : (rawOrderId ? formatOrderDisplayNumber(String(rawOrderId)) : null);
+  const displayOrderId = isOccupied && formattedOrderNo ? `Order #${formattedOrderNo}` : null;
 
   // Distinct color themes: Available (Soft Green) vs Occupied (Soft Red) vs Others
   const statusConfig = {
@@ -72,14 +76,15 @@ export const TableCard = ({
         }
       }}
       style={{
-        height: '168px',
-        minHeight: '168px',
+        minHeight: '176px',
+        height: 'auto',
+        gap: '8px',
         borderRadius: '12px',
         backgroundColor: statusConfig.bg,
         border: `1.5px solid ${isHovered ? statusConfig.text : statusConfig.border}`,
         boxShadow: isHovered ? '0 4px 12px rgba(0, 0, 0, 0.08)' : undefined,
         transform: 'none',
-        padding: '12px 10px',
+        padding: '16px 14px',
         cursor: isInactive ? 'not-allowed' : 'pointer',
         userSelect: 'none',
         overflow: 'hidden',
@@ -154,7 +159,7 @@ export const TableCard = ({
         style={{ borderColor: `${statusConfig.border}80`, paddingTop: '10px', paddingBottom: '4px' }}
         onClick={(e) => e.stopPropagation()}
       >
-        {canManage && onEdit && (
+        {canManage && !isOccupied && onEdit && (
           <button
             type="button"
             onClick={(e) => {

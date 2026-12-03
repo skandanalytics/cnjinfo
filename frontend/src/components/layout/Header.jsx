@@ -336,7 +336,7 @@ export const Header = () => {
                       style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
                       onClick={() => setShowDropdown(false)}
                     >
-                      Sign In / Register
+                      Sign In
                     </Link>
                   )}
                 </div>
