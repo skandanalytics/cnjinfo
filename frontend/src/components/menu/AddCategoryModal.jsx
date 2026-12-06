@@ -13,6 +13,9 @@ export const AddCategoryModal = ({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [isActive, setIsActive] = useState(true);
+  const [timingEnabled, setTimingEnabled] = useState(false);
+  const [availableFrom, setAvailableFrom] = useState('06:00');
+  const [availableTo, setAvailableTo] = useState('11:00');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -34,6 +37,15 @@ export const AddCategoryModal = ({
       return;
     }
 
+    if (timingEnabled && (!availableFrom || !availableTo)) {
+      setErrorMsg('Please select both Available From and Available To times.');
+      return;
+    }
+    if (timingEnabled && availableFrom === availableTo) {
+      setErrorMsg('Available From and Available To times cannot be identical.');
+      return;
+    }
+
     setErrorMsg('');
     setLoading(true);
     try {
@@ -41,10 +53,14 @@ export const AddCategoryModal = ({
         name: name.trim(),
         description: description.trim(),
         status: isActive ? 'Active' : 'Inactive',
+        timing_enabled: timingEnabled,
+        available_from: timingEnabled ? availableFrom : null,
+        available_to: timingEnabled ? availableTo : null,
       });
       setName('');
       setDescription('');
       setIsActive(true);
+      setTimingEnabled(false);
       onClose();
     } catch (err) {
       console.error('Error creating category:', err);
@@ -103,6 +119,38 @@ export const AddCategoryModal = ({
           checked={isActive} 
           onChange={() => setIsActive(!isActive)} 
         />
+
+        <div className="mt-3 pt-2 border-top">
+          <Toggle
+            label="Enable Category Timing"
+            checked={timingEnabled}
+            onChange={() => setTimingEnabled(!timingEnabled)}
+          />
+          {timingEnabled && (
+            <div className="row g-2 mt-2">
+              <div className="col-6">
+                <label className="form-label small fw-semibold text-secondary mb-1">Available From</label>
+                <input
+                  type="time"
+                  className="form-control form-control-sm rounded-3"
+                  value={availableFrom}
+                  onChange={(e) => setAvailableFrom(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="col-6">
+                <label className="form-label small fw-semibold text-secondary mb-1">Available To</label>
+                <input
+                  type="time"
+                  className="form-control form-control-sm rounded-3"
+                  value={availableTo}
+                  onChange={(e) => setAvailableTo(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+          )}
+        </div>
       </form>
     </Modal>
   );

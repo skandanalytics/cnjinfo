@@ -7,6 +7,7 @@ import QuantityControl from './QuantityControl';
 import { getProductSellingPrice } from '../../utils/pricing';
 import { getImageUrl, FOOD_IMAGE_PLACEHOLDER } from '../../utils/imageUtils';
 import { dishStockLimit, isDishOutOfStock } from '../../utils/filters';
+import { hasDineInTable, getOrderType } from '../../utils/orderContext';
 
 export const FoodCard = ({ dish }) => {
   const navigate = useNavigate();
@@ -37,6 +38,8 @@ export const FoodCard = ({ dish }) => {
 
   const discountLabel = calculatedPct > 0 ? `${calculatedPct}% OFF` : `OFFER AVAILABLE`;
 
+  const isCategoryUnavailable = dish.category_is_available_now === false;
+  const availableFromLabel = dish.category_available_from_display || '';
   const isOutOfStock = isDishOutOfStock(dish);
   const currentStock = dish.stock !== undefined && dish.stock !== null && dish.stock !== '' ? Number(dish.stock) : 10;
   const isLowStock = !isOutOfStock && currentStock > 0 && currentStock <= 5;
@@ -84,6 +87,16 @@ export const FoodCard = ({ dish }) => {
       }
       return;
     }
+    if (!hasDineInTable() && getOrderType() !== 'TAKEAWAY') {
+      window.dispatchEvent(new CustomEvent('foodie_open_order_type_modal'));
+      return;
+    }
+    const hasCustomizations = Array.isArray(dish.customizations) &&
+      dish.customizations.some(c => c && c.is_active !== false && c.isActive !== false);
+    if (hasCustomizations) {
+      navigate(`/customer/food/${dish.id}`);
+      return;
+    }
     addToCart(dish, 1);
   };
 
@@ -103,7 +116,11 @@ export const FoodCard = ({ dish }) => {
     <div 
       onClick={handleCardClick}
       className={`card h-100 rounded-4 shadow-sm overflow-hidden bg-white foodie-card foodie-card-animate position-relative d-flex flex-column cursor-pointer ${isOutOfStock ? 'opacity-90' : ''}`}
-      style={{ cursor: 'pointer' }}
+      style={{
+        cursor: 'pointer',
+        opacity: isCategoryUnavailable ? 0.65 : 1,
+        filter: isCategoryUnavailable ? 'grayscale(55%)' : 'none'
+      }}
     >
       {/* Top Image area with overlays */}
       <div className="position-relative" style={{ height: '160px' }}>
@@ -170,6 +187,11 @@ export const FoodCard = ({ dish }) => {
           <p className="text-secondary small mb-0" style={{ fontSize: '11px', lineHeight: '1.4', height: '30px', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
             {dish.description}
           </p>
+          {isCategoryUnavailable && (
+            <div className="mt-1.5 text-secondary fw-semibold" style={{ fontSize: '11px', color: '#64748B' }}>
+              {availableFromLabel ? `This item will be available from ${availableFromLabel}` : 'Currently unavailable'}
+            </div>
+          )}
         </div>
 
         {/* Action Row */}
@@ -190,18 +212,13 @@ export const FoodCard = ({ dish }) => {
 
           {/* Fixed-position Add / Customize / Quantity Controls */}
           <div className="d-flex align-items-center justify-content-end gap-2 flex-wrap" style={{ minWidth: '90px' }}>
-            {Array.isArray(dish.customizations) && dish.customizations.some(c => c && c.is_active !== false && c.isActive !== false) && !isOutOfStock && (
-              <button
-                type="button"
-                onClick={() => navigate(`/customer/food/${dish.id}`)}
-                className="btn btn-sm btn-outline-danger rounded-pill px-2 py-1 fw-semibold"
-                style={{ fontSize: '11px', whiteSpace: 'nowrap' }}
-                title={`Customize ${dish.name}`}
-              >
-                Customize
-              </button>
-            )}
-            {isOutOfStock ? (
+            {isCategoryUnavailable ? (
+              <span className="badge bg-secondary-subtle text-secondary rounded-pill px-2.5 py-1 fw-semibold" style={{ fontSize: '11px', cursor: 'not-allowed' }}>
+                Unavailable
+              </span>
+            ) : (
+              <>
+                {isOutOfStock ? (
               <button
                 type="button"
                 onClick={handleOutOfStockClick}
@@ -236,6 +253,8 @@ export const FoodCard = ({ dish }) => {
               >
                 <FiPlus size={18} className="text-white" />
               </button>
+            )}
+              </>
             )}
           </div>
         </div>

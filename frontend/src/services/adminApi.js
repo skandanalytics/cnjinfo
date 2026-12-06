@@ -581,6 +581,12 @@ function mapCategory(c) {
     parent: c.parent || null,
     branch: c.branch,
     is_active: c.is_active,
+    timing_enabled: Boolean(c.timing_enabled),
+    available_from: c.available_from || '',
+    available_to: c.available_to || '',
+    is_available_now: c.is_available_now !== false,
+    available_from_display: c.available_from_display || '',
+    timing_label: c.timing_label || 'All Day',
   };
 }
 
@@ -606,14 +612,18 @@ export async function listCategories(branchId = null) {
 
 export async function createCategory(data) {
   const branch = data?.branch ? cleanBranchParam(data.branch) : await currentBranchId();
+  const body = {
+    branch,
+    name: data.name,
+    description: data.description || '',
+    is_active: data.status !== 'Inactive',
+    timing_enabled: Boolean(data.timing_enabled),
+  };
+  if (data.timing_enabled && data.available_from) body.available_from = data.available_from;
+  if (data.timing_enabled && data.available_to) body.available_to = data.available_to;
   const created = await staffJson('/categories/', {
     method: 'POST',
-    body: JSON.stringify({
-      branch,
-      name: data.name,
-      description: data.description || '',
-      is_active: data.status !== 'Inactive',
-    }),
+    body: JSON.stringify(body),
   });
   publishCatalogChange({ resource: 'menu', action: 'created' });
   return mapCategory(created);
@@ -624,6 +634,9 @@ export async function updateCategory(id, data) {
   if (data.name) body.name = data.name.trim();
   if (data.description !== undefined) body.description = data.description;
   if (data.status) body.is_active = data.status !== 'Inactive';
+  if (data.timing_enabled !== undefined) body.timing_enabled = Boolean(data.timing_enabled);
+  if (data.available_from !== undefined) body.available_from = data.available_from || null;
+  if (data.available_to !== undefined) body.available_to = data.available_to || null;
   const updated = await staffJson(`/categories/${id}/`, { method: 'PATCH', body: JSON.stringify(body) });
   publishCatalogChange({ resource: 'menu', action: 'updated' });
   return mapCategory(updated);
@@ -679,6 +692,11 @@ function mapFood(f, stockByFood) {
     calories: f.calories,
     is_orderable: f.is_orderable,
     is_sold_out: f.is_sold_out,
+    category_timing_enabled: Boolean(f.category_timing_enabled),
+    category_available_from: f.category_available_from || null,
+    category_available_to: f.category_available_to || null,
+    category_is_available_now: f.category_is_available_now !== false,
+    category_available_from_display: f.category_available_from_display || '',
     branch: f.branch,
     branch_name: f.branch_name || (typeof f.branch === 'object' ? f.branch?.name : null) || null,
     branchName: f.branch_name || (typeof f.branch === 'object' ? f.branch?.name : null) || null,

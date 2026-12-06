@@ -261,63 +261,88 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
             </button>
 
             {/* Master Working Branch Display / Selector */}
-            <div className="d-flex align-items-center gap-2 flex-shrink-0">
+            <div className="d-flex align-items-center gap-2" style={{ minWidth: 0, maxWidth: '100%' }}>
               <div
-                className="d-flex align-items-center flex-nowrap gap-2 px-2.5 px-sm-3 rounded-pill border shadow-xs bg-white flex-shrink-0"
+                className="d-flex align-items-center flex-nowrap gap-2 px-2.5 px-sm-3 rounded-pill border shadow-xs bg-white"
                 style={{
                   height: '38px',
+                  minWidth: 0,
+                  maxWidth: '100%',
                   borderColor: 'var(--border-color, #E2E8F0)',
                   backgroundColor: 'var(--surface-color, #FFFFFF)'
                 }}
               >
                 <FiMapPin className="text-danger flex-shrink-0" size={16} aria-hidden="true" />
-                <span className="text-secondary fw-semibold small d-none d-sm-inline flex-shrink-0" style={{ fontSize: '12.5px', whiteSpace: 'nowrap' }}>
-                  Working Branch:
-                </span>
-                {isSuperAdmin && activeBranches.length > 1 ? (
-                  <select
-                    value={selectedBranch}
-                    onChange={(e) => setSelectedBranch(e.target.value)}
-                    className="form-select form-select-sm border-0 bg-transparent fw-bold text-dark ps-2 pe-4 py-1 shadow-none text-truncate"
-                    style={{
-                      width: 'auto',
-                      fontSize: '13px',
-                      height: '34px',
-                      minWidth: 0,
-                      maxWidth: isMobile ? '145px' : '240px',
-                      paddingRight: '28px',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      cursor: 'pointer',
-                      outline: 'none',
-                    }}
-                    aria-label="Select Working Branch"
-                    title="Switch Working Branch"
+                {isSuperAdmin && (branches || []).length === 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/admin/branches')}
+                    className="btn btn-link p-0 fw-bold text-danger text-decoration-none d-inline-flex align-items-center gap-1 text-nowrap"
+                    style={{ fontSize: '13px' }}
+                    title="Create your first branch"
                   >
-                    <option value="ALL" style={{ padding: '8px 12px' }}>All Branches</option>
-                    {primaryBranch && (
-                      <option value={String(primaryBranch.id)} style={{ padding: '8px 12px' }}>
-                        {primaryBranch.name?.toLowerCase().includes('headquarters')
-                          ? primaryBranch.name
-                          : `${primaryBranch.name} (Headquarters)`}
-                      </option>
-                    )}
-                    {activeBranches
-                      .filter(b => !primaryBranch || String(b.id) !== String(primaryBranch.id))
-                      .map(b => (
-                        <option key={b.id} value={String(b.id)} style={{ padding: '8px 12px' }}>
-                          {b.name}
-                        </option>
-                      ))}
-                  </select>
+                    Create Branch
+                  </button>
                 ) : (
-                  <span
-                    className="fw-bold text-dark text-truncate"
-                    style={{ fontSize: '13px', maxWidth: isMobile ? '140px' : '260px', letterSpacing: '-0.2px' }}
-                    title={workingBranchName}
-                  >
-                    {workingBranchName}
-                  </span>
+                  <>
+                    <span className="text-secondary fw-semibold small d-none d-sm-inline flex-shrink-0" style={{ fontSize: '12.5px', whiteSpace: 'nowrap' }}>
+                      Working Branch:
+                    </span>
+                    {isSuperAdmin && activeBranches.length > 1 ? (
+                      <select
+                        value={selectedBranch}
+                        onChange={(e) => setSelectedBranch(e.target.value)}
+                        className="form-select form-select-sm border-0 bg-transparent fw-bold text-dark ps-2 py-1 shadow-none text-truncate"
+                        style={{
+                          width: 'auto',
+                          fontSize: '13px',
+                          height: '34px',
+                          minWidth: 0,
+                          maxWidth: isMobile ? '130px' : '220px',
+                          paddingRight: '32px',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          cursor: 'pointer',
+                          outline: 'none',
+                        }}
+                        aria-label="Select Working Branch"
+                        title="Switch Working Branch"
+                      >
+                        <option value="ALL" style={{ padding: '8px 12px' }}>All Branches</option>
+                        {primaryBranch && (
+                          <option value={String(primaryBranch.id)} style={{ padding: '8px 12px' }}>
+                            {primaryBranch.name?.toLowerCase().includes('headquarters')
+                              ? primaryBranch.name
+                              : `${primaryBranch.name} (Headquarters)`}
+                          </option>
+                        )}
+                        {activeBranches
+                          .filter(b => !primaryBranch || String(b.id) !== String(primaryBranch.id))
+                          .map(b => (
+                            <option key={b.id} value={String(b.id)} style={{ padding: '8px 12px' }}>
+                              {b.name}
+                            </option>
+                          ))}
+                      </select>
+                    ) : (
+                      <span
+                        className="fw-bold text-dark text-truncate"
+                        style={{
+                          fontSize: '13px',
+                          minWidth: 0,
+                          maxWidth: isMobile ? '130px' : '220px',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          letterSpacing: '-0.2px'
+                        }}
+                        title={workingBranchName}
+                      >
+                        {workingBranchName}
+                      </span>
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -489,24 +514,37 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
                     style={{ minWidth: '240px', zIndex: 1000, top: '100%', backgroundColor: 'var(--surface-color)' }}
                   >
                     {/* User details header: Full Name (formatted cleanly), Username/Phone, Role */}
-                    <div className="border-bottom pb-2 mb-2">
-                      <div className="fw-bold text-dark" style={{ fontSize: '13px' }}>
-                        {(user?.name || '').trim().replace(/\s+/g, ' ') || (user?.role === 'admin' ? 'Foodie Admin' : 'Staff Member')}
-                      </div>
-                      <div className="text-muted mt-0.5" style={{ fontSize: '11px' }}>
-                        {user?.employeeCode ? `Code: ${user.employeeCode}` : (user?.phone || user?.email || '')}
-                      </div>
-                      <div className="d-flex align-items-center gap-1.5 mt-2">
-                        <span className="badge bg-danger-subtle text-danger fw-semibold text-uppercase" style={{ fontSize: '10px' }}>
-                          {user?.backendRole === 'SUPER_ADMIN' ? 'Super Admin' : (user?.backendRole === 'MANAGER' ? 'Manager' : (user?.role === 'admin' ? 'Admin' : 'Staff'))}
-                        </span>
-                        {user?.branchName && (
-                          <span className="badge bg-secondary-subtle text-secondary" style={{ fontSize: '10px' }}>
-                            {user.branchName}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                    {(() => {
+                      const displayName = (user?.name || '').trim().replace(/\s+/g, ' ') || (user?.role === 'admin' ? 'Foodie Admin' : 'Staff Member');
+                      const roleLabel = user?.backendRole === 'SUPER_ADMIN'
+                        ? 'Super Admin'
+                        : (user?.backendRole === 'MANAGER' ? 'Manager' : (user?.role === 'admin' ? 'Admin' : 'Staff'));
+                      const showRoleBadge = roleLabel.toLowerCase() !== displayName.toLowerCase();
+                      return (
+                        <div className="border-bottom pb-2 mb-2">
+                          <div className="fw-bold text-dark" style={{ fontSize: '13px' }}>
+                            {displayName}
+                          </div>
+                          <div className="text-muted mt-0.5" style={{ fontSize: '11px' }}>
+                            {user?.employeeCode ? `Code: ${user.employeeCode}` : (user?.phone || user?.email || '')}
+                          </div>
+                          {(showRoleBadge || user?.branchName) && (
+                            <div className="d-flex align-items-center gap-1.5 mt-2">
+                              {showRoleBadge && (
+                                <span className="badge bg-danger-subtle text-danger fw-semibold text-uppercase" style={{ fontSize: '10px' }}>
+                                  {roleLabel}
+                                </span>
+                              )}
+                              {user?.branchName && (
+                                <span className="badge bg-secondary-subtle text-secondary" style={{ fontSize: '10px' }}>
+                                  {user.branchName}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* Profile -> Security -> Change Password Option (Sprint H.6) */}
                     <button

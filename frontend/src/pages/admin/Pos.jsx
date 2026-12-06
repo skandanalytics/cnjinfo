@@ -597,20 +597,11 @@ export const Pos = () => {
         : [];
       setTables(filteredTables);
 
-      // Auto-select table from URL query param first (canonical source), or restore from sessionStorage only if no URL table & no live selection
-      const queryTableId = searchParams.get('table');
-      if (!queryTableId) {
-        try {
-          const stored = sessionStorage.getItem('foodie_pos_cart');
-          if (stored) {
-            const parsed = JSON.parse(stored);
-            if (parsed?.tableId) {
-              const matched = filteredTables.find(t => String(t.id) === String(parsed.tableId));
-              if (matched) setSelectedTable(prev => prev || matched);
-            }
-          }
-        } catch (e) { }
-      }
+      // Auto-select table from URL query param only (removed stale foodie_pos_cart fallback)
+      try {
+        sessionStorage.removeItem('foodie_pos_cart');
+        localStorage.removeItem('foodie_pos_cart');
+      } catch (e) { }
       const rawDishes = Array.isArray(dishList) ? dishList : [];
       const seenDishIds = new Set();
       const dedupedDishes = [];
@@ -631,6 +622,7 @@ export const Pos = () => {
       setCoupons(Array.isArray(couponList) ? couponList : []);
 
       // Auto-select table from URL query param if present (strict table.id === table.id)
+      const queryTableId = searchParams.get('table');
       if (queryTableId) {
         const found = filteredTables.find(t => String(t.id) === String(queryTableId));
         if (found) {
@@ -816,7 +808,7 @@ export const Pos = () => {
     }
 
     setOrderType(type);
-    if (type !== 'TAKEAWAY' && appliedCoupon) {
+    if (type !== 'TAKEAWAY' && appliedCoupon?.isAutomatic) {
       setAppliedCoupon(null);
     }
     setOrderError('');
@@ -954,6 +946,8 @@ export const Pos = () => {
   // Filtered Dishes
   const filteredDishes = useMemo(() => {
     return dishes.filter(dish => {
+      // Take Order hides dishes from inactive/outside-window categories (Wave 4 Bug 3)
+      if (dish.category_is_available_now === false) return false;
       // Search filter
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase().trim();
@@ -1407,9 +1401,9 @@ export const Pos = () => {
 
     const merchandise = itemsSubtotal + addOnsTotal - dishDiscountsTotal;
 
-    // Coupon discount calculation using central pricing service (Active only for Takeaway in POS; Dine-in coupons applied at Complete Session)
+    // Coupon discount calculation using central pricing service
     let couponDiscount = 0;
-    if (orderType === 'TAKEAWAY' && appliedCoupon) {
+    if (appliedCoupon) {
       couponDiscount = calculateCouponDiscount(appliedCoupon, merchandise);
     }
 
@@ -1450,10 +1444,10 @@ export const Pos = () => {
     };
   }, [cartItems, orderType, appliedCoupon]);
 
-  // Auto-apply eligible coupon when cart changes (Takeaway only; Dine-in coupons applied at Complete Session)
+  // Auto-apply eligible coupon when cart changes (Takeaway auto-apply; preserve manually applied coupons)
   useEffect(() => {
     if (orderType !== 'TAKEAWAY') {
-      if (appliedCoupon) setAppliedCoupon(null);
+      if (appliedCoupon?.isAutomatic) setAppliedCoupon(null);
       return;
     }
 
@@ -2172,7 +2166,8 @@ export const Pos = () => {
 
 
 
-        {/* Mobile Tab Switcher (Visible on screens < 992px) */}
+        {/* Mobile Tab Switcher (Visible on screens < 992px when dishes exist) */}
+        {!(dishes.length === 0 && !loading && !isAllBranchesMode) && (
         <div className="d-flex d-lg-none bg-white border-bottom px-3 py-2 gap-2 flex-shrink-0">
           <button
             type="button"
@@ -2198,17 +2193,18 @@ export const Pos = () => {
             )}
           </button>
         </div>
+        )}
 
         {/* Main Two-Column POS Workspace */}
         <div className="pos-workspace-wrapper d-flex flex-grow-1 min-h-0 overflow-hidden p-2.5 p-xl-3 gap-3 gap-xl-3">
 
-          {/* LEFT COLUMN: Food Selection Workspace (~65%) */}
+          {/* LEFT COLUMN: Food Selection Workspace (~65%, or 100% when no dishes) */}
           <div
             className={`pos-food-catalog-area flex-column min-h-0 overflow-y-auto ${mobilePosTab !== 'menu' ? 'd-none d-lg-flex' : 'd-flex'}`}
             style={{
-              flex: isMobile ? '1 1 100%' : '0 0 65%',
-              maxWidth: isMobile ? '100%' : '65%',
-              width: isMobile ? '100%' : undefined,
+              flex: (isMobile || (dishes.length === 0 && !loading && !isAllBranchesMode)) ? '1 1 100%' : '0 0 65%',
+              maxWidth: (isMobile || (dishes.length === 0 && !loading && !isAllBranchesMode)) ? '100%' : '65%',
+              width: (isMobile || (dishes.length === 0 && !loading && !isAllBranchesMode)) ? '100%' : undefined,
               paddingRight: isMobile ? '0' : '4px'
             }}
           >
@@ -2884,23 +2880,30 @@ export const Pos = () => {
 
           </div>
 
-          {/* RIGHT COLUMN: Order Panel (~35%) */}
+          {/* RIGHT COLUMN: Order Panel (~35%, hidden when 0 dishes in single-branch mode) */}
+          {!(dishes.length === 0 && !loading && !isAllBranchesMode) && (
           <div
             className={`pos-order-panel-container flex-column min-h-0 ${mobilePosTab !== 'order' ? 'd-none d-lg-flex' : 'd-flex'}`}
             style={{
               flex: isMobile ? '1 1 100%' : '0 0 35%',
               maxWidth: isMobile ? '100%' : '35%',
-              width: isMobile ? '100%' : undefined
+              width: isMobile ? '100%' : undefined,
+              height: '100%',
+              maxHeight: '100%',
+              minHeight: 0,
+              overflow: 'hidden'
             }}
           >
             <div
-              className="card border-0 shadow-sm d-flex flex-column h-100 overflow-hidden"
+              className="card border-0 shadow-sm d-flex flex-column h-100 overflow-y-auto"
               style={{
                 borderRadius: '18px',
                 border: '1px solid #E2E8F0',
                 backgroundColor: '#FFFFFF',
                 padding: '16px',
-                gap: '12px'
+                gap: '12px',
+                maxHeight: '100%',
+                overscrollBehavior: 'contain'
               }}
             >
 
@@ -3103,94 +3106,6 @@ export const Pos = () => {
                   </div>
                 </div>
               </div>
-
-              {/* 3. Apply Coupon Bar (Shown when customer phone exists; hidden when no mobile number) */}
-              {Boolean(customerPhone && String(customerPhone).trim().length > 0) && (
-                <>
-                  <div
-                    className="d-flex flex-column gap-2 p-2.5 shadow-xs"
-                    style={{
-                      backgroundColor: '#FFF5F5',
-                      border: '1px dashed #FECDD3',
-                      borderRadius: '12px'
-                    }}
-                  >
-                    <div className="d-flex align-items-center justify-content-between">
-                      <div className="d-flex align-items-center gap-2 ps-1">
-                        <FiTag style={{ color: '#F20D2D', fontSize: '16px' }} />
-                        <span className="fw-semibold text-dark" style={{ fontSize: '13px' }}>
-                          Apply Coupon
-                        </span>
-                      </div>
-
-                      {/* View Coupons Button */}
-                      <button
-                        type="button"
-                        onClick={() => setShowCouponModal(true)}
-                        className="btn btn-sm p-0 text-danger fw-bold text-decoration-none d-inline-flex align-items-center gap-1"
-                        style={{ fontSize: '12px' }}
-                      >
-                        <span>View Coupons ({coupons.length})</span>
-                        <span style={{ fontSize: '10px' }}>›</span>
-                      </button>
-                    </div>
-
-                    {appliedCoupon ? (
-                      <div className="d-flex align-items-center justify-content-between bg-white px-2.5 py-1.5 rounded-3 border border-danger-subtle">
-                        <div className="d-flex align-items-center gap-2">
-                          <span className="badge bg-danger text-white rounded-pill px-2.5 py-1" style={{ fontSize: '11px' }}>
-                            {appliedCoupon.code}
-                          </span>
-                          <span className="small fw-bold text-success" style={{ fontSize: '12px' }}>
-                            -{formatCurrency(billSummary.couponDiscount)} OFF
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleRemoveCoupon}
-                          className="btn btn-sm btn-link p-0 text-danger border-0"
-                          title="Remove coupon"
-                        >
-                          <FiX size={16} />
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="d-flex align-items-center gap-2 flex-nowrap w-100">
-                        <input
-                          type="text"
-                          className="form-control form-control-sm border-light-subtle shadow-xs"
-                          style={{ height: '34px', borderRadius: '8px', fontSize: '12px', paddingLeft: '10px', flex: '1 1 0%', minWidth: 0, width: 'auto' }}
-                          placeholder="Enter promo coupon code"
-                          value={couponCodeInput}
-                          onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleApplyCoupon(couponCodeInput)}
-                          className="btn btn-sm fw-semibold shadow-xs text-nowrap flex-shrink-0"
-                          style={{
-                            height: '34px',
-                            border: '1.5px solid #F20D2D',
-                            color: '#F20D2D',
-                            backgroundColor: '#FFFFFF',
-                            borderRadius: '8px',
-                            fontSize: '12px',
-                            padding: '0 14px'
-                          }}
-                        >
-                          Apply
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {couponError && (
-                    <div className="text-danger small mt-n2" style={{ fontSize: '11px' }}>
-                      {couponError}
-                    </div>
-                  )}
-                </>
-              )}
 
               {/* 4. Order Items Section (Independently scrollable) */}
               <div className="d-flex flex-column flex-grow-1 min-h-0 overflow-hidden" style={{ minHeight: '110px' }}>
@@ -3527,6 +3442,7 @@ export const Pos = () => {
 
             </div>
           </div>
+          )}
 
         </div>
 
@@ -3639,6 +3555,32 @@ export const Pos = () => {
                     </div>
                   </div>
                 )}
+
+              {/* Live Customization Pricing Breakdown (Wave 4 Bug 5) */}
+              {(() => {
+                const foodPrice = Number(customizingItem.dish.sellingPrice ?? customizingItem.dish.price ?? 0);
+                const customizationPrice = (customizingItem.selectedOptions || []).reduce(
+                  (sum, o) => sum + Number(o.extra_price ?? o.price ?? 0),
+                  0
+                );
+                const liveTotal = foodPrice + customizationPrice;
+                return (
+                  <div className="p-2.5 rounded-3 bg-light border mb-3 d-flex flex-column gap-1" style={{ fontSize: '12.5px' }}>
+                    <div className="d-flex justify-content-between text-secondary">
+                      <span>Food Price</span>
+                      <span className="fw-semibold text-dark">{formatCurrency(foodPrice)}</span>
+                    </div>
+                    <div className="d-flex justify-content-between text-secondary">
+                      <span>Customization Price</span>
+                      <span className="fw-semibold text-dark">+{formatCurrency(customizationPrice)}</span>
+                    </div>
+                    <div className="d-flex justify-content-between pt-1 border-top fw-bold text-dark" style={{ fontSize: '13.5px' }}>
+                      <span>Live Total</span>
+                      <span className="text-danger">{formatCurrency(liveTotal)}</span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Footer Actions */}
               <div className="pt-3 border-top d-flex align-items-center justify-content-end gap-2">
@@ -3900,8 +3842,8 @@ export const Pos = () => {
           );
         })()}
 
-        {/* Coupons Available Modal */}
-        {showCouponModal && (
+        {/* Coupons Available Modal removed from Take Order */}
+        {false && showCouponModal && (
           <Modal
             isOpen={showCouponModal}
             title="Available Promo Coupons"

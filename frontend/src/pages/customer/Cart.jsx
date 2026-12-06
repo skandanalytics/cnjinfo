@@ -21,7 +21,7 @@ import CheckoutStepper from '../../components/customer/CheckoutStepper';
 
 export const Cart = () => {
   const navigate = useNavigate();
-  const { isAuthenticated, user, loading: authLoading } = useAuth();
+  const { isAuthenticated, user, loading: authLoading, sendOTP, verifyOTP } = useAuth();
   const {
     cartItems,
     addToCart,
@@ -54,6 +54,13 @@ export const Cart = () => {
   const [showAllCoupons, setShowAllCoupons] = useState(false);
   const [availableCoupons, setAvailableCoupons] = useState([]);
   const [isFirstTime, setIsFirstTime] = useState(true);
+  const [showInlineOtp, setShowInlineOtp] = useState(false);
+  const [otpPhone, setOtpPhone] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpStep, setOtpStep] = useState('phone');
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpError, setOtpError] = useState('');
+  const [devOtpHint, setDevOtpHint] = useState('');
 
   const { products } = useProducts();
 
@@ -479,28 +486,111 @@ export const Cart = () => {
                     <div className="fs-4 mb-1">🎁</div>
                     <h6 className="fw-bold text-dark mb-1" style={{ fontSize: '15px' }}>Unlock Coupons</h6>
                     <p className="text-secondary small mb-3 mx-auto" style={{ maxWidth: '380px', fontSize: '12.5px' }}>
-                      Login to unlock coupons and exclusive offers.
+                      Add your phone number and verify OTP to unlock coupons and exclusive offers.
                     </p>
-                    <div>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-danger rounded-pill px-4 py-1.5 fw-bold shadow-xs"
-                        style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
-                        data-testid="cart-signin-register-btn"
-                        onClick={() => {
-                          try {
-                            sessionStorage.setItem('foodie_cart', JSON.stringify(cartItems));
-                            sessionStorage.setItem('foodie_guest_cart', JSON.stringify(cartItems));
-                            sessionStorage.setItem('foodie_guest_cart_temp', JSON.stringify(cartItems));
-                            localStorage.setItem('foodie_guest_cart', JSON.stringify(cartItems));
-                            window.dispatchEvent(new CustomEvent('foodie_cart_updated'));
-                          } catch (e) {}
-                          navigate('/customer/login', { state: { from: '/customer/cart', preserveCart: true } });
-                        }}
-                      >
-                        Sign In
-                      </button>
-                    </div>
+                    {!showInlineOtp ? (
+                      <div>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-danger rounded-pill px-4 py-1.5 fw-bold shadow-xs"
+                          style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D' }}
+                          data-testid="cart-signin-register-btn"
+                          onClick={() => {
+                            setOtpError('');
+                            setOtpStep('phone');
+                            setShowInlineOtp(true);
+                          }}
+                        >
+                          Add Phone Number
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="mx-auto text-start" style={{ maxWidth: '340px' }}>
+                        {otpError && (
+                          <div className="alert alert-danger py-1.5 px-2.5 small mb-2 rounded-3" style={{ fontSize: '12px' }}>
+                            {otpError}
+                          </div>
+                        )}
+                        {otpStep === 'phone' ? (
+                          <div className="d-flex align-items-center gap-2">
+                            <input
+                              type="tel"
+                              className="form-control form-control-sm rounded-3"
+                              placeholder="Enter 10-digit mobile number"
+                              value={otpPhone}
+                              onChange={(e) => setOtpPhone(e.target.value)}
+                              maxLength={15}
+                            />
+                            <button
+                              type="button"
+                              disabled={otpLoading}
+                              className="btn btn-sm btn-danger rounded-pill px-3 fw-bold text-nowrap flex-shrink-0"
+                              onClick={async () => {
+                                const digits = String(otpPhone || '').replace(/\D/g, '').slice(-10);
+                                if (digits.length < 10) {
+                                  setOtpError('Please enter a valid 10-digit mobile number.');
+                                  return;
+                                }
+                                setOtpError('');
+                                setOtpLoading(true);
+                                try {
+                                  const res = await sendOTP(digits);
+                                  if (res?.dev_otp) setDevOtpHint(String(res.dev_otp));
+                                  setOtpStep('otp');
+                                } catch (err) {
+                                  setOtpError(err?.response?.data?.detail || err?.message || 'Failed to send OTP.');
+                                } finally {
+                                  setOtpLoading(false);
+                                }
+                              }}
+                            >
+                              {otpLoading ? 'Sending...' : 'Send OTP'}
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="d-flex flex-column gap-2">
+                            {devOtpHint && (
+                              <div className="small text-muted">Dev OTP: <strong>{devOtpHint}</strong></div>
+                            )}
+                            <div className="d-flex align-items-center gap-2">
+                              <input
+                                type="text"
+                                className="form-control form-control-sm rounded-3"
+                                placeholder="Enter OTP"
+                                value={otpCode}
+                                onChange={(e) => setOtpCode(e.target.value)}
+                                maxLength={6}
+                              />
+                              <button
+                                type="button"
+                                disabled={otpLoading}
+                                className="btn btn-sm btn-danger rounded-pill px-3 fw-bold text-nowrap flex-shrink-0"
+                                onClick={async () => {
+                                  if (!otpCode.trim()) {
+                                    setOtpError('Please enter the OTP.');
+                                    return;
+                                  }
+                                  const digits = String(otpPhone || '').replace(/\D/g, '').slice(-10);
+                                  setOtpError('');
+                                  setOtpLoading(true);
+                                  try {
+                                    await verifyOTP(digits, otpCode.trim());
+                                    setShowInlineOtp(false);
+                                    setOtpCode('');
+                                  } catch (err) {
+                                    setOtpError(err?.response?.data?.detail || err?.message || 'Invalid OTP.');
+                                  } finally {
+                                    setOtpLoading(false);
+                                  }
+                                }}
+                              >
+                                {otpLoading ? 'Verifying...' : 'Verify OTP'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               }

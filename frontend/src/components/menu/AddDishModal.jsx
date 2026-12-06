@@ -602,6 +602,19 @@ export const AddDishModal = ({
               <label className="form-label text-secondary small fw-semibold mb-1">
                 Toppings / Add-ons (Optional)
               </label>
+              <div className="d-flex flex-wrap gap-1.5 mb-2">
+                {['Extra Cheese', 'Paneer', 'Olives', 'Jalapeño', 'Mushroom', 'Onion'].map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    onClick={() => setToppingName(suggestion)}
+                    className="btn btn-sm btn-light border rounded-pill px-2.5 py-0.5 text-secondary fw-medium"
+                    style={{ fontSize: '11px' }}
+                  >
+                    + {suggestion}
+                  </button>
+                ))}
+              </div>
               <div className="d-flex gap-2 mb-2 flex-wrap flex-sm-nowrap">
                 <input
                   type="text"

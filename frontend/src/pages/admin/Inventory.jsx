@@ -1,611 +1,342 @@
-import React, { useEffect, useState, useMemo, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useEffect, useState, useMemo } from 'react';
 import AdminLayout from '../../components/layout/AdminLayout';
 import PageHeader from '../../components/layout/PageHeader';
-import Badge from '../../components/common/Badge';
 import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
 import BranchRequiredState from '../../components/common/BranchRequiredState';
-import { useBranch } from '../../context/BranchContext';
 import SearchBar from '../../components/common/SearchBar';
 import Modal from '../../components/common/Modal';
-import ConfirmModal from '../../components/common/ConfirmModal';
-import Input from '../../components/common/Input';
+import Toggle from '../../components/common/Toggle';
 import Button from '../../components/common/Button';
-import { inventoryService } from '../../services/inventoryService';
-import { menuService } from '../../services/menuService';
+import { useBranch } from '../../context/BranchContext';
 import { useAuth } from '../../hooks/useAuth';
-import api from '../../services/api';
-import { getFrontendCategoryName, normalizeCategoryName } from '../../utils/categoryUtils';
-import { classifyStock } from '../../utils/stockStatus';
-import { FiAlertCircle, FiAlertTriangle, FiCheckCircle, FiPackage } from 'react-icons/fi';
+import { menuService } from '../../services/menuService';
+import { productService, clearStaticProductCache } from '../../services/productService';
+import { FiClock, FiEdit2, FiLayers, FiCheckCircle, FiAlertCircle } from 'react-icons/fi';
 
 export const Inventory = () => {
   const { user } = useAuth();
-  const { hasBranches, branchesLoading, workingBranchId, branches } = useBranch();
-  const canManageStock = user?.role === 'admin' || user?.role === 'employee' || !user?.role;
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { hasBranches, branchesLoading, selectedBranch, workingBranchId } = useBranch();
+  const isAdmin = user?.role === 'admin';
 
-  const getInitialStatus = () => {
-    const s = (searchParams.get('status') || '').toLowerCase();
-    if (s.includes('out')) return 'OUT_OF_STOCK';
-    if (s.includes('low')) return 'LOW_STOCK';
-    if (s.includes('in')) return 'IN_STOCK';
-    return 'ALL';
-  };
-
-  const [allMenus, setAllMenus] = useState([]);
-  const [stockItems, setStockItems] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [dishes, setDishes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('All');
-  const [stockStatusFilter, setStockStatusFilter] = useState(getInitialStatus);
 
+  // Timing edit modal state (Category-level control only)
+  const [editingCategory, setEditingCategory] = useState(null);
+  const [timingEnabled, setTimingEnabled] = useState(false);
+  const [availableFrom, setAvailableFrom] = useState('06:00');
+  const [availableTo, setAvailableTo] = useState('11:00');
+  const [savingTiming, setSavingTiming] = useState(false);
+  const [timingError, setTimingError] = useState('');
 
-  // Restock modal state
-  const [restockingItem, setRestockingItem] = useState(null);
-  const [restockQuantity, setRestockQuantity] = useState('');
-  
-  const [validationError, setValidationError] = useState('');
-  const [saveLoading, setSaveLoading] = useState(false);
+  const targetBranch = useMemo(() => {
+    if (selectedBranch === 'ALL') return 'ALL';
+    return workingBranchId || selectedBranch || 'ALL';
+  }, [selectedBranch, workingBranchId]);
 
-  const isFetchingRef = React.useRef(false);
-  const lastBranchRef = React.useRef(typeof window !== 'undefined' ? (localStorage.getItem('foodie_admin_selected_branch') || '') : '');
-
-  useEffect(() => {
-    const s = getInitialStatus();
-    setStockStatusFilter(s);
-  }, [searchParams]);
-
-  const handleToggleStatus = (status) => {
-    const nextStatus = stockStatusFilter === status ? 'ALL' : status;
-    setStockStatusFilter(nextStatus);
-    if (nextStatus === 'ALL') {
-      searchParams.delete('status');
-      setSearchParams(searchParams);
-    } else {
-      setSearchParams({ status: nextStatus.toLowerCase() });
-    }
-  };
-
-  const fetchInventory = async (showLoading = true) => {
-    if (isFetchingRef.current) return;
-    isFetchingRef.current = true;
-    if (showLoading) setLoading(true);
+  const loadCategoryAvailability = async (showLoader = true) => {
+    if (showLoader) setLoading(true);
     try {
-      const [menuData, stockData] = await Promise.all([
-        menuService.getMenus(workingBranchId),
-        inventoryService.getInventory(true, workingBranchId)
+      const [cats, prods] = await Promise.all([
+        menuService.getMenus(targetBranch),
+        productService.getProducts(true, targetBranch),
       ]);
-      setAllMenus(menuData || []);
-      setStockItems(stockData || []);
-    } catch (e) {
-      console.error("Error loading inventory:", e);
-    } finally {
-      if (showLoading) setLoading(false);
-      isFetchingRef.current = false;
-    }
-  };
-
-  const fetchInventorySilently = async () => {
-    try {
-      const [menuData, stockData] = await Promise.all([
-        menuService.getMenus(workingBranchId),
-        inventoryService.getInventory(true, workingBranchId)
-      ]);
-      setAllMenus(menuData || []);
-      setStockItems(stockData || []);
-    } catch (e) {
-      console.error("Error silently refreshing inventory:", e);
-    }
-  };
-
-  useEffect(() => {
-    fetchInventory();
-
-    const handleUpdateEvents = () => {
-      fetchInventorySilently();
-    };
-
-    const handleStorageEvent = (e) => {
-      if (
-        e.key === 'foodie_inventory_sync_trigger' || 
-        e.key === 'foodie_dish_stocks' ||
-        e.key === 'foodie_data_sync'
-      ) {
-        fetchInventorySilently();
-      }
-    };
-
-    const handleBranchSync = (e) => {
-      const nextBranch = String(e?.detail?.branchId ?? localStorage.getItem('foodie_admin_selected_branch') ?? '');
-      if (lastBranchRef.current === nextBranch) return;
-      lastBranchRef.current = nextBranch;
-      fetchInventory(true);
-    };
-    window.addEventListener('foodie_branch_selected', handleBranchSync);
-    window.addEventListener('foodie_categories_updated', handleUpdateEvents);
-    window.addEventListener('foodie_products_updated', handleUpdateEvents);
-    window.addEventListener('foodie_inventory_updated', handleUpdateEvents);
-    window.addEventListener('foodie_data_sync_refetch', handleUpdateEvents);
-    window.addEventListener('storage', handleStorageEvent);
-    window.addEventListener('focus', handleUpdateEvents);
-    const handleVis = () => {
-      if (document.visibilityState === 'visible') handleUpdateEvents();
-    };
-    document.addEventListener('visibilitychange', handleVis);
-
-    return () => {
-      window.removeEventListener('foodie_branch_selected', handleBranchSync);
-      window.removeEventListener('foodie_categories_updated', handleUpdateEvents);
-      window.removeEventListener('foodie_products_updated', handleUpdateEvents);
-      window.removeEventListener('foodie_inventory_updated', handleUpdateEvents);
-      window.removeEventListener('foodie_data_sync_refetch', handleUpdateEvents);
-      window.removeEventListener('storage', handleStorageEvent);
-      window.removeEventListener('focus', handleUpdateEvents);
-      document.removeEventListener('visibilitychange', handleVis);
-    };
-  }, []);
-
-  const handleStartRestock = (item) => {
-    setRestockingItem(item);
-    setRestockQuantity('');
-    setValidationError('');
-  };
-
-  const handleSaveRestock = async (e) => {
-    e.preventDefault();
-    setValidationError('');
-
-    if (!restockQuantity.trim()) {
-      setValidationError('Quantity cannot be empty.');
-      return;
-    }
-
-    const numericQty = Number(restockQuantity);
-    if (!Number.isInteger(numericQty) || numericQty <= 0) {
-      setValidationError('Enter a positive whole number.');
-      return;
-    }
-
-    setSaveLoading(true);
-    try {
-      const { restockFood, explain } = await import('../../services/adminApi');
-      try {
-        await restockFood(restockingItem.id, numericQty);
-      } catch (err) {
-        throw new Error(explain(err));
-      }
-      setRestockingItem(null);
-      await fetchInventorySilently();
+      setCategories(Array.isArray(cats) ? cats : []);
+      setDishes(Array.isArray(prods) ? prods : []);
     } catch (err) {
-      setValidationError(err.message || 'Restock failed.');
+      console.error('Error loading category availability:', err);
     } finally {
-      setSaveLoading(false);
+      if (showLoader) setLoading(false);
     }
   };
 
-  // Derive unique categories matching Edit Menu page exactly
-  const allCategories = useMemo(() => {
-    const map = new Map();
-    (allMenus || []).forEach(m => {
-      const feName = getFrontendCategoryName(m.name);
-      const norm = normalizeCategoryName(feName);
-      if (!map.has(norm)) {
-        map.set(norm, feName);
-      }
-    });
-    (stockItems || []).forEach(d => {
-      const cat = d.category || 'Other';
-      const feName = getFrontendCategoryName(cat);
-      const norm = normalizeCategoryName(feName);
-      if (!map.has(norm)) {
-        map.set(norm, feName);
-      }
-    });
-    return ['All', ...Array.from(map.values())];
-  }, [allMenus, stockItems]);
+  useEffect(() => {
+    loadCategoryAvailability(true);
+    const handleSync = () => loadCategoryAvailability(false);
+    window.addEventListener('foodie_branch_selected', handleSync);
+    window.addEventListener('foodie_categories_updated', handleSync);
+    window.addEventListener('foodie_products_updated', handleSync);
+    return () => {
+      window.removeEventListener('foodie_branch_selected', handleSync);
+      window.removeEventListener('foodie_categories_updated', handleSync);
+      window.removeEventListener('foodie_products_updated', handleSync);
+    };
+  }, [targetBranch]);
 
-  // Derived stock status statistics
-  const isOutOfStockItem = (item) => classifyStock(item.stock) === 'Out of Stock';
-  const isLowStockItem = (item) => classifyStock(item.stock) === 'Low Stock';
-
-  const totalCount = stockItems.length;
-  const outOfStockItems = useMemo(() => stockItems.filter(isOutOfStockItem), [stockItems]);
-  const lowStockItems = useMemo(() => stockItems.filter(isLowStockItem), [stockItems]);
-  const inStockItems = useMemo(() => stockItems.filter((item) => !isOutOfStockItem(item) && !isLowStockItem(item)), [stockItems]);
-
-  // Combine search, category, and highlighted stock status toggle filter with search priority
-  const filteredItems = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    const list = stockItems.filter((item) => {
-      const foodType = String(item.foodType || item.type || (item.is_veg === false ? 'non-veg' : 'veg')).toLowerCase();
-      const matchesSearch = !term ||
-        item.name.toLowerCase().includes(term) ||
-        foodType.includes(term) ||
-        (item.category && item.category.toLowerCase().includes(term));
-
-      let matchesCategory = true;
-      if (categoryFilter !== 'All') {
-        const itemCatNorm = normalizeCategoryName(item.category || '');
-        const filterCatNorm = normalizeCategoryName(categoryFilter);
-        const itemFeCatNorm = normalizeCategoryName(getFrontendCategoryName(item.category || ''));
-        const filterFeCatNorm = normalizeCategoryName(getFrontendCategoryName(categoryFilter));
-
-        matchesCategory = 
-          item.category === categoryFilter ||
-          itemCatNorm === filterCatNorm ||
-          itemFeCatNorm === filterCatNorm ||
-          itemCatNorm === filterFeCatNorm ||
-          itemFeCatNorm === filterFeCatNorm ||
-          (itemCatNorm.includes(filterCatNorm) && filterCatNorm.length > 3) ||
-          (filterCatNorm.includes(itemCatNorm) && itemCatNorm.length > 3);
-      }
-
-      const isOut = isOutOfStockItem(item);
-      const isLow = isLowStockItem(item);
-      const isIn = !isOut && !isLow;
-
-      let matchesStatus = true;
-      if (stockStatusFilter === 'OUT_OF_STOCK') {
-        matchesStatus = isOut;
-      } else if (stockStatusFilter === 'LOW_STOCK') {
-        matchesStatus = isLow;
-      } else if (stockStatusFilter === 'IN_STOCK') {
-        matchesStatus = isIn;
-      } else if (stockStatusFilter === 'ALERTS') {
-        matchesStatus = isOut || isLow;
-      }
-
-      return matchesSearch && matchesCategory && matchesStatus;
-    });
-
-    if (term) {
-      list.sort((a, b) => {
-        const getPriority = (item) => {
-          const name = String(item.name || '').toLowerCase();
-          const foodType = String(item.foodType || item.type || (item.is_veg === false ? 'non-veg' : 'veg')).toLowerCase();
-          const cat = String(item.category || '').toLowerCase();
-
-          // Priority 1: Dish Name (starts with term first, then includes)
-          if (name.startsWith(term)) return 1;
-          if (name.includes(term)) return 2;
-          // Priority 2: Food Type
-          if (foodType.startsWith(term)) return 3;
-          if (foodType.includes(term)) return 4;
-          // Priority 3: Category Name
-          if (cat.startsWith(term)) return 5;
-          if (cat.includes(term)) return 6;
-          return 7;
+  const categoryRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (categories || [])
+      .map((cat) => {
+        const catDishes = (dishes || []).filter(
+          (d) => String(d.categoryId) === String(cat.id) ||
+            (String(d.category || '').trim().toLowerCase() === String(cat.name || '').trim().toLowerCase() &&
+              (!cat.branch || !d.branch || String(d.branch) === String(cat.branch)))
+        );
+        const catAvailableNow = cat.is_available_now !== false && cat.status !== 'Inactive';
+        const availableDishes = catDishes.filter((d) => catAvailableNow && d.is_orderable !== false && !d.is_sold_out && d.status !== 'Out of Stock');
+        const unavailableDishes = catDishes.filter((d) => !availableDishes.includes(d));
+        return {
+          ...cat,
+          catAvailableNow,
+          availableDishes,
+          unavailableDishes,
+          totalDishes: catDishes.length,
         };
-        const pA = getPriority(a);
-        const pB = getPriority(b);
-        if (pA !== pB) return pA - pB;
-        return (a.name || '').localeCompare(b.name || '');
+      })
+      .filter((row) => {
+        if (!q) return true;
+        return String(row.name || '').toLowerCase().includes(q) ||
+          row.availableDishes.some((d) => String(d.name || '').toLowerCase().includes(q)) ||
+          row.unavailableDishes.some((d) => String(d.name || '').toLowerCase().includes(q));
       });
-    }
+  }, [categories, dishes, search]);
 
-    return list;
-  }, [stockItems, search, categoryFilter, stockStatusFilter]);
+  const openTimingModal = (cat) => {
+    setEditingCategory(cat);
+    setTimingEnabled(Boolean(cat.timing_enabled));
+    setAvailableFrom(cat.available_from ? String(cat.available_from).slice(0, 5) : '06:00');
+    setAvailableTo(cat.available_to ? String(cat.available_to).slice(0, 5) : '11:00');
+    setTimingError('');
+  };
+
+  const handleSaveTiming = async (e) => {
+    if (e) e.preventDefault();
+    if (!editingCategory || savingTiming) return;
+    if (timingEnabled && (!availableFrom || !availableTo)) {
+      setTimingError('Please select both Available From and Available To times.');
+      return;
+    }
+    if (timingEnabled && availableFrom === availableTo) {
+      setTimingError('Available From and Available To times cannot be identical.');
+      return;
+    }
+    setSavingTiming(true);
+    setTimingError('');
+    try {
+      await menuService.updateMenu(editingCategory.id, {
+        timing_enabled: timingEnabled,
+        available_from: timingEnabled ? availableFrom : null,
+        available_to: timingEnabled ? availableTo : null,
+      });
+      clearStaticProductCache();
+      window.dispatchEvent(new CustomEvent('foodie_categories_updated'));
+      setEditingCategory(null);
+      await loadCategoryAvailability(false);
+    } catch (err) {
+      setTimingError(err?.message || 'Could not update category timing.');
+    } finally {
+      setSavingTiming(false);
+    }
+  };
+
+  const handleQuickToggleTiming = async (cat) => {
+    if (!isAdmin) return;
+    if (!cat.timing_enabled && (!cat.available_from || !cat.available_to)) {
+      openTimingModal({ ...cat, timing_enabled: true });
+      return;
+    }
+    try {
+      await menuService.updateMenu(cat.id, {
+        timing_enabled: !cat.timing_enabled,
+        available_from: !cat.timing_enabled ? String(cat.available_from).slice(0, 5) : null,
+        available_to: !cat.timing_enabled ? String(cat.available_to).slice(0, 5) : null,
+      });
+      clearStaticProductCache();
+      window.dispatchEvent(new CustomEvent('foodie_categories_updated'));
+      await loadCategoryAvailability(false);
+    } catch (err) {
+      openTimingModal(cat);
+    }
+  };
+
+  if (!branchesLoading && !hasBranches) {
+    return (
+      <AdminLayout>
+        <BranchRequiredState title="Category Availability" description="Create a restaurant branch before managing category timing and dish availability." />
+      </AdminLayout>
+    );
+  }
 
   return (
     <AdminLayout>
-      {loading || branchesLoading ? (
-        <div className="py-5 text-center">
-          <Loader />
-        </div>
-      ) : !hasBranches ? (
-        <>
-          <PageHeader title="Inventory Management" showBackButton />
-          <BranchRequiredState />
-        </>
-      ) : stockItems.length === 0 ? (
-        <>
-          <PageHeader title="Inventory Management" showBackButton />
-          <EmptyState
-            icon="bi-box"
-            title="No inventory items"
-            description="Inventory appears after dishes are added to a branch menu."
-          />
-        </>
-      ) : (
-        <>
-          <PageHeader 
-            title="Inventory Management" 
-            showBackButton
-            actions={
-              <div className="d-flex align-items-center gap-3 flex-wrap">
-                <SearchBar 
-                  placeholder="Search items..." 
-                  value={search} 
-                  onChange={setSearch}
-                  records={stockItems.map((item) => ({
-                    id: item.id,
-                    label: item.name,
-                    title: item.name,
-                    subtitle: `${item.stock ?? 0} available · ${classifyStock(item.stock)}`,
-                    searchText: [item.name, item.category, item.status].filter(Boolean).join(' '),
-                  }))}
-                  style={{ width: '220px' }}
-                />
-                <div className="d-flex align-items-center gap-2">
-                  <label className="text-secondary small fw-bold mb-0">Category:</label>
-                  <select 
-                    className="form-select form-select-sm rounded-pill px-3 py-1.5 shadow-xs"
-                    style={{ width: '160px', height: '38px', fontSize: '13px' }}
-                    value={categoryFilter}
-                    onChange={(e) => setCategoryFilter(e.target.value)}
-                  >
-                    {allCategories.map(cat => (
-                      <option key={cat} value={cat}>{cat === 'All' ? 'All Categories' : cat}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            }
-          />
-
-          {/* Interactive Stock Status Quick Toggle Cards */}
-          <div className="row g-3 mb-4">
-            {/* All Products Card */}
-            <div className="col-12 col-sm-6 col-xl-3">
-              <div 
-                onClick={() => handleToggleStatus('ALL')}
-                className={`card rounded-4 p-3 h-100 cursor-pointer inventory-summary-card ${
-                  stockStatusFilter === 'ALL' 
-                    ? 'shadow border border-2 border-dark bg-white' 
-                    : 'shadow-sm bg-white'
-                }`}
-                style={{ cursor: 'pointer' }}
-              >
-                <div className="d-flex align-items-center justify-content-between">
-                  <div>
-                    <span className="small text-secondary fw-bold text-uppercase d-block mb-1">Total Products</span>
-                    <h3 className="fw-bold text-dark mb-0">{totalCount}</h3>
-                  </div>
-                  <div className={`p-3 rounded-circle ${stockStatusFilter === 'ALL' ? 'bg-dark text-white' : 'bg-light text-secondary'}`}>
-                    <FiPackage size={22} />
-                  </div>
-                </div>
-                <div className="mt-2 small fw-bold text-secondary" style={{ fontSize: '11px' }}>
-                  {stockStatusFilter === 'ALL' ? 'Showing all items' : 'Click to show all'}
-                </div>
-              </div>
-            </div>
-
-            {/* Out of Stock Card / Toggle (HIGHLIGHTED) */}
-            <div className="col-12 col-sm-6 col-xl-3">
-              <div 
-                onClick={() => handleToggleStatus('OUT_OF_STOCK')}
-                className={`card rounded-4 p-3 h-100 cursor-pointer inventory-summary-card ${
-                  stockStatusFilter === 'OUT_OF_STOCK' 
-                    ? 'shadow-lg border border-2 border-danger bg-danger text-white' 
-                    : outOfStockItems.length > 0
-                      ? 'shadow-sm bg-white border border-danger-subtle'
-                      : 'shadow-sm bg-white'
-                }`}
-                style={{ cursor: 'pointer' }}
-              >
-                <div className="d-flex align-items-center justify-content-between">
-                  <div>
-                    <span className={`small fw-bold text-uppercase d-block mb-1 ${stockStatusFilter === 'OUT_OF_STOCK' ? 'text-white opacity-90' : 'text-danger'}`}>
-                      Out of Stock
-                    </span>
-                    <h3 className={`fw-bold mb-0 ${stockStatusFilter === 'OUT_OF_STOCK' ? 'text-white' : 'text-danger'}`}>
-                      {outOfStockItems.length}
-                    </h3>
-                  </div>
-                  <div className={`p-3 rounded-circle ${stockStatusFilter === 'OUT_OF_STOCK' ? 'bg-white text-danger' : 'bg-danger-subtle text-danger'}`}>
-                    <FiAlertCircle size={22} />
-                  </div>
-                </div>
-                <div className={`mt-2 small fw-bold ${stockStatusFilter === 'OUT_OF_STOCK' ? 'text-white' : 'text-danger'}`} style={{ fontSize: '11px' }}>
-                  {stockStatusFilter === 'OUT_OF_STOCK' ? 'Showing out of stock (click to clear)' : 'Click to view Out of Stock'}
-                </div>
-              </div>
-            </div>
-
-            <div className="col-12 col-sm-6 col-xl-3">
-              <div
-                onClick={() => handleToggleStatus('LOW_STOCK')}
-                className={`card rounded-4 p-3 h-100 cursor-pointer inventory-summary-card ${
-                  stockStatusFilter === 'LOW_STOCK'
-                    ? 'shadow-lg border border-2 border-warning bg-warning text-dark'
-                    : lowStockItems.length > 0
-                      ? 'shadow-sm bg-white border border-warning-subtle'
-                      : 'shadow-sm bg-white'
-                }`}
-                style={{ cursor: 'pointer' }}
-              >
-                <div className="d-flex align-items-center justify-content-between">
-                  <div>
-                    <span className={`small fw-bold text-uppercase d-block mb-1 ${stockStatusFilter === 'LOW_STOCK' ? 'text-dark opacity-90' : 'text-warning-emphasis'}`}>
-                      Low Stock
-                    </span>
-                    <h3 className={`fw-bold mb-0 ${stockStatusFilter === 'LOW_STOCK' ? 'text-dark' : 'text-warning-emphasis'}`}>
-                      {lowStockItems.length}
-                    </h3>
-                  </div>
-                  <div className={`p-3 rounded-circle ${stockStatusFilter === 'LOW_STOCK' ? 'bg-dark text-warning' : 'bg-warning-subtle text-warning-emphasis'}`}>
-                    <FiAlertTriangle size={22} />
-                  </div>
-                </div>
-                <div className={`mt-2 small fw-bold ${stockStatusFilter === 'LOW_STOCK' ? 'text-dark' : 'text-warning-emphasis'}`} style={{ fontSize: '11px' }}>
-                  {stockStatusFilter === 'LOW_STOCK' ? 'Showing low stock (click to clear)' : 'Click to view Low Stock'}
-                </div>
-              </div>
-            </div>
-
-            {/* In Stock Card */}
-            <div className="col-12 col-sm-6 col-xl-3">
-              <div 
-                onClick={() => handleToggleStatus('IN_STOCK')}
-                className={`card rounded-4 p-3 h-100 cursor-pointer inventory-summary-card ${
-                  stockStatusFilter === 'IN_STOCK' 
-                    ? 'shadow border border-2 border-success bg-success text-white' 
-                    : 'shadow-sm bg-white'
-                }`}
-                style={{ cursor: 'pointer' }}
-              >
-                <div className="d-flex align-items-center justify-content-between">
-                  <div>
-                    <span className={`small fw-bold text-uppercase d-block mb-1 ${stockStatusFilter === 'IN_STOCK' ? 'text-white opacity-90' : 'text-success'}`}>
-                      In Stock (6 or more)
-                    </span>
-                    <h3 className={`fw-bold mb-0 ${stockStatusFilter === 'IN_STOCK' ? 'text-white' : 'text-success'}`}>
-                      {inStockItems.length}
-                    </h3>
-                  </div>
-                  <div className={`p-3 rounded-circle ${stockStatusFilter === 'IN_STOCK' ? 'bg-white text-success' : 'bg-success-subtle text-success'}`}>
-                    <FiCheckCircle size={22} />
-                  </div>
-                </div>
-                <div className={`mt-2 small fw-bold ${stockStatusFilter === 'IN_STOCK' ? 'text-white' : 'text-success'}`} style={{ fontSize: '11px' }}>
-                  {stockStatusFilter === 'IN_STOCK' ? '✓ Filter active (Click to clear)' : 'Click to view In Stock'}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="card border-0 shadow-sm rounded-3 p-4 bg-white">
-            <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-              <div>
-                <h5 className="fw-bold text-dark mb-0">Item Stock Inventory</h5>
-                <span className="text-secondary small">
-                  Showing {filteredItems.length} of {totalCount} items
-                  {stockStatusFilter !== 'ALL' && ` (Filtered by ${stockStatusFilter.replace('_', ' ')})`}
-                </span>
-              </div>
-            </div>
-            
-            {filteredItems.length === 0 ? (
-              <EmptyState
-                title={stockStatusFilter === 'OUT_OF_STOCK' ? 'No Out of Stock Items' : stockStatusFilter === 'LOW_STOCK' ? 'No Low Stock Items' : 'No Items Found'}
-                description={stockStatusFilter === 'OUT_OF_STOCK'
-                  ? 'No dishes are out of stock for the current branch.'
-                  : stockStatusFilter === 'LOW_STOCK'
-                    ? 'No dishes have between 1 and 5 units left.'
-                    : 'There are no inventory items matching the selected search or category filters.'}
-                icon="bi-box-seam"
-              />
-            ) : (
-              <div className="table-responsive">
-                <table className="table align-middle">
-                  <thead>
-                    <tr className="text-secondary small">
-                      <th>PRODUCT</th>
-                      <th>CATEGORY</th>
-                      <th>STOCK LEVEL</th>
-                      <th>STATUS</th>
-                      {canManageStock && <th className="text-end">ACTIONS</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredItems.map((item) => (
-                      <tr key={item.id} className="small">
-                        <td className="fw-bold text-dark">
-                          <div className="d-flex flex-column">
-                            <div className="d-flex align-items-center gap-2 flex-wrap">
-                              <span>{item.name}</span>
-                              {(item.hasDiscount || item.discountPercent > 0 || (item.discountPrice > 0 && item.discountPrice < item.price)) && (
-                                <span className="badge bg-danger-subtle text-danger border border-danger-subtle fw-bold rounded-pill px-2 py-0.5" style={{ fontSize: '10px' }}>
-                                  🔥 {item.discountPercent > 0 ? `${item.discountPercent}% OFF` : 'OFFER'}
-                                </span>
-                              )}
-                            </div>
-                            <span className="small text-muted fw-normal" style={{ fontSize: '11px' }}>
-                              Branch: {item.branch_name || branches?.find(b => String(b.id) === String(item.branch))?.name || (item.branch ? `Branch #${item.branch}` : (branches?.find(b => b.is_primary || b.isMainBranch)?.name || branches?.[0]?.name || 'Unassigned Branch'))}
-                            </span>
-                          </div>
-                        </td>
-                        <td>{item.category}</td>
-                        <td className="fw-bold">
-                          <span className={isOutOfStockItem(item) ? 'text-danger fw-bold' : isLowStockItem(item) ? 'text-warning-emphasis' : 'text-dark'}>
-                            {item.stock <= 0 ? 'Out of Stock' : `${item.stock} Units`}
-                          </span>
-                        </td>
-                        <td className="pe-4">
-                          {(() => {
-                            const isOut = isOutOfStockItem(item);
-                            const isLow = isLowStockItem(item);
-                            const dotColor = isOut ? '#DC2626' : isLow ? '#D97706' : '#16A34A';
-                            const label = isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'In Stock';
-                            return (
-                              <span 
-                                className="fw-semibold small" 
-                                style={{ fontSize: '12px', color: dotColor }}
-                              >
-                                {label}
-                              </span>
-                            );
-                          })()}
-                        </td>
-                        {canManageStock && (
-                          <td className="text-end ps-3">
-                            <button 
-                              onClick={() => handleStartRestock(item)}
-                              className="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold"
-                              style={{ fontSize: '11px' }}
-                            >
-                              Restock
-                            </button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </>
-      )}
-
-      {/* Restock Modal */}
-      {canManageStock && restockingItem && (
-        <Modal 
-          isOpen={!!restockingItem} 
-          title="Restock Item" 
-          onClose={() => setRestockingItem(null)}
-          footerActions={
-            <div className="d-flex align-items-center justify-content-end gap-2 w-100">
-              <Button variant="outline" onClick={() => setRestockingItem(null)} disabled={saveLoading} className="rounded-pill px-4">
-                Cancel
-              </Button>
-              <Button variant="primary" onClick={handleSaveRestock} loading={saveLoading} className="rounded-pill px-4 fw-bold">
-                Restock
-              </Button>
-            </div>
-          }
-        >
-          <form onSubmit={handleSaveRestock}>
-            <div className="mb-3">
-              <label className="form-label small fw-semibold text-secondary">Product Name</label>
-              <input type="text" className="form-control rounded-3 py-2 bg-light border-0" value={restockingItem.name} readOnly disabled />
-            </div>
-            
-            <div className="mb-3">
-              <label className="form-label small fw-semibold text-secondary">Current Stock</label>
-              <input type="text" className="form-control rounded-3 py-2 bg-light border-0" value={restockingItem.stock} readOnly disabled />
-            </div>
-
-            <Input 
-              label="Quantity to Add" 
-              type="number"
-              placeholder="e.g. 20" 
-              value={restockQuantity} 
-              onChange={(e) => {
-                setRestockQuantity(e.target.value);
-                setValidationError('');
-              }} 
-              required 
+      <div className="container-fluid py-3 px-2 px-md-3">
+        <PageHeader
+          title="Category Availability"
+          subtitle="Manage category timing windows and view available vs. unavailable dishes"
+          showBackButton
+          backUrl="/admin/dashboard"
+          actions={
+            <SearchBar
+              placeholder="Search category or dish..."
+              value={search}
+              onChange={setSearch}
+              records={categories.map((c) => ({ id: c.id, label: c.name, title: c.name, subtitle: c.timing_label || 'All Day' }))}
+              style={{ width: 'min(300px, 100%)', minHeight: '40px' }}
             />
-            {validationError && (
-              <div className="text-danger small fw-semibold mt-1 mb-2">{validationError}</div>
-            )}
-          </form>
-        </Modal>
-      )}
+          }
+        />
+
+        {loading ? (
+          <div className="py-5 text-center"><Loader /></div>
+        ) : categoryRows.length === 0 ? (
+          <EmptyState
+            title="No Categories Found"
+            description="Create menu categories in Menu Management to configure availability timing."
+            icon="bi-clock-history"
+          />
+        ) : (
+          <div className="row g-3">
+            {categoryRows.map((cat) => (
+              <div key={cat.id} className="col-12 col-lg-6">
+                <div className="card border shadow-xs rounded-4 h-100 bg-white overflow-hidden" style={{ borderColor: '#E2E8F0' }}>
+                  <div className="card-body p-3.5 d-flex flex-column gap-3 text-start">
+                    <div className="d-flex align-items-start justify-content-between gap-2">
+                      <div>
+                        <div className="d-flex align-items-center gap-2 flex-wrap">
+                          <FiLayers className="text-danger" size={16} />
+                          <h6 className="fw-bold text-dark mb-0">{cat.name}</h6>
+                          <span
+                            className={`badge rounded-pill px-2.5 py-1 fw-semibold ${
+                              cat.catAvailableNow
+                                ? 'bg-success-subtle text-success border border-success-subtle'
+                                : 'bg-secondary-subtle text-secondary border border-secondary-subtle'
+                            }`}
+                            style={{ fontSize: '11px' }}
+                          >
+                            {cat.catAvailableNow ? 'Active Now' : 'Outside Window'}
+                          </span>
+                        </div>
+                        <div className="d-flex align-items-center gap-1.5 text-secondary small mt-1.5" style={{ fontSize: '12.5px' }}>
+                          <FiClock size={13} className="text-danger" />
+                          <span className="fw-medium">
+                            Category Timing: <strong className="text-dark">{cat.timing_enabled ? cat.timing_label : 'All Day (No Timing Limit)'}</strong>
+                          </span>
+                        </div>
+                      </div>
+
+                      {isAdmin && (
+                        <div className="d-flex align-items-center gap-2 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleQuickToggleTiming(cat)}
+                            className={`btn btn-sm rounded-pill px-2.5 py-1 fw-semibold ${
+                              cat.timing_enabled ? 'btn-outline-secondary' : 'btn-outline-danger'
+                            }`}
+                            style={{ fontSize: '11.5px' }}
+                          >
+                            {cat.timing_enabled ? 'Disable Timing' : 'Enable Timing'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openTimingModal(cat)}
+                            className="btn btn-sm btn-light border rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1"
+                            style={{ fontSize: '11.5px' }}
+                            title="Edit Category Timing"
+                          >
+                            <FiEdit2 size={12} /> Edit
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="row g-2 pt-2 border-top">
+                      <div className="col-12 col-sm-6">
+                        <div className="p-2.5 rounded-3 bg-success-subtle bg-opacity-50 border border-success-subtle h-100">
+                          <div className="d-flex align-items-center gap-1.5 fw-bold text-success small mb-1.5" style={{ fontSize: '12px' }}>
+                            <FiCheckCircle size={13} />
+                            <span>Available Dishes ({cat.availableDishes.length})</span>
+                          </div>
+                          {cat.availableDishes.length === 0 ? (
+                            <div className="text-muted small" style={{ fontSize: '11.5px' }}>No available dishes</div>
+                          ) : (
+                            <div className="d-flex flex-wrap gap-1">
+                              {cat.availableDishes.map((d) => (
+                                <span key={d.id} className="badge bg-white text-dark border fw-medium" style={{ fontSize: '11px' }}>
+                                  {d.name}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="col-12 col-sm-6">
+                        <div className="p-2.5 rounded-3 bg-light border h-100">
+                          <div className="d-flex align-items-center gap-1.5 fw-bold text-secondary small mb-1.5" style={{ fontSize: '12px' }}>
+                            <FiAlertCircle size={13} />
+                            <span>Unavailable Dishes ({cat.unavailableDishes.length})</span>
+                          </div>
+                          {cat.unavailableDishes.length === 0 ? (
+                            <div className="text-muted small" style={{ fontSize: '11.5px' }}>None</div>
+                          ) : (
+                            <div className="d-flex flex-wrap gap-1">
+                              {cat.unavailableDishes.map((d) => (
+                                <span key={d.id} className="badge bg-secondary-subtle text-secondary border fw-medium" style={{ fontSize: '11px' }}>
+                                  {d.name}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <Modal
+        isOpen={Boolean(editingCategory)}
+        onClose={() => !savingTiming && setEditingCategory(null)}
+        title={`Category Timing: ${editingCategory?.name || ''}`}
+      >
+        <form onSubmit={handleSaveTiming}>
+          {timingError && <div className="alert alert-danger py-2 small mb-3">{timingError}</div>}
+          <Toggle
+            label="Enable Category Timing"
+            checked={timingEnabled}
+            onChange={() => setTimingEnabled(!timingEnabled)}
+          />
+          {timingEnabled && (
+            <div className="row g-3 mt-2">
+              <div className="col-6">
+                <label className="form-label small fw-semibold text-secondary mb-1">Available From</label>
+                <input
+                  type="time"
+                  className="form-control rounded-3"
+                  value={availableFrom}
+                  onChange={(e) => setAvailableFrom(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="col-6">
+                <label className="form-label small fw-semibold text-secondary mb-1">Available To</label>
+                <input
+                  type="time"
+                  className="form-control rounded-3"
+                  value={availableTo}
+                  onChange={(e) => setAvailableTo(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+          )}
+          <div className="d-flex justify-content-end gap-2 mt-4">
+            <Button variant="outline" type="button" onClick={() => setEditingCategory(null)} disabled={savingTiming} className="rounded-pill px-4">
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit" loading={savingTiming} className="rounded-pill px-4">
+              Save Timing
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </AdminLayout>
   );
 };

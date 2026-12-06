@@ -996,6 +996,14 @@ export const Orders = () => {
                                 <span style={{ width: '22px', display: 'inline-block' }} />
                               )}
                               <span>#{displayNo}</span>
+                              {(String(order.source || order.order_source || '').toUpperCase() === 'CUSTOMER' || Boolean(order.qr_token || order.qrToken || order.is_qr_order)) && (
+                                <span
+                                  className="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-2 py-0.5 fw-semibold ms-1"
+                                  style={{ fontSize: '10px' }}
+                                >
+                                  QR Order
+                                </span>
+                              )}
                               {hasSuborders && (
                                 <span 
                                   className="badge rounded-pill border fw-semibold ms-1"
@@ -1019,15 +1027,20 @@ export const Orders = () => {
                           {displayTable}
                         </td>
                         <td className="py-3" style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                          <span 
-                            className="fw-semibold" 
-                            style={{ 
-                              fontSize: '12.5px',
-                              color: isSelfService ? '#059669' : isTakeaway ? '#2563EB' : 'var(--primary-color)' 
-                            }}
-                          >
-                            {isSelfService ? 'Self Service' : isTakeaway ? 'Takeaway' : 'Dine-In'}
-                          </span>
+                          {(() => {
+                            const isQrOrder = String(order.source || order.order_source || '').toUpperCase() === 'CUSTOMER' || Boolean(order.qr_token || order.qrToken || order.is_qr_order);
+                            return (
+                              <span
+                                className="fw-semibold"
+                                style={{
+                                  fontSize: '12.5px',
+                                  color: isSelfService ? '#059669' : isTakeaway ? '#2563EB' : isQrOrder ? '#0284C7' : 'var(--primary-color)'
+                                }}
+                              >
+                                {isSelfService ? 'Self Service' : isTakeaway ? 'Takeaway' : isQrOrder ? 'QR Order' : 'Table Order'}
+                              </span>
+                            );
+                          })()}
                         </td>
                         <td className="py-3 fw-medium text-truncate" style={{ fontSize: '13px', maxWidth: '140px', color: 'var(--text-primary)' }}>
                           {customerDisplay}

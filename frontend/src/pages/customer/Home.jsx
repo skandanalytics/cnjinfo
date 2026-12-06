@@ -39,6 +39,21 @@ export const Home = () => {
   const tableParam = searchParams.get('table');
   const qrParam = searchParams.get('qr');
   const { products, loading, refetch } = useProducts();
+
+  useEffect(() => {
+    if (Array.isArray(products)) {
+      try {
+        window.__foodieCustomerCatalog = products;
+        window.dispatchEvent(new CustomEvent('foodie_customer_catalog', { detail: { dishes: products } }));
+      } catch (e) {}
+    }
+  }, [products]);
+
+  useEffect(() => {
+    const handleOpenOrderType = () => setShowOrderTypeModal(true);
+    window.addEventListener('foodie_open_order_type_modal', handleOpenOrderType);
+    return () => window.removeEventListener('foodie_open_order_type_modal', handleOpenOrderType);
+  }, []);
   const [openBranches, setOpenBranches] = useState([]);
   useEffect(() => {
     if (!loading && (!products || products.length === 0)) {
@@ -47,12 +62,22 @@ export const Home = () => {
   }, [loading, products]);
   const { categories: rawCategories, categoryNames: allCategories } = useCategories(products);
 
-  const categories = allCategories.filter(cat => {
-    if (cat === 'All') return true;
-    if (cat === 'Discount' || cat === 'Offers') return false;
-    const catObj = rawCategories.find((row) => normalizeCategoryName(row.name) === normalizeCategoryName(cat)) || { name: cat };
-    return products?.some((product) => isDishInCategory(product, catObj) || (cat === 'Popular' && product.is_popular));
-  });
+  const categories = allCategories
+    .filter(cat => {
+      if (cat === 'All') return true;
+      if (cat === 'Discount' || cat === 'Offers') return false;
+      const catObj = rawCategories.find((row) => normalizeCategoryName(row.name) === normalizeCategoryName(cat)) || { name: cat };
+      return products?.some((product) => isDishInCategory(product, catObj) || (cat === 'Popular' && product.is_popular));
+    })
+    .sort((a, b) => {
+      if (a === 'All') return -1;
+      if (b === 'All') return 1;
+      const catA = rawCategories.find((row) => normalizeCategoryName(row.name) === normalizeCategoryName(a));
+      const catB = rawCategories.find((row) => normalizeCategoryName(row.name) === normalizeCategoryName(b));
+      const availA = catA ? (catA.is_available_now !== false ? 0 : 1) : 0;
+      const availB = catB ? (catB.is_available_now !== false ? 0 : 1) : 0;
+      return availA - availB;
+    });
 
   const { user, isAuthenticated } = useAuth();
   const { tableContext, setTable, abandonStaffTableOrder } = useCart();
@@ -668,6 +693,10 @@ export const Home = () => {
     search: '', // Already filtered by search
     sortBy,
     selectedFoodTypes: selectedFoodTypes
+  }).sort((a, b) => {
+    const availA = a.category_is_available_now === false ? 1 : 0;
+    const availB = b.category_is_available_now === false ? 1 : 0;
+    return availA - availB;
   });
 
   const totalPages = Math.ceil(filteredDishes.length / ITEMS_PER_PAGE);
@@ -868,18 +897,6 @@ export const Home = () => {
                       <i className="bi bi-receipt"></i>
                       <span>View Bill</span>
                     </button>
-
-                    {!isPaid && !isCompleted && (
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/customer/payment?order=${ord.id}`)}
-                        className="btn btn-sm btn-success rounded-pill px-3.5 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2"
-                        style={{ fontSize: '12px' }}
-                      >
-                        <i className="bi bi-credit-card"></i>
-                        <span>Pay Bill</span>
-                      </button>
-                    )}
                   </div>
                 </div>
               </div>
@@ -1143,7 +1160,7 @@ export const Home = () => {
           )}
         </div>
       </main>
-      <OrderTypeModal isOpen={showOrderTypeModal} onSelectType={handleSelectOrderType} dineInAvailable />
+      <OrderTypeModal isOpen={showOrderTypeModal} onSelectType={handleSelectOrderType} onClose={() => setShowOrderTypeModal(false)} dineInAvailable />
       {viewingBillOrder && (
         <EBillModal
           isOpen={!!viewingBillOrder}

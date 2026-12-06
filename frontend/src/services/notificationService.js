@@ -161,12 +161,12 @@ const filterActiveNotifications = (notifications) => {
       return false;
     }
 
-    // Exclude historical, completed, or cancelled order notifications
+    // Exclude historical or cancelled order notifications
     const notifStatus = String(notification.status || '').toUpperCase();
     if (
       notification.isHistorical ||
       notification.is_historical ||
-      ['COMPLETED', 'CANCELLED', 'SERVED'].includes(notifStatus)
+      ['CANCELLED'].includes(notifStatus)
     ) {
       return false;
     }
@@ -299,6 +299,56 @@ export const notificationService = {
     saveLocalNotification(localNotification);
 
     return localNotification;
+  },
+
+  syncOrderNotificationStatus: (orderId, status, displayNumber = null, isTakeaway = false, branchId = null) => {
+    clearNotificationCache();
+    const upper = String(status || '').toUpperCase().trim();
+    const num = displayNumber || orderId;
+    const statusTextMap = {
+      READY: isTakeaway ? `Takeaway Order #${num} is Ready for counter pickup!` : `Order #${num} is Ready!`,
+      SERVING: `Order #${num} is Serving!`,
+      SERVED: `Order #${num} is Served!`,
+      COMPLETED: `Order #${num} is Completed.`,
+      CANCELLED: `Order #${num} was Cancelled.`,
+    };
+    const nextText = statusTextMap[upper] || `Order #${num} status: ${upper}`;
+    try {
+      const existing = getLocalNotifications();
+      let updatedAny = false;
+      const nextList = existing.map((n) => {
+        if (String(n.orderId) === String(orderId) || (n.text && n.text.includes(`#${num}`))) {
+          updatedAny = true;
+          return {
+            ...n,
+            orderId,
+            status: upper,
+            text: nextText,
+            read: false,
+            date: new Date().toISOString(),
+          };
+        }
+        return n;
+      });
+      if (!updatedAny && ['READY', 'SERVING', 'SERVED', 'COMPLETED'].includes(upper)) {
+        nextList.unshift({
+          id: `local_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
+          text: nextText,
+          read: false,
+          date: new Date().toISOString(),
+          branchId,
+          orderNumber: num,
+          orderId,
+          status: upper,
+        });
+      }
+      localStorage.setItem(LOCAL_NOTIF_KEY, JSON.stringify(nextList.slice(0, 50)));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('foodie_notifications_updated'));
+      }
+    } catch (e) {
+      console.warn('Unable to sync order notification status:', e);
+    }
   },
 
   /*

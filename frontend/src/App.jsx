@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AuthProvider } from './context/AuthContext';
 import { BranchProvider } from './context/BranchContext';
 import { CartProvider } from './context/CartContext';
@@ -8,9 +8,13 @@ import AppRoutes from './routes/AppRoutes';
 import { orderService } from './services/orderService';
 
 import ErrorBoundary from './components/common/ErrorBoundary';
+import Loader from './components/common/Loader';
 
 function App() {
+  const [appReady, setAppReady] = useState(false);
+
   useEffect(() => {
+    setAppReady(true);
     const isReset = localStorage.getItem('foodie_fresh_start_v2');
     if (!isReset) {
       orderService.resetAllOrders();
@@ -35,6 +39,14 @@ function App() {
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
     return () => observer.disconnect();
   }, []);
+
+  if (!appReady) {
+    return (
+      <div className="min-vh-100 d-flex align-items-center justify-content-center bg-light">
+        <Loader />
+      </div>
+    );
+  }
 
   return (
     <ErrorBoundary>

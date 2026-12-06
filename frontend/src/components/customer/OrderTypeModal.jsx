@@ -3,7 +3,7 @@ import Modal from '../common/Modal';
 import { FiShoppingBag, FiCheckCircle } from 'react-icons/fi';
 import { resolvePublicBranchId, availableTables } from '../../services/customerCheckout';
 
-export const OrderTypeModal = ({ isOpen, onSelectType, dineInAvailable = true }) => {
+export const OrderTypeModal = ({ isOpen, onSelectType, onClose, dineInAvailable = true }) => {
   const [selected, setSelected] = useState('DINE_IN');
   const [allTables, setAllTables] = useState([]);
   const [openTables, setOpenTables] = useState([]);
@@ -62,7 +62,7 @@ export const OrderTypeModal = ({ isOpen, onSelectType, dineInAvailable = true })
   return (
     <Modal
       isOpen={isOpen}
-      onClose={() => {}}
+      onClose={onClose || (() => {})}
       size="md"
     >
       <div className="p-3 text-center">

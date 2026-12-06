@@ -1,8 +1,11 @@
 import uuid
 
+from django.conf import settings
+from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Count, ProtectedError, Q
 from django.http import HttpResponse
+from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
@@ -61,6 +64,41 @@ class BranchViewSet(CatalogBroadcastMixin, AuditedMixin, viewsets.ModelViewSet):
 
     def _branch_of(self, obj):
         return obj
+
+    def perform_create(self, serializer):
+        branch = serializer.save()
+        recipients = []
+        if branch.email:
+            recipients.append(branch.email)
+        user_email = getattr(self.request.user, "email", None)
+        if user_email and user_email not in recipients:
+            recipients.append(user_email)
+        if not recipients:
+            recipients.append(getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@foodierestaurant.com"))
+        timestamp = timezone.localtime(branch.created_at).strftime("%Y-%m-%d %H:%M:%S %Z")
+        subject = f"New Branch Created: {branch.name}"
+        message = (
+            f"A new branch has been created in Foodie Restaurant.\n\n"
+            f"Branch Name: {branch.name}\n"
+            f"Branch Code: {branch.code}\n"
+            f"Location: {branch.city or 'N/A'}\n"
+            f"Address: {branch.address}\n"
+            f"Phone: {branch.contact_number}\n"
+            f"Email: {branch.email or 'N/A'}\n"
+            f"Manager: {branch.manager_name or 'N/A'}\n"
+            f"Status: {'Active' if branch.is_active else 'Inactive'}\n"
+            f"Created At: {timestamp}\n"
+        )
+        try:
+            send_mail(
+                subject=subject,
+                message=message,
+                from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@foodierestaurant.com"),
+                recipient_list=recipients,
+                fail_silently=True,
+            )
+        except Exception:
+            pass
 
     def destroy(self, request, *args, **kwargs):
         branch = self.get_object()

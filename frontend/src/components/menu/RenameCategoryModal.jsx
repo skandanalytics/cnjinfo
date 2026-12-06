@@ -9,12 +9,18 @@ export const RenameCategoryModal = ({
   currentCategoryName,
   currentCategoryDescription = '',
   currentCategoryActive = true,
+  currentTimingEnabled = false,
+  currentAvailableFrom = '',
+  currentAvailableTo = '',
   onClose,
   onSave
 }) => {
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategoryDescription, setNewCategoryDescription] = useState('');
   const [isActive, setIsActive] = useState(true);
+  const [timingEnabled, setTimingEnabled] = useState(false);
+  const [availableFrom, setAvailableFrom] = useState('06:00');
+  const [availableTo, setAvailableTo] = useState('11:00');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -23,9 +29,12 @@ export const RenameCategoryModal = ({
       setNewCategoryName(currentCategoryName && currentCategoryName !== 'All Categories' ? currentCategoryName : '');
       setNewCategoryDescription(currentCategoryDescription || '');
       setIsActive(currentCategoryActive !== false);
+      setTimingEnabled(Boolean(currentTimingEnabled));
+      setAvailableFrom(currentAvailableFrom ? String(currentAvailableFrom).slice(0, 5) : '06:00');
+      setAvailableTo(currentAvailableTo ? String(currentAvailableTo).slice(0, 5) : '11:00');
       setErrorMsg('');
     }
-  }, [isOpen, currentCategoryName, currentCategoryDescription, currentCategoryActive]);
+  }, [isOpen, currentCategoryName, currentCategoryDescription, currentCategoryActive, currentTimingEnabled, currentAvailableFrom, currentAvailableTo]);
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
@@ -44,10 +53,27 @@ export const RenameCategoryModal = ({
       setErrorMsg('"All Categories" is an aggregate view and cannot be used as a category name.');
       return;
     }
+    if (timingEnabled && (!availableFrom || !availableTo)) {
+      setErrorMsg('Please select both Available From and Available To times.');
+      return;
+    }
+    if (timingEnabled && availableFrom === availableTo) {
+      setErrorMsg('Available From and Available To times cannot be identical.');
+      return;
+    }
     setLoading(true);
     setErrorMsg('');
     try {
-      await onSave(newCategoryName.trim(), newCategoryDescription.trim(), isActive ? 'Active' : 'Inactive');
+      await onSave(
+        newCategoryName.trim(),
+        newCategoryDescription.trim(),
+        isActive ? 'Active' : 'Inactive',
+        {
+          timing_enabled: timingEnabled,
+          available_from: timingEnabled ? availableFrom : null,
+          available_to: timingEnabled ? availableTo : null,
+        }
+      );
       onClose();
     } catch (err) {
       setErrorMsg(err.message || 'The category could not be saved.');
@@ -97,6 +123,38 @@ export const RenameCategoryModal = ({
           checked={isActive}
           onChange={() => setIsActive(!isActive)}
         />
+
+        <div className="mt-3 pt-2 border-top">
+          <Toggle
+            label="Enable Category Timing"
+            checked={timingEnabled}
+            onChange={() => setTimingEnabled(!timingEnabled)}
+          />
+          {timingEnabled && (
+            <div className="row g-2 mt-2">
+              <div className="col-6">
+                <label className="form-label small fw-semibold text-secondary mb-1">Available From</label>
+                <input
+                  type="time"
+                  className="form-control form-control-sm rounded-3"
+                  value={availableFrom}
+                  onChange={(e) => setAvailableFrom(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="col-6">
+                <label className="form-label small fw-semibold text-secondary mb-1">Available To</label>
+                <input
+                  type="time"
+                  className="form-control form-control-sm rounded-3"
+                  value={availableTo}
+                  onChange={(e) => setAvailableTo(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+          )}
+        </div>
       </form>
     </Modal>
   );

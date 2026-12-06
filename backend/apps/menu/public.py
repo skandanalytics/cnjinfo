@@ -25,13 +25,20 @@ def public_food(food, request, now=None):
     price = money(food.price)
     percent = (amount / price * 100).quantize(Decimal("0.01")) if disc and price > 0 else Decimal("0.00")
     imgs = list(food.images.all())
+    cat_avail = food.category.is_available_now(now) if food.category_id else True
     return {
-        "id": food.id, "category": food.category_id, "category_name": food.category.name, "name": food.name,
+        "id": food.id, "category": food.category_id, "category_name": food.category.name,
+        "category_timing_enabled": bool(food.category.timing_enabled) if food.category_id else False,
+        "category_available_from": food.category.available_from.strftime("%H:%M") if (food.category_id and food.category.available_from) else None,
+        "category_available_to": food.category.available_to.strftime("%H:%M") if (food.category_id and food.category.available_to) else None,
+        "category_is_available_now": cat_avail,
+        "category_available_from_display": food.category.available_from_display() if food.category_id else "",
+        "name": food.name,
         "description": food.description, "ingredients": food.ingredients, "diet_type": food.diet_type,
         "original_price": str(price), "discounted_price": str(money(price - amount)),
         "discount_percent": str(percent), "has_discount": disc is not None,
         "calories": food.calories,
-        "is_orderable": is_orderable(food), "stock_status": stock_status(food),
+        "is_orderable": is_orderable(food) and cat_avail, "stock_status": stock_status(food),
         "quantity": None if inventory_of(food) is None else inventory_of(food).quantity,
         "primary_image": display_image(food, request),
         "images": [{"id": i.id, "url": uploaded_url(request, i), "is_primary": i.is_primary} for i in imgs],
@@ -125,8 +132,15 @@ class PublicMenuView(PublicThrottled):
                 count = sum(1 for f in deduped_foods if (f.category_id == c.id or f.category.name.strip().lower() == c_name_lower))
                 categories.append({
                     "id": c.id, "name": c.name, "description": c.description,
+                    "timing_enabled": bool(c.timing_enabled),
+                    "available_from": c.available_from.strftime("%H:%M") if c.available_from else None,
+                    "available_to": c.available_to.strftime("%H:%M") if c.available_to else None,
+                    "is_available_now": c.is_available_now(now),
+                    "available_from_display": c.available_from_display(),
+                    "timing_label": c.timing_label(),
                     "dish_count": count
                 })
+        categories.sort(key=lambda item: (0 if item["is_available_now"] else 1))
 
         from apps.coupons.services import ensure_welcome100_coupon
         ensure_welcome100_coupon(branch)

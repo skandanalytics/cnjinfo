@@ -687,7 +687,8 @@ export const Tables = () => {
 
 
 
-        {/* 2 KPI Stat Cards & Filter Toolbar (Matches Reference Screenshot 1) */}
+        {/* 2 KPI Stat Cards & Filter Toolbar (Hidden when 0 tables exist) */}
+        {tables.length > 0 && (
         <div className="row g-3 mb-4 align-items-center">
           {/* Stat Card 1: Available Tables */}
           <div className="col-12 col-sm-6 col-lg-3">
@@ -750,6 +751,7 @@ export const Tables = () => {
           </div>
 
         </div>
+        )}
 
         {/* Grid */}
         {loading ? (

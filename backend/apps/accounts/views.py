@@ -45,9 +45,6 @@ class SendOTPView(APIView):
         s = SendOTPSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         phone = s.validated_data["phone"]
-        existing = User.objects.filter(phone=phone).first()
-        if existing and existing.user_type == User.UserType.EMPLOYEE:
-            raise PermissionDenied("This number belongs to a staff account. Use staff login.")
         try:
             code = otp.send_otp(phone, ip=client_ip(request))
         except otp.OTPError as exc:
@@ -74,8 +71,6 @@ class VerifyOTPView(APIView):
         s.is_valid(raise_exception=True)
         phone = s.validated_data["phone"]
         existing = User.objects.filter(phone=phone).first()
-        if existing and existing.user_type == User.UserType.EMPLOYEE:
-            raise PermissionDenied("This number belongs to a staff account. Use staff login.")
         try:
             otp.verify_otp(phone, s.validated_data["otp"])
         except otp.OTPError as exc:

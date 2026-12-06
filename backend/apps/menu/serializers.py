@@ -16,13 +16,27 @@ ALLOWED_IMAGE_URL_SCHEMES = ("http", "https")
 class CategorySerializer(BranchBoundSerializerMixin, serializers.ModelSerializer):
     branch = serializers.PrimaryKeyRelatedField(queryset=Branch.objects.all(), required=False)
     dish_count = serializers.IntegerField(read_only=True)
+    is_available_now = serializers.SerializerMethodField()
+    available_from_display = serializers.SerializerMethodField()
+    timing_label = serializers.SerializerMethodField()
 
     class Meta:
         model = Category
-        fields = ["id", "branch", "parent", "name", "description", "display_order", "is_active", "dish_count",
-                  "created_at"]
+        fields = ["id", "branch", "parent", "name", "description", "display_order", "is_active",
+                  "timing_enabled", "available_from", "available_to",
+                  "is_available_now", "available_from_display", "timing_label",
+                  "dish_count", "created_at"]
         read_only_fields = ["id", "created_at"]
         validators = []
+
+    def get_is_available_now(self, obj):
+        return obj.is_available_now()
+
+    def get_available_from_display(self, obj):
+        return obj.available_from_display()
+
+    def get_timing_label(self, obj):
+        return obj.timing_label()
 
     def validate_name(self, value):
         name = (value or "").strip()
@@ -53,6 +67,14 @@ class CategorySerializer(BranchBoundSerializerMixin, serializers.ModelSerializer
                     break
                 seen.add(cursor.pk)
                 cursor = cursor.parent
+        timing_enabled = attrs.get("timing_enabled", getattr(self.instance, "timing_enabled", False))
+        available_from = attrs.get("available_from", getattr(self.instance, "available_from", None))
+        available_to = attrs.get("available_to", getattr(self.instance, "available_to", None))
+        if timing_enabled:
+            if not available_from or not available_to:
+                raise serializers.ValidationError({"available_from": "Both Available From and Available To times are required when timing is enabled."})
+            if available_from == available_to:
+                raise serializers.ValidationError({"available_to": "Available From and Available To times cannot be identical."})
         return attrs
 
 
@@ -160,16 +182,30 @@ class FoodSerializer(BranchBoundSerializerMixin, serializers.ModelSerializer):
     stock_status = serializers.SerializerMethodField()
     stock = serializers.SerializerMethodField()
     is_orderable = serializers.SerializerMethodField()
+    category_timing_enabled = serializers.BooleanField(source="category.timing_enabled", read_only=True)
+    category_available_from = serializers.TimeField(source="category.available_from", read_only=True)
+    category_available_to = serializers.TimeField(source="category.available_to", read_only=True)
+    category_is_available_now = serializers.SerializerMethodField()
+    category_available_from_display = serializers.SerializerMethodField()
     initial_stock = serializers.IntegerField(required=False, write_only=True, min_value=0)
 
     class Meta:
         model = Food
-        fields = ["id", "branch", "category", "category_name", "name", "description", "ingredients", "diet_type",
+        fields = ["id", "branch", "category", "category_name",
+                  "category_timing_enabled", "category_available_from", "category_available_to",
+                  "category_is_available_now", "category_available_from_display",
+                  "name", "description", "ingredients", "diet_type",
                   "price", "original_price", "discounted_price", "current_discount", "calories",
                   "is_active", "is_sold_out", "stock_status", "stock", "is_orderable", "initial_stock", "image_url", "images",
                   "primary_image", "customizations", "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
         validators = []
+
+    def get_category_is_available_now(self, obj):
+        return obj.category.is_available_now() if obj.category_id else True
+
+    def get_category_available_from_display(self, obj):
+        return obj.category.available_from_display() if obj.category_id else ""
 
     def get_stock(self, obj):
         inv = getattr(obj, "inventory", None)

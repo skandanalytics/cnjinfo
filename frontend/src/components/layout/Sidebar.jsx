@@ -115,18 +115,20 @@ export const Sidebar = () => {
                 <span className="fw-bold text-white fs-5 tracking-tight" style={{ letterSpacing: '-0.3px' }}>
                   {isEmployee ? 'Foodie Staff' : 'Foodie Admin'}
                 </span>
-                <span 
-                  className="text-truncate fw-semibold" 
-                  style={{ 
-                    fontSize: '11.5px', 
-                    color: '#94A3B8',
-                    marginTop: '2px',
-                    maxWidth: '160px'
-                  }}
-                  title={activeBranchName}
-                >
-                  {activeBranchName}
-                </span>
+                {(branches || []).length > 0 && activeBranchName && (
+                  <span
+                    className="text-truncate fw-semibold"
+                    style={{
+                      fontSize: '11.5px',
+                      color: '#94A3B8',
+                      marginTop: '2px',
+                      maxWidth: '160px'
+                    }}
+                    title={activeBranchName}
+                  >
+                    {activeBranchName}
+                  </span>
+                )}
               </div>
             )}
           </NavLink>
@@ -183,14 +185,12 @@ export const Sidebar = () => {
               </NavLink>
             </li>
           )}
-          {/* Temporarily disabled per Temporary Inventory Disable Mode (retain for future re-enable)
           <li>
             <NavLink to={isEmployee ? "/employee/inventory" : "/admin/inventory"} className="sidebar-link" onClick={handleLinkClick}>
               <FiSliders size={18} className="flex-shrink-0" />
               {(!sidebarCollapsed || mobileDrawerOpen) && <span>Inventory</span>}
             </NavLink>
           </li>
-          */}
           {!isEmployee && (
             <>
               <li>

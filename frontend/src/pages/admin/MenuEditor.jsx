@@ -267,7 +267,7 @@ export const MenuEditor = () => {
     }
   };
 
-  const handleRenameCategory = async (newName, newDescription, status) => {
+  const handleRenameCategory = async (newName, newDescription, status, timingData = {}) => {
     if (!isAdmin) return;
     const catToRename = targetCategoryToRename || currentCategoryObj;
     if (!catToRename?.id || Number.isNaN(Number(catToRename.id))) {
@@ -277,6 +277,7 @@ export const MenuEditor = () => {
       name: newName.trim(),
       description: newDescription ?? '',
       status,
+      ...(timingData || {}),
     });
     if (updated) setMenu(updated);
     clearStaticProductCache();
@@ -1548,6 +1549,9 @@ export const MenuEditor = () => {
           currentCategoryName={targetCategoryToRename?.name || currentCategoryName}
           currentCategoryDescription={targetCategoryToRename?.description || currentCategoryObj?.description || ''}
           currentCategoryActive={(targetCategoryToRename || currentCategoryObj)?.status !== 'Inactive'}
+          currentTimingEnabled={Boolean((targetCategoryToRename || currentCategoryObj)?.timing_enabled)}
+          currentAvailableFrom={(targetCategoryToRename || currentCategoryObj)?.available_from || ''}
+          currentAvailableTo={(targetCategoryToRename || currentCategoryObj)?.available_to || ''}
           onClose={() => {
             setIsRenameOpen(false);
             setTargetCategoryToRename(null);

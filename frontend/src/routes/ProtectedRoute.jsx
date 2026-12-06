@@ -35,7 +35,7 @@ export const ProtectedRoute = ({ children }) => {
     if (isCustomerRoute) {
       return <Navigate to="/customer/login" state={{ from }} replace />;
     }
-    return <Navigate to="/login" state={{ from }} replace />;
+    return <Navigate to="/admin/login" replace />;
   }
 
   return children;

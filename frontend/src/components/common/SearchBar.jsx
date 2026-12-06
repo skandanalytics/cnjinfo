@@ -148,7 +148,10 @@ export const SearchBar = ({
       </div>
       {matches.length === 0 ? (
         <div className="px-3 py-3 text-secondary small">No matching results</div>
-      ) : matches.map((item, index) => (
+      ) : matches.map((item, index) => {
+        const isCatUnavailable = item?.raw?.category_is_available_now === false;
+        const availFrom = item?.raw?.category_available_from_display || '';
+        return (
         <div
           key={`${item.id}-${index}`}
           onMouseDown={(event) => {
@@ -157,7 +160,7 @@ export const SearchBar = ({
           }}
           onMouseEnter={() => setHighlightedIndex(index)}
           className={`px-3 py-2 d-flex align-items-center gap-2 ${highlightedIndex === index ? 'bg-danger-subtle' : ''}`}
-          style={{ cursor: 'pointer' }}
+          style={{ cursor: 'pointer', opacity: isCatUnavailable ? 0.6 : 1, filter: isCatUnavailable ? 'grayscale(45%)' : 'none' }}
         >
           {item.image ? (
             <img
@@ -169,7 +172,11 @@ export const SearchBar = ({
           ) : null}
           <div className="flex-grow-1 text-truncate">
             <div className="text-truncate fw-semibold text-dark" style={{ fontSize: '12.5px' }}>{renderHighlight(item.title)}</div>
-            {item.subtitle ? (
+            {isCatUnavailable ? (
+              <div className="text-secondary text-truncate fw-medium" style={{ fontSize: '11px' }}>
+                {availFrom ? `Available from ${availFrom}` : 'Currently unavailable'}
+              </div>
+            ) : item.subtitle ? (
               <div className="text-secondary text-truncate" style={{ fontSize: '11px' }}>{renderHighlight(item.subtitle)}</div>
             ) : null}
           </div>
@@ -179,7 +186,8 @@ export const SearchBar = ({
             </span>
           ) : null}
         </div>
-      ))}
+        );
+      })}
     </div>
   ) : null;
 

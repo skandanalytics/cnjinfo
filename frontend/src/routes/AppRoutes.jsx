@@ -30,8 +30,7 @@ const Menus = lazy(() => import('../pages/admin/Menus'));
 const MenuEditor = lazy(() => import('../pages/admin/MenuEditor'));
 const Kitchen = lazy(() => import('../pages/admin/Kitchen'));
 const Users = lazy(() => import('../pages/admin/Users'));
-// Temporarily disabled per Temporary Inventory Disable Mode (retain for future re-enable)
-// const Inventory = lazy(() => import('../pages/admin/Inventory'));
+const Inventory = lazy(() => import('../pages/admin/Inventory'));
 const Branches = lazy(() => import('../pages/admin/Branches'));
 const Offers = lazy(() => import('../pages/admin/Offers'));
 const Analytics = lazy(() => import('../pages/admin/Analytics'));
@@ -121,13 +120,11 @@ export const AppRoutes = () => {
             <Kitchen />
           </AdminRoute>
         } />
-        {/* Temporarily disabled per Temporary Inventory Disable Mode
         <Route path="/employee/inventory" element={
           <AdminRoute>
             <Inventory />
           </AdminRoute>
         } />
-        */}
         <Route path="/admin/tables" element={
           <AdminRoute>
             <Tables />
@@ -153,13 +150,11 @@ export const AppRoutes = () => {
             <Users />
           </AdminOnlyRoute>
         } />
-        {/* Temporarily disabled per Temporary Inventory Disable Mode
         <Route path="/admin/inventory" element={
           <AdminRoute>
             <Inventory />
           </AdminRoute>
         } />
-        */}
         <Route path="/admin/branches" element={
           <AdminOnlyRoute>
             <Branches />

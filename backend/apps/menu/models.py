@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.utils import timezone
 
 MONEY = dict(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0"))])
 
@@ -16,6 +17,9 @@ class Category(models.Model):
     description = models.CharField(max_length=500, blank=True)  # short text shown under the category (SRS 3.1.3)
     display_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
+    timing_enabled = models.BooleanField(default=False)
+    available_from = models.TimeField(null=True, blank=True)
+    available_to = models.TimeField(null=True, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
@@ -26,6 +30,32 @@ class Category(models.Model):
         db_table = "categories"
         ordering = ["display_order", "id"]
         constraints = [models.UniqueConstraint(fields=["branch", "name"], name="uq_category_branch_name")]
+
+    def is_available_now(self, now=None):
+        if not self.timing_enabled or not self.available_from or not self.available_to:
+            return True
+        current_dt = timezone.localtime(now) if now else timezone.localtime()
+        current_t = current_dt.time().replace(second=0, microsecond=0)
+        start = self.available_from.replace(second=0, microsecond=0)
+        end = self.available_to.replace(second=0, microsecond=0)
+        if start == end:
+            return True
+        if start < end:
+            return start <= current_t <= end
+        # Overnight window (e.g. 22:00 to 02:00)
+        return current_t >= start or current_t <= end
+
+    def available_from_display(self):
+        if not self.timing_enabled or not self.available_from:
+            return ""
+        return self.available_from.strftime("%I:%M %p").lstrip("0")
+
+    def timing_label(self):
+        if not self.timing_enabled or not self.available_from or not self.available_to:
+            return "All Day"
+        start_s = self.available_from.strftime("%I:%M %p").lstrip("0")
+        end_s = self.available_to.strftime("%I:%M %p").lstrip("0")
+        return f"{start_s} – {end_s}"
 
     def __str__(self):
         return self.name

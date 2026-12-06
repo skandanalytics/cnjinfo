@@ -8,6 +8,7 @@ import {
 } from 'react-icons/fi';
 import { orderService, getCustomerPhone } from '../../services/orderService';
 import { branchService } from '../../services/branchService';
+import SearchBar from '../common/SearchBar';
 
 export const Header = () => {
   const { user, isAuthenticated, logout } = useAuth();
@@ -17,6 +18,16 @@ export const Header = () => {
   const [showDropdown, setShowDropdown] = useState(false);
   const [showBranchDropdown, setShowBranchDropdown] = useState(false);
   const [branches, setBranches] = useState([]);
+  const [catalogDishes, setCatalogDishes] = useState(() => (typeof window !== 'undefined' && Array.isArray(window.__foodieCustomerCatalog) ? window.__foodieCustomerCatalog : []));
+
+  useEffect(() => {
+    const syncCatalog = (e) => {
+      const list = e?.detail?.dishes;
+      if (Array.isArray(list)) setCatalogDishes(list);
+    };
+    window.addEventListener('foodie_customer_catalog', syncCatalog);
+    return () => window.removeEventListener('foodie_customer_catalog', syncCatalog);
+  }, []);
 
   const handleLogout = () => {
     logout({ scope: 'customer' });
@@ -141,48 +152,26 @@ export const Header = () => {
         {/* Center: Search for dishes bar (Only shown on Customer Home) */}
         {location.pathname === '/customer/home' && (
         <div className="d-none d-lg-flex align-items-center justify-content-center flex-grow-1 px-4" style={{ maxWidth: '420px' }}>
-          <form onSubmit={handleSearchSubmit} className="w-100 position-relative">
-            <FiSearch 
-              className="position-absolute text-muted" 
-              style={{ left: '14px', top: '13px', fontSize: '15px' }} 
-            />
-            <input
-              type="text"
-              className="form-control rounded-pill shadow-xs"
-              style={{
-                height: '42px',
-                borderRadius: '21px',
-                paddingLeft: '38px',
-                paddingRight: headerSearch ? '32px' : '14px',
-                fontSize: '13px',
-                borderColor: '#E2E8F0',
-                backgroundColor: '#F8FAFC'
-              }}
+          <form onSubmit={handleSearchSubmit} className="w-100">
+            <SearchBar
               placeholder="Search for dishes..."
               value={headerSearch}
-              onChange={(e) => {
-                const val = e.target.value;
+              onChange={(val) => {
                 setHeaderSearch(val);
                 if (location.pathname === '/customer/home') {
                   window.dispatchEvent(new CustomEvent('foodie_customer_search', { detail: { query: val } }));
                 }
               }}
+              onSelectSuggestion={(item) => {
+                const val = item?.label || item?.name || '';
+                setHeaderSearch(val);
+                if (location.pathname === '/customer/home') {
+                  window.dispatchEvent(new CustomEvent('foodie_customer_search', { detail: { query: val } }));
+                }
+              }}
+              records={catalogDishes}
+              style={{ height: '42px' }}
             />
-            {headerSearch && (
-              <button
-                type="button"
-                className="btn btn-link position-absolute p-0 text-muted border-0"
-                style={{ right: '12px', top: '11px' }}
-                onClick={() => {
-                  setHeaderSearch('');
-                  if (location.pathname === '/customer/home') {
-                    window.dispatchEvent(new CustomEvent('foodie_customer_search', { detail: { query: '' } }));
-                  }
-                }}
-              >
-                <FiX size={16} />
-              </button>
-            )}
           </form>
         </div>
         )}
@@ -352,47 +341,25 @@ export const Header = () => {
       {location.pathname === '/customer/home' && (
       <div className="d-lg-none w-100 px-3 pt-2 pb-1 border-top border-light-subtle">
         <form onSubmit={handleSearchSubmit} className="w-100 position-relative">
-          <FiSearch 
-            className="position-absolute text-muted" 
-            style={{ left: '14px', top: '11px', fontSize: '14px' }} 
-          />
-          <input
-            type="text"
-            className="form-control rounded-pill shadow-xs"
-            style={{
-              height: '36px',
-              borderRadius: '18px',
-              paddingLeft: '36px',
-              paddingRight: headerSearch ? '30px' : '14px',
-              fontSize: '12.5px',
-              borderColor: '#E2E8F0',
-              backgroundColor: '#F8FAFC'
-            }}
+          <SearchBar
             placeholder="Search for dishes..."
             value={headerSearch}
-            onChange={(e) => {
-              const val = e.target.value;
+            onChange={(val) => {
               setHeaderSearch(val);
               if (location.pathname === '/customer/home') {
                 window.dispatchEvent(new CustomEvent('foodie_customer_search', { detail: { query: val } }));
               }
             }}
+            onSelectSuggestion={(item) => {
+              const val = item?.label || item?.name || '';
+              setHeaderSearch(val);
+              if (location.pathname === '/customer/home') {
+                window.dispatchEvent(new CustomEvent('foodie_customer_search', { detail: { query: val } }));
+              }
+            }}
+            records={catalogDishes}
+            style={{ height: '36px' }}
           />
-          {headerSearch && (
-            <button
-              type="button"
-              className="btn btn-link position-absolute p-0 text-muted border-0"
-              style={{ right: '10px', top: '7px' }}
-              onClick={() => {
-                setHeaderSearch('');
-                if (location.pathname === '/customer/home') {
-                  window.dispatchEvent(new CustomEvent('foodie_customer_search', { detail: { query: '' } }));
-                }
-              }}
-            >
-              <FiX size={15} />
-            </button>
-          )}
         </form>
       </div>
       )}

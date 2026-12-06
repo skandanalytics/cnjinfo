@@ -451,4 +451,13 @@ def validate_production_configuration():
 # Run startup validation
 validate_production_configuration()
 
+# Email configuration (defaults to console backend when SMTP is not configured)
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.smtp.EmailBackend"
+    if os.getenv("EMAIL_HOST")
+    else "django.core.mail.backends.console.EmailBackend",
+)
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@foodierestaurant.com")
+
 

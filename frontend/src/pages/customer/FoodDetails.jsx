@@ -316,7 +316,22 @@ export const FoodDetails = () => {
               )}
 
               <div className="d-grid gap-2">
-                {isOutOfStock ? (
+                {dish.category_is_available_now === false ? (
+                  <div className="text-center">
+                    <Button
+                      disabled
+                      variant="secondary"
+                      className="w-100 py-2.5 rounded-pill"
+                    >
+                      Currently Unavailable
+                    </Button>
+                    <span className="text-muted small fw-semibold d-block mt-1" style={{ fontSize: '12px' }}>
+                      {dish.category_available_from_display
+                        ? `This item will be available from ${dish.category_available_from_display}`
+                        : 'This item is outside its category availability hours.'}
+                    </span>
+                  </div>
+                ) : isOutOfStock ? (
                   <div className="text-center">
                     <Button
                       disabled

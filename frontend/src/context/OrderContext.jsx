@@ -238,14 +238,14 @@ export const OrderProvider = ({ children }) => {
           String(o.id) === key ? { ...o, ...updated } : o
         ))));
       }
-      if (String(status).toLowerCase() === 'ready') {
+      const upperStatus = String(status || '').toUpperCase().trim();
+      if (['READY', 'SERVING', 'SERVED', 'COMPLETED', 'CANCELLED'].includes(upperStatus)) {
         const targetOrd = updated || (orders || []).find((o) => String(o.id) === key);
         const isTakeaway = targetOrd?.orderType === 'Takeaway' || targetOrd?.table === 'Takeaway'
           || String(targetOrd?.table).toLowerCase() === 'takeaway';
-        const msg = isTakeaway
-          ? `Takeaway Order #${id} is READY for counter pickup!`
-          : `Order #${id} is READY to be served!`;
-        notificationService.createNotification(msg).catch(() => {});
+        const displayNum = targetOrd?.display_order_number || targetOrd?.orderNumber || id;
+        const bId = targetOrd?.branchId || targetOrd?.branch;
+        notificationService.syncOrderNotificationStatus(id, upperStatus, displayNum, isTakeaway, bId);
       }
       window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId: id, status } }));
       window.dispatchEvent(new CustomEvent('foodie_tables_updated', { detail: { orderId: id } }));

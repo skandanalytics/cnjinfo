@@ -90,7 +90,7 @@ export const Branches = () => {
   const [formData, setFormData] = useState({
     name: '',
     code: '',
-    city: 'Bangalore',
+    city: '',
     address: '',
     phone: '',
     email: '',
@@ -109,7 +109,7 @@ export const Branches = () => {
     setFormData({
       name: '',
       code: '',
-      city: 'Bangalore',
+      city: '',
       address: '',
       phone: '',
       email: '',
@@ -185,6 +185,10 @@ export const Branches = () => {
       setErrorMessage('Branch name can only contain letters, numbers, and spaces.');
       return;
     }
+    if (!formData.city?.trim()) {
+      setErrorMessage('Location is required.');
+      return;
+    }
     if (!formData.address?.trim()) {
       setErrorMessage('Branch address is required.');
       return;
@@ -201,6 +205,26 @@ export const Branches = () => {
     if (!formData.phone?.trim()) {
       setErrorMessage('Contact phone number is required.');
       return;
+    }
+    const normalizedPhone = String(formData.phone || '').replace(/\D/g, '').slice(-10);
+    const duplicatePhone = normalizedPhone && (branches || []).some(
+      (b) => (!editingBranch || String(b.id) !== String(editingBranch.id)) &&
+        String(b.phone || b.contact_number || '').replace(/\D/g, '').slice(-10) === normalizedPhone
+    );
+    if (duplicatePhone) {
+      setErrorMessage('Phone number already exists.');
+      return;
+    }
+    if (formData.email?.trim()) {
+      const normalizedEmail = formData.email.trim().toLowerCase();
+      const duplicateEmail = (branches || []).some(
+        (b) => (!editingBranch || String(b.id) !== String(editingBranch.id)) &&
+          String(b.email || '').trim().toLowerCase() === normalizedEmail
+      );
+      if (duplicateEmail) {
+        setErrorMessage('Email already exists.');
+        return;
+      }
     }
     if (!formData.managerName?.trim()) {
       setErrorMessage('Branch manager name is required.');
@@ -314,7 +338,7 @@ export const Branches = () => {
     const isAct = status === 'Active';
     if (isAct) {
       return (
-        <span className="px-2 py-0.5 rounded-2 fw-semibold d-inline-flex align-items-center" style={{ fontSize: '11px', gap: '6px', backgroundColor: 'rgba(255, 255, 255, 0.92)', color: '#15803D', cursor: 'default' }}>
+        <span className="px-2 py-0.5 rounded-2 fw-semibold d-inline-flex align-items-center bg-success-subtle text-success border border-success-subtle" style={{ fontSize: '11px', gap: '6px', cursor: 'default', userSelect: 'none' }}>
           <span className="rounded-circle d-inline-block flex-shrink-0" style={{ width: '6px', height: '6px', backgroundColor: '#16A34A' }}></span> Active
         </span>
       );
@@ -434,22 +458,27 @@ export const Branches = () => {
                 type="text"
                 name="city"
                 list="branch-location-suggestions"
-                autoComplete="off"
+                autoComplete="on"
                 className="form-control rounded-3"
                 style={{ minHeight: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
-                placeholder="Enter city / location"
+                placeholder="Enter city name"
                 value={formData.city}
                 onChange={handleFormChange}
                 required
               />
               <datalist id="branch-location-suggestions">
-                <option value="Bengaluru, Karnataka" />
-                <option value="Tumakuru, Karnataka" />
-                <option value="Mysuru, Karnataka" />
-                <option value="Hyderabad, Telangana" />
-                <option value="Chennai, Tamil Nadu" />
-                <option value="Mumbai, Maharashtra" />
-                <option value="Delhi, NCR" />
+                <option value="Bengaluru" />
+                <option value="Tumakuru" />
+                <option value="Mysuru" />
+                <option value="Hyderabad" />
+                <option value="Chennai" />
+                <option value="Mumbai" />
+                <option value="Delhi" />
+                <option value="Pune" />
+                <option value="Kolkata" />
+                <option value="Ahmedabad" />
+                <option value="Jaipur" />
+                <option value="Kochi" />
               </datalist>
             </div>
 
@@ -687,11 +716,18 @@ export const Branches = () => {
                   placeholder="Search branch name, code, city..."
                   value={search}
                   onChange={setSearch}
+                  onSelectSuggestion={(item) => {
+                    const target = branches.find((b) => String(b.id) === String(item?.id));
+                    if (target) {
+                      setSelectedBranch(String(target.id));
+                      navigate('/admin/dashboard');
+                    }
+                  }}
                   records={branches.map((branch) => ({
                     id: branch.id,
                     label: branch.name,
                     title: branch.name,
-                    subtitle: [branch.code, branch.status].filter(Boolean).join(' · '),
+                    subtitle: [branch.code, branch.city || branch.status].filter(Boolean).join(' · '),
                     searchText: [branch.name, branch.code, branch.city, branch.status, branch.address].filter(Boolean).join(' '),
                   }))}
                   style={{ width: '360px', height: '38px' }}
@@ -773,7 +809,7 @@ export const Branches = () => {
                     {/* Main Branch & Selected Pills */}
                     <div className="position-absolute top-0 start-0 m-3 d-flex flex-column align-items-start" style={{ gap: '8px' }}>
                       {isCurrentSelected && (
-                        <span className="badge bg-danger text-white fw-bold rounded-pill px-2.5 py-1 shadow-sm d-flex align-items-center gap-1" style={{ fontSize: '11px' }}>
+                        <span className="badge bg-light text-danger border border-danger-subtle fw-semibold rounded-2 px-2 py-0.5 d-inline-flex align-items-center gap-1" style={{ fontSize: '11px', cursor: 'default', userSelect: 'none' }}>
                           <FiCheck size={12} /> Active Branch
                         </span>
                       )}
@@ -869,8 +905,8 @@ export const Branches = () => {
                               handleSelectBranch(branch);
                             }}
                             className={`btn btn-sm rounded-pill px-3 py-1 fw-bold d-flex align-items-center gap-1.5 shadow-2xs transition-all ${isCurrentSelected
-                                ? 'btn-danger text-white'
-                                : 'btn-outline-danger'
+                              ? 'btn-danger text-white'
+                              : 'btn-outline-danger'
                               }`}
                             style={{ fontSize: '12px' }}
                             title={isCurrentSelected ? 'Click to Deselect (Reset to All Branches)' : `Select ${branch.name} and open Dashboard`}
