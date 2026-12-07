@@ -36,6 +36,9 @@ export default defineConfig({
     react(),
     foodieNetworkBannerPlugin()
   ],
+  optimizeDeps: {
+    include: ['qrcode'],
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,
