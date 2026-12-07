@@ -84,6 +84,9 @@ export const Orders = () => {
   const [typeFilter, setTypeFilter] = useState('ALL'); // 'ALL' | 'DINE_IN' | 'TAKEAWAY'
   const [viewMode, setViewMode] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 768) ? 'cards' : 'table'); // 'table' | 'cards'
   const [paymentFilter, setPaymentFilter] = useState('ALL');
+  const [dateFilter, setDateFilter] = useState('TODAY'); // 'TODAY' | 'YESTERDAY' | 'LAST_7_DAYS' | 'CUSTOM' | 'ALL'
+  const [customStartDate, setCustomStartDate] = useState('');
+  const [customEndDate, setCustomEndDate] = useState('');
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [expandedParents, setExpandedParents] = useState(() => new Set());
 
@@ -474,8 +477,50 @@ export const Orders = () => {
   }, [orders]);
 
   // Criteria matcher for an individual order or suborder
-  const matchesOrderCriteria = (o, searchStr, tab, payFilter, tFilter, bFilter, empFilter) => {
+  const matchesOrderCriteria = (
+    o,
+    searchStr,
+    tab,
+    payFilter,
+    tFilter,
+    bFilter,
+    empFilter,
+    dFilter = 'TODAY',
+    startStr = '',
+    endStr = ''
+  ) => {
     if (!o || (!o.id && !o.order_id)) return false;
+
+    // Date filter (default: TODAY)
+    if (dFilter && dFilter !== 'ALL') {
+      const rawDate = o.rawCreatedAt || o.created_at || o.createdAt || o.placedAt || o.date;
+      const dt = rawDate ? new Date(rawDate) : null;
+      const ts = dt && !Number.isNaN(dt.getTime()) ? dt.getTime() : null;
+      if (ts === null) return false;
+
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const DAY_MS = 24 * 60 * 60 * 1000;
+
+      if (dFilter === 'TODAY') {
+        if (ts < startOfToday || ts >= startOfToday + DAY_MS) return false;
+      } else if (dFilter === 'YESTERDAY') {
+        if (ts < startOfToday - DAY_MS || ts >= startOfToday) return false;
+      } else if (dFilter === 'LAST_7_DAYS') {
+        if (ts < startOfToday - 6 * DAY_MS || ts >= startOfToday + DAY_MS) return false;
+      } else if (dFilter === 'CUSTOM') {
+        if (startStr) {
+          const [sy, sm, sd] = startStr.split('-').map(Number);
+          const startTs = new Date(sy, sm - 1, sd, 0, 0, 0, 0).getTime();
+          if (ts < startTs) return false;
+        }
+        if (endStr) {
+          const [ey, em, ed] = endStr.split('-').map(Number);
+          const endTs = new Date(ey, em - 1, ed, 23, 59, 59, 999).getTime();
+          if (ts > endTs) return false;
+        }
+      }
+    }
 
     let currentUser = user;
     if (!currentUser?.id) {
@@ -613,7 +658,11 @@ export const Orders = () => {
         String(o.table || '').toLowerCase() === 'takeaway'
       );
       const isDineIn = !isSelfService && !isTakeaway;
+      const isQrOrder =
+        String(o.source || o.order_source || '').toUpperCase() === 'CUSTOMER' ||
+        Boolean(o.qr_token || o.qrToken || o.is_qr_order);
 
+      if (tFilter === 'QR_ORDER' && !isQrOrder) return false;
       if (tFilter === 'DINE_IN' && !isDineIn) return false;
       if (tFilter === 'TAKEAWAY' && !isTakeaway) return false;
       if (tFilter === 'SELF_SERVICE' && !isSelfService) return false;
@@ -657,11 +706,25 @@ export const Orders = () => {
         paymentFilter,
         typeFilter,
         branchFilter,
-        employeeFilter
+        employeeFilter,
+        dateFilter,
+        customStartDate,
+        customEndDate
       );
 
       const matchingSuborders = suborders.filter((sub) =>
-        matchesOrderCriteria(sub, search, activeTab, paymentFilter, typeFilter, branchFilter, employeeFilter)
+        matchesOrderCriteria(
+          sub,
+          search,
+          activeTab,
+          paymentFilter,
+          typeFilter,
+          branchFilter,
+          employeeFilter,
+          dateFilter,
+          customStartDate,
+          customEndDate
+        )
       );
 
       // If search query matches a suborder display number or ID, auto-expand parent
@@ -690,7 +753,7 @@ export const Orders = () => {
     });
 
     return { filteredParentOrders: filtered, autoExpandedParentIds: autoExpand };
-  }, [rootOrders, subordersMap, parentSerialMap, search, activeTab, paymentFilter, typeFilter, branchFilter, employeeFilter]);
+  }, [rootOrders, subordersMap, parentSerialMap, search, activeTab, paymentFilter, typeFilter, branchFilter, employeeFilter, dateFilter, customStartDate, customEndDate]);
 
   const isExpanded = (parentId) => {
     const key = String(parentId);
@@ -730,56 +793,97 @@ export const Orders = () => {
         showBackButton
         actions={
           orders && orders.length > 0 ? (
-            <div className="d-flex align-items-center gap-2 flex-wrap">
-              <select
-                value={paymentFilter}
-                onChange={(e) => setPaymentFilter(e.target.value)}
-                className="form-select form-select-sm rounded-pill border-secondary-subtle fw-semibold px-3 py-1.5"
-                style={{ width: '140px', fontSize: '12px', cursor: 'pointer', backgroundColor: '#ffffff' }}
-                aria-label="Filter by Payment Method"
-              >
-                <option value="ALL">All Payments</option>
-                <option value="UNPAID">Unpaid</option>
-                <option value="PAID">Paid</option>
-              </select>
-              {user?.role !== 'employee' && (
-              <select
-                value={employeeFilter}
-                onChange={(e) => setEmployeeFilter(e.target.value)}
-                className="form-select form-select-sm rounded-pill border-secondary-subtle fw-semibold px-3 py-1.5"
-                style={{ width: '160px', fontSize: '12px', cursor: 'pointer', backgroundColor: '#ffffff' }}
-                aria-label="Filter by Employee"
-              >
-                <option value="ALL">All Employees</option>
-                {(branchScopedEmployees || []).map(emp => (
-                  <option key={emp.id} value={String(emp.id)}>
-                    {emp.name || emp.username || `Employee #${emp.id}`}
-                  </option>
-                ))}
-              </select>
-              )}
-              <SearchBar
-                placeholder="Search Order ID or Table..."
-                value={search}
-                onChange={setSearch}
-                records={rootOrders.map((order) => {
-                  const serial = parentSerialMap.get(String(order.id)) || formatOrderDisplayNumber(order, order.id);
-                  return {
-                    id: order.id,
-                    label: String(serial),
-                    title: `Order #${serial}`,
-                    subtitle: [order.status, order.orderType || (order.table ? `Table ${order.table}` : '')].filter(Boolean).join(' · '),
-                    searchText: [order.id, serial, `#${serial}`, order.orderNumber, order.table, order.status, order.orderType, order.customerPhone].filter(Boolean).join(' '),
-                  };
-                })}
-                onSelectSuggestion={(item) => {
-                  const found = (orders || []).find((order) => String(order.id) === String(item?.id));
-                  if (found) {
-                    const serial = parentSerialMap.get(String(found.id)) || formatOrderDisplayNumber(found, found.id);
-                    setSelectedOrder({ ...found, serialNumber: serial, display_order_number: serial });
-                  }
-                }}
-              />
+            <div className="d-flex align-items-center justify-content-start justify-content-md-end gap-2 flex-wrap w-100">
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <select
+                  value={dateFilter}
+                  onChange={(e) => setDateFilter(e.target.value)}
+                  className="form-select form-select-sm rounded-pill border-secondary-subtle fw-semibold px-3 py-1.5"
+                  style={{ width: 'auto', minWidth: '130px', fontSize: '12px', cursor: 'pointer', backgroundColor: '#ffffff' }}
+                  aria-label="Filter by Date"
+                  data-testid="orders-date-filter"
+                >
+                  <option value="TODAY">Today</option>
+                  <option value="YESTERDAY">Yesterday</option>
+                  <option value="LAST_7_DAYS">Last 7 Days</option>
+                  <option value="CUSTOM">Custom Range</option>
+                  <option value="ALL">All Dates</option>
+                </select>
+                {dateFilter === 'CUSTOM' && (
+                  <div className="d-flex align-items-center gap-2 flex-wrap">
+                    <input
+                      type="date"
+                      value={customStartDate}
+                      onChange={(e) => setCustomStartDate(e.target.value)}
+                      className="form-control form-control-sm rounded-pill border-secondary-subtle px-2.5"
+                      style={{ width: 'auto', fontSize: '11.5px' }}
+                      aria-label="Start Date"
+                    />
+                    <span className="text-muted small">to</span>
+                    <input
+                      type="date"
+                      value={customEndDate}
+                      onChange={(e) => setCustomEndDate(e.target.value)}
+                      className="form-control form-control-sm rounded-pill border-secondary-subtle px-2.5"
+                      style={{ width: 'auto', fontSize: '11.5px' }}
+                      aria-label="End Date"
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <select
+                  value={paymentFilter}
+                  onChange={(e) => setPaymentFilter(e.target.value)}
+                  className="form-select form-select-sm rounded-pill border-secondary-subtle fw-semibold px-3 py-1.5"
+                  style={{ width: 'auto', minWidth: '125px', fontSize: '12px', cursor: 'pointer', backgroundColor: '#ffffff' }}
+                  aria-label="Filter by Payment Method"
+                >
+                  <option value="ALL">All Payments</option>
+                  <option value="UNPAID">Unpaid</option>
+                  <option value="PAID">Paid</option>
+                </select>
+                {user?.role !== 'employee' && (
+                <select
+                  value={employeeFilter}
+                  onChange={(e) => setEmployeeFilter(e.target.value)}
+                  className="form-select form-select-sm rounded-pill border-secondary-subtle fw-semibold px-3 py-1.5"
+                  style={{ width: 'auto', minWidth: '140px', fontSize: '12px', cursor: 'pointer', backgroundColor: '#ffffff' }}
+                  aria-label="Filter by Employee"
+                >
+                  <option value="ALL">All Employees</option>
+                  {(branchScopedEmployees || []).map(emp => (
+                    <option key={emp.id} value={String(emp.id)}>
+                      {emp.name || emp.username || `Employee #${emp.id}`}
+                    </option>
+                  ))}
+                </select>
+                )}
+                <SearchBar
+                  placeholder="Search Order ID or Table..."
+                  value={search}
+                  onChange={setSearch}
+                  className="flex-grow-1 flex-sm-grow-0"
+                  style={{ minWidth: '200px', maxWidth: '100%' }}
+                  records={rootOrders.map((order) => {
+                    const serial = parentSerialMap.get(String(order.id)) || formatOrderDisplayNumber(order, order.id);
+                    return {
+                      id: order.id,
+                      label: String(serial),
+                      title: `Order #${serial}`,
+                      subtitle: [order.status, order.orderType || (order.table ? `Table ${order.table}` : '')].filter(Boolean).join(' · '),
+                      searchText: [order.id, serial, `#${serial}`, order.orderNumber, order.table, order.status, order.orderType, order.customerPhone].filter(Boolean).join(' '),
+                    };
+                  })}
+                  onSelectSuggestion={(item) => {
+                    const found = (orders || []).find((order) => String(order.id) === String(item?.id));
+                    if (found) {
+                      const serial = parentSerialMap.get(String(found.id)) || formatOrderDisplayNumber(found, found.id);
+                      setSelectedOrder({ ...found, serialNumber: serial, display_order_number: serial });
+                    }
+                  }}
+                />
+              </div>
             </div>
           ) : null
         }
@@ -802,6 +906,16 @@ export const Orders = () => {
               style={{ fontSize: '12px', backgroundColor: typeFilter === 'ALL' ? 'var(--primary-color, #F20D2D)' : 'transparent' }}
             >
               All Orders
+            </button>
+            <button
+              type="button"
+              onClick={() => setTypeFilter('QR_ORDER')}
+              className={`btn btn-sm rounded-pill px-3 py-1.5 fw-bold transition-all border-0 ${
+                typeFilter === 'QR_ORDER' ? 'text-white shadow-xs' : 'text-secondary bg-transparent'
+              }`}
+              style={{ fontSize: '12px', backgroundColor: typeFilter === 'QR_ORDER' ? 'var(--primary-color, #F20D2D)' : 'transparent' }}
+            >
+              QR Orders
             </button>
             <button
               type="button"

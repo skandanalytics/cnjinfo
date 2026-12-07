@@ -136,13 +136,15 @@ def _invoice_contact(order):
     elif method == "Razorpay Card":
         method = "Card"
 
-    customer_name = ""
-    if safe_cust:
+    customer_name = (getattr(order, "customer_name", "") or "").strip()
+    if not customer_name and safe_cust:
         customer_name = getattr(safe_cust, "name", "") or ""
-    elif safe_parent:
-        parent_cust = safe_rel(safe_parent, "customer")
-        if parent_cust:
-            customer_name = getattr(parent_cust, "name", "") or ""
+    elif not customer_name and safe_parent:
+        customer_name = (getattr(safe_parent, "customer_name", "") or "").strip()
+        if not customer_name:
+            parent_cust = safe_rel(safe_parent, "customer")
+            if parent_cust:
+                customer_name = getattr(parent_cust, "name", "") or ""
 
     from apps.accounts.phone import clean_display_phone
     customer_phone = clean_display_phone(

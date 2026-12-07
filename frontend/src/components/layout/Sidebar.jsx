@@ -188,7 +188,7 @@ export const Sidebar = () => {
           <li>
             <NavLink to={isEmployee ? "/employee/inventory" : "/admin/inventory"} className="sidebar-link" onClick={handleLinkClick}>
               <FiSliders size={18} className="flex-shrink-0" />
-              {(!sidebarCollapsed || mobileDrawerOpen) && <span>Inventory</span>}
+              {(!sidebarCollapsed || mobileDrawerOpen) && <span>Menu Availability</span>}
             </NavLink>
           </li>
           {!isEmployee && (

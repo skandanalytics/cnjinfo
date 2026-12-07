@@ -151,7 +151,7 @@ def discount_for(coupon, amount):
     return max(Decimal("0.00"), min(value, amount))
 
 
-def ineligible_reason(coupon, branch, qualifying_amount, customer, first_time, now, exclude_order=None):
+def ineligible_reason(coupon, branch, qualifying_amount, customer, first_time, now, exclude_order=None, threshold_amount=None):
     if not coupon.is_active:
         return "This coupon is not active."
     if coupon.branch_id != branch.id:
@@ -162,8 +162,9 @@ def ineligible_reason(coupon, branch, qualifying_amount, customer, first_time, n
         return "This coupon has expired."
     if coupon.usage_limit is not None and usage_count(coupon, exclude_order) >= coupon.usage_limit:
         return "This coupon has reached its usage limit."
-    if qualifying_amount < coupon.min_order_value:
-        return f"Add items worth Rs {money(coupon.min_order_value - qualifying_amount)} more to use this coupon."
+    effective_threshold = threshold_amount if threshold_amount is not None else qualifying_amount
+    if effective_threshold < coupon.min_order_value:
+        return f"Add items worth Rs {money(coupon.min_order_value - effective_threshold)} more to use this coupon."
     if coupon.is_first_time_auto:
         if not first_time:
             return "This coupon is only for first-time customers."
@@ -200,12 +201,12 @@ def normalise_codes(codes):
     return out
 
 
-def _best_auto(coupons, branch, qualifying_amount, customer, first, now, remaining, already, exclude_order=None):
+def _best_auto(coupons, branch, qualifying_amount, customer, first, now, remaining, already, exclude_order=None, threshold_amount=None):
     best = None
     for c in coupons:
         if c.pk in already:
             continue
-        if ineligible_reason(c, branch, qualifying_amount, customer, first, now, exclude_order=exclude_order) is not None:
+        if ineligible_reason(c, branch, qualifying_amount, customer, first, now, exclude_order=exclude_order, threshold_amount=threshold_amount) is not None:
             continue
         amount = discount_for(c, remaining)
         if amount <= 0:
@@ -215,7 +216,7 @@ def _best_auto(coupons, branch, qualifying_amount, customer, first, now, remaini
     return best
 
 
-def apply_coupons(branch, qualifying_amount, customer, codes=None, now=None, allow_auto=True, exclude_order=None):
+def apply_coupons(branch, qualifying_amount, customer, codes=None, now=None, allow_auto=True, exclude_order=None, threshold_amount=None):
     """Decide which coupons apply to an order whose amount (after dish discounts) is `qualifying_amount`.
     Enforces:
     - Welcome100 auto-applies for eligible first-time customers on qualifying carts.
@@ -237,7 +238,7 @@ def apply_coupons(branch, qualifying_amount, customer, codes=None, now=None, all
                 best_first = _best_auto(
                     Coupon.objects.filter(branch=branch, is_first_time_auto=True, is_active=True),
                     branch, qualifying_amount, customer, first, now, remaining, set(),
-                    exclude_order=exclude_order
+                    exclude_order=exclude_order, threshold_amount=threshold_amount
                 )
                 if best_first:
                     out.applied.append(best_first)
@@ -248,7 +249,7 @@ def apply_coupons(branch, qualifying_amount, customer, codes=None, now=None, all
                 Coupon.objects.filter(branch=branch, auto_apply=True, is_active=True),
                 branch, qualifying_amount, customer, first, now, remaining,
                 applied_ids,
-                exclude_order=exclude_order
+                exclude_order=exclude_order, threshold_amount=threshold_amount
             )
             if best_reg and best_reg.coupon.pk not in applied_ids:
                 out.applied.append(best_reg)
@@ -292,7 +293,7 @@ def apply_coupons(branch, qualifying_amount, customer, codes=None, now=None, all
             best_first = _best_auto(
                 Coupon.objects.filter(branch=branch, is_first_time_auto=True, is_active=True),
                 branch, qualifying_amount, customer, first, now, remaining, set(),
-                exclude_order=exclude_order
+                exclude_order=exclude_order, threshold_amount=threshold_amount
             )
             if best_first:
                 out.applied.append(best_first)
@@ -310,7 +311,7 @@ def apply_coupons(branch, qualifying_amount, customer, codes=None, now=None, all
         if any(a.coupon.pk == c.pk or a.coupon.code.upper() == c.code.upper() for a in out.applied):
             continue
 
-        reason = ineligible_reason(c, branch, qualifying_amount, customer, first, now, exclude_order=exclude_order)
+        reason = ineligible_reason(c, branch, qualifying_amount, customer, first, now, exclude_order=exclude_order, threshold_amount=threshold_amount)
         if reason:
             out.rejected.append((c.code, reason))
             continue
@@ -326,14 +327,15 @@ def apply_coupons(branch, qualifying_amount, customer, codes=None, now=None, all
     return out
 
 
-def offer_progress(branch, qualifying_amount, customer, applied=(), now=None):
+def offer_progress(branch, qualifying_amount, customer, applied=(), now=None, threshold_amount=None):
     """Nearest offer the customer has not unlocked yet and how much more they must add (SRS floating bar)."""
     now = now or timezone.now()
     first = is_first_time(customer)
     applied_ids = {a.coupon.pk for a in applied}
+    effective_threshold = threshold_amount if threshold_amount is not None else qualifying_amount
     best = None
     for c in Coupon.objects.filter(branch=branch, is_active=True, valid_from__lte=now, valid_to__gte=now,
-                                   min_order_value__gt=qualifying_amount).exclude(pk__in=applied_ids):
+                                   min_order_value__gt=effective_threshold).exclude(pk__in=applied_ids):
         if ineligible_reason(c, branch, c.min_order_value, customer, first, now) is not None:
             continue  # unreachable for this customer (expired, used up, first-time only, ...)
         if best is None or c.min_order_value < best.min_order_value:
@@ -341,7 +343,7 @@ def offer_progress(branch, qualifying_amount, customer, applied=(), now=None):
     if best is None:
         return None
     return {"coupon_code": best.code, "description": best.description, "min_order_value": str(best.min_order_value),
-            "remaining_amount": str(money(best.min_order_value - qualifying_amount)),
+            "remaining_amount": str(money(best.min_order_value - effective_threshold)),
             "is_first_time_offer": best.is_first_time_auto}
 
 

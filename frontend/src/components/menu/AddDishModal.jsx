@@ -263,15 +263,6 @@ export const AddDishModal = ({
       return;
     }
 
-    if (imageMode === 'file' && !imageFile && !image) {
-      setErrorMsg('Dish image is mandatory. Please select an image file to upload.');
-      return;
-    }
-    if (imageMode === 'url' && !image.trim()) {
-      setErrorMsg('Dish image is mandatory. Please provide a valid image URL.');
-      return;
-    }
-
     const trimmedDesc = description.trim();
     const capitalizedDesc = trimmedDesc ? trimmedDesc.charAt(0).toUpperCase() + trimmedDesc.slice(1) : '';
     
@@ -404,7 +395,7 @@ export const AddDishModal = ({
           {/* Left Column: Image Upload / Preview */}
           <div className="col-12 col-md-4">
             <label className="form-label text-secondary small fw-semibold mb-1">
-              Food Image <span className="text-danger">*</span>
+              Food Image <span className="text-muted fw-normal">(Optional)</span>
             </label>
 
             <div className="d-flex p-1 bg-light rounded-3 border mb-2" role="group">

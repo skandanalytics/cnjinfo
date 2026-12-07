@@ -586,13 +586,7 @@ export const Kitchen = () => {
               <FiShoppingBag size={28} />
             </div>
             <h5 className="fw-bold text-dark mb-1">No Kitchen Orders Found</h5>
-            <p className="text-muted small mb-3">There are currently no active orders in the kitchen queue for this branch.</p>
-            <div>
-              <Button variant="outline-danger" className="rounded-pill px-4 btn-sm" onClick={() => fetchOrders(true)}>
-                <FiRefreshCw size={13} className="me-1.5" />
-                Check for Orders
-              </Button>
-            </div>
+            <p className="text-muted small mb-0">There are currently no active orders in the kitchen queue for this branch.</p>
           </div>
         ) : (
           <>

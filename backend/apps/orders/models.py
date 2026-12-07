@@ -57,6 +57,7 @@ class Order(models.Model):
     customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                                  related_name="orders")
     customer_phone = models.CharField(max_length=20, blank=True)  # snapshot; empty for anonymous takeaway
+    customer_name = models.CharField(max_length=255, blank=True, default="")  # order-level snapshot
     guest_token = models.CharField(max_length=64, null=True, blank=True, db_index=True)
     table = models.ForeignKey("branches.DiningTable", on_delete=models.SET_NULL, null=True, blank=True,
                               related_name="orders")

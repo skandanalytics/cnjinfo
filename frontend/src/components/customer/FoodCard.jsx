@@ -92,7 +92,7 @@ export const FoodCard = ({ dish }) => {
       return;
     }
     const hasCustomizations = Array.isArray(dish.customizations) &&
-      dish.customizations.some(c => c && c.is_active !== false && c.isActive !== false);
+      dish.customizations.some(c => c && c.is_active !== false && c.isActive !== false && String(c.name || '').trim().length > 0);
     if (hasCustomizations) {
       navigate(`/customer/food/${dish.id}`);
       return;
@@ -188,8 +188,11 @@ export const FoodCard = ({ dish }) => {
             {dish.description}
           </p>
           {isCategoryUnavailable && (
-            <div className="mt-1.5 text-secondary fw-semibold" style={{ fontSize: '11px', color: '#64748B' }}>
-              {availableFromLabel ? `This item will be available from ${availableFromLabel}` : 'Currently unavailable'}
+            <div className="mt-1.5 d-flex flex-column gap-0.5" style={{ fontSize: '11px', color: '#64748B' }}>
+              <span className="fw-bold text-secondary">Not Available Now</span>
+              {availableFromLabel && (
+                <span className="fw-semibold">Available From {availableFromLabel}</span>
+              )}
             </div>
           )}
         </div>

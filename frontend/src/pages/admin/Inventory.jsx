@@ -4,7 +4,6 @@ import PageHeader from '../../components/layout/PageHeader';
 import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
 import BranchRequiredState from '../../components/common/BranchRequiredState';
-import SearchBar from '../../components/common/SearchBar';
 import Modal from '../../components/common/Modal';
 import Toggle from '../../components/common/Toggle';
 import Button from '../../components/common/Button';
@@ -14,15 +13,29 @@ import { menuService } from '../../services/menuService';
 import { productService, clearStaticProductCache } from '../../services/productService';
 import { FiClock, FiEdit2, FiLayers, FiCheckCircle, FiAlertCircle } from 'react-icons/fi';
 
+function formatTime12h(hhmm) {
+  if (!hhmm) return '';
+  const [hStr, mStr] = String(hhmm).slice(0, 5).split(':');
+  const h = parseInt(hStr, 10);
+  const m = parseInt(mStr, 10);
+  if (Number.isNaN(h) || Number.isNaN(m)) return hhmm;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+}
+
 export const Inventory = () => {
   const { user } = useAuth();
-  const { hasBranches, branchesLoading, selectedBranch, workingBranchId } = useBranch();
+  const { hasBranches, branchesLoading, selectedBranch, workingBranchId, branches } = useBranch();
   const isAdmin = user?.role === 'admin';
 
   const [categories, setCategories] = useState([]);
   const [dishes, setDishes] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('ALL');
+  const [currentTimeLabel, setCurrentTimeLabel] = useState(() =>
+    new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  );
 
   // Timing edit modal state (Category-level control only)
   const [editingCategory, setEditingCategory] = useState(null);
@@ -31,6 +44,13 @@ export const Inventory = () => {
   const [availableTo, setAvailableTo] = useState('11:00');
   const [savingTiming, setSavingTiming] = useState(false);
   const [timingError, setTimingError] = useState('');
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentTimeLabel(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+    }, 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   const targetBranch = useMemo(() => {
     if (selectedBranch === 'ALL') return 'ALL';
@@ -44,10 +64,11 @@ export const Inventory = () => {
         menuService.getMenus(targetBranch),
         productService.getProducts(true, targetBranch),
       ]);
-      setCategories(Array.isArray(cats) ? cats : []);
+      const catList = Array.isArray(cats) ? cats : [];
+      setCategories(catList);
       setDishes(Array.isArray(prods) ? prods : []);
     } catch (err) {
-      console.error('Error loading category availability:', err);
+      console.error('Error loading menu availability:', err);
     } finally {
       if (showLoader) setLoading(false);
     }
@@ -66,8 +87,8 @@ export const Inventory = () => {
     };
   }, [targetBranch]);
 
-  const categoryRows = useMemo(() => {
-    const q = search.trim().toLowerCase();
+  // Sort Active Categories first, Inactive Categories at bottom
+  const sortedCategories = useMemo(() => {
     return (categories || [])
       .map((cat) => {
         const catDishes = (dishes || []).filter(
@@ -76,23 +97,37 @@ export const Inventory = () => {
               (!cat.branch || !d.branch || String(d.branch) === String(cat.branch)))
         );
         const catAvailableNow = cat.is_available_now !== false && cat.status !== 'Inactive';
-        const availableDishes = catDishes.filter((d) => catAvailableNow && d.is_orderable !== false && !d.is_sold_out && d.status !== 'Out of Stock');
-        const unavailableDishes = catDishes.filter((d) => !availableDishes.includes(d));
+        const branchObj = (branches || []).find((b) => String(b.id) === String(cat.branch));
+        const branchName = branchObj?.name || (cat.branch ? `Branch #${cat.branch}` : 'Main Branch');
         return {
           ...cat,
+          branchName,
           catAvailableNow,
-          availableDishes,
-          unavailableDishes,
-          totalDishes: catDishes.length,
+          dishes: catDishes,
         };
       })
-      .filter((row) => {
-        if (!q) return true;
-        return String(row.name || '').toLowerCase().includes(q) ||
-          row.availableDishes.some((d) => String(d.name || '').toLowerCase().includes(q)) ||
-          row.unavailableDishes.some((d) => String(d.name || '').toLowerCase().includes(q));
-      });
-  }, [categories, dishes, search]);
+      .sort((a, b) => (a.catAvailableNow === b.catAvailableNow ? 0 : a.catAvailableNow ? -1 : 1));
+  }, [categories, dishes, branches]);
+
+  // Unique Category Names for Top Filter Chips (Category Name Only, no branch name)
+  const categoryChips = useMemo(() => {
+    const seen = new Set();
+    const list = [];
+    for (const c of sortedCategories) {
+      const key = String(c.name || '').trim().toLowerCase();
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        list.push({ name: c.name, key, catAvailableNow: c.catAvailableNow });
+      }
+    }
+    return list;
+  }, [sortedCategories]);
+
+  const visibleCategories = useMemo(() => {
+    if (selectedCategoryFilter === 'ALL') return sortedCategories;
+    const targetKey = String(selectedCategoryFilter).trim().toLowerCase();
+    return sortedCategories.filter((c) => String(c.name || '').trim().toLowerCase() === targetKey);
+  }, [sortedCategories, selectedCategoryFilter]);
 
   const openTimingModal = (cat) => {
     setEditingCategory(cat);
@@ -155,7 +190,7 @@ export const Inventory = () => {
   if (!branchesLoading && !hasBranches) {
     return (
       <AdminLayout>
-        <BranchRequiredState title="Category Availability" description="Create a restaurant branch before managing category timing and dish availability." />
+        <BranchRequiredState title="Menu Availability" description="Create a restaurant branch before managing category timing and dish availability." />
       </AdminLayout>
     );
   }
@@ -164,129 +199,200 @@ export const Inventory = () => {
     <AdminLayout>
       <div className="container-fluid py-3 px-2 px-md-3">
         <PageHeader
-          title="Category Availability"
-          subtitle="Manage category timing windows and view available vs. unavailable dishes"
+          title="Menu Availability"
+          subtitle="What customers can order right now"
           showBackButton
           backUrl="/admin/dashboard"
           actions={
-            <SearchBar
-              placeholder="Search category or dish..."
-              value={search}
-              onChange={setSearch}
-              records={categories.map((c) => ({ id: c.id, label: c.name, title: c.name, subtitle: c.timing_label || 'All Day' }))}
-              style={{ width: 'min(300px, 100%)', minHeight: '40px' }}
-            />
+            <div className="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-pill bg-white border shadow-2xs" style={{ fontSize: '13px' }}>
+              <FiClock className="text-danger" size={15} />
+              <span className="text-secondary fw-medium">Current Time:</span>
+              <strong className="text-dark">{currentTimeLabel}</strong>
+            </div>
           }
         />
 
         {loading ? (
           <div className="py-5 text-center"><Loader /></div>
-        ) : categoryRows.length === 0 ? (
+        ) : sortedCategories.length === 0 ? (
           <EmptyState
             title="No Categories Found"
             description="Create menu categories in Menu Management to configure availability timing."
             icon="bi-clock-history"
           />
         ) : (
-          <div className="row g-3">
-            {categoryRows.map((cat) => (
-              <div key={cat.id} className="col-12 col-lg-6">
-                <div className="card border shadow-xs rounded-4 h-100 bg-white overflow-hidden" style={{ borderColor: '#E2E8F0' }}>
-                  <div className="card-body p-3.5 d-flex flex-column gap-3 text-start">
-                    <div className="d-flex align-items-start justify-content-between gap-2">
+          <div className="d-flex flex-column gap-3">
+            {/* TOP FILTER BAR: Always includes All + Category Name Only chips */}
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setSelectedCategoryFilter('ALL')}
+                className={`btn btn-sm rounded-pill px-3.5 py-2 fw-semibold transition-all ${
+                  selectedCategoryFilter === 'ALL'
+                    ? 'btn-danger text-white shadow-xs'
+                    : 'bg-white border text-dark'
+                }`}
+                style={{ fontSize: '13px' }}
+              >
+                All
+              </button>
+              {categoryChips.map((chip) => {
+                const isSelected = String(selectedCategoryFilter).toLowerCase() === chip.key;
+                return (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    onClick={() => setSelectedCategoryFilter(chip.name)}
+                    className={`btn btn-sm rounded-pill px-3.5 py-2 fw-semibold d-inline-flex align-items-center gap-2 transition-all ${
+                      isSelected
+                        ? 'btn-danger text-white shadow-xs'
+                        : chip.catAvailableNow
+                          ? 'bg-white border text-dark'
+                          : 'bg-light border text-secondary opacity-75'
+                    }`}
+                    style={{ fontSize: '13px' }}
+                  >
+                    <span
+                      className="rounded-circle d-inline-block"
+                      style={{
+                        width: '7px',
+                        height: '7px',
+                        backgroundColor: isSelected ? '#FFFFFF' : (chip.catAvailableNow ? '#16A34A' : '#94A3B8')
+                      }}
+                    />
+                    <span>{chip.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* CATEGORY DETAIL CARDS */}
+            <div className="d-flex flex-column gap-3">
+              {visibleCategories.map((cat) => (
+                <div key={cat.id} className="card border shadow-sm rounded-4 bg-white overflow-hidden" style={{ borderColor: '#E2E8F0' }}>
+                  <div className="card-body p-4 d-flex flex-column gap-3 text-start">
+                    <div className="d-flex align-items-start justify-content-between flex-wrap gap-3 pb-3 border-bottom">
                       <div>
-                        <div className="d-flex align-items-center gap-2 flex-wrap">
-                          <FiLayers className="text-danger" size={16} />
-                          <h6 className="fw-bold text-dark mb-0">{cat.name}</h6>
+                        <div className="d-flex align-items-center gap-2.5 flex-wrap">
+                          <FiLayers className="text-danger" size={20} />
+                          <h4 className="fw-bold text-dark mb-0">{cat.name}</h4>
                           <span
-                            className={`badge rounded-pill px-2.5 py-1 fw-semibold ${
+                            className="badge bg-light text-dark border rounded-pill px-2.5 py-1 fw-semibold"
+                            style={{ fontSize: '11.5px' }}
+                          >
+                            Branch: {cat.branchName}
+                          </span>
+                          <span
+                            className={`badge rounded-pill px-3 py-1 fw-semibold ${
                               cat.catAvailableNow
                                 ? 'bg-success-subtle text-success border border-success-subtle'
                                 : 'bg-secondary-subtle text-secondary border border-secondary-subtle'
                             }`}
-                            style={{ fontSize: '11px' }}
+                            style={{ fontSize: '12px' }}
                           >
-                            {cat.catAvailableNow ? 'Active Now' : 'Outside Window'}
+                            {cat.catAvailableNow ? 'Open right now' : 'Closed right now'}
                           </span>
                         </div>
-                        <div className="d-flex align-items-center gap-1.5 text-secondary small mt-1.5" style={{ fontSize: '12.5px' }}>
-                          <FiClock size={13} className="text-danger" />
-                          <span className="fw-medium">
-                            Category Timing: <strong className="text-dark">{cat.timing_enabled ? cat.timing_label : 'All Day (No Timing Limit)'}</strong>
-                          </span>
+
+                        <div className="mt-2 d-flex flex-column gap-1" style={{ fontSize: '13.5px' }}>
+                          {!cat.catAvailableNow && cat.available_from && (
+                            <div className="text-danger fw-semibold">
+                              Opens at {formatTime12h(cat.available_from)}
+                            </div>
+                          )}
+                          <div className="text-secondary d-flex align-items-center gap-1.5">
+                            <FiClock size={14} className="text-danger" />
+                            <span>
+                              Served:{' '}
+                              <strong className="text-dark">
+                                {cat.timing_enabled && cat.available_from && cat.available_to
+                                  ? `${formatTime12h(cat.available_from)} to ${formatTime12h(cat.available_to)}`
+                                  : 'All Day'}
+                              </strong>
+                            </span>
+                          </div>
                         </div>
                       </div>
 
                       {isAdmin && (
-                        <div className="d-flex align-items-center gap-2 flex-shrink-0">
+                        <div className="d-flex align-items-center gap-2 flex-wrap">
                           <button
                             type="button"
                             onClick={() => handleQuickToggleTiming(cat)}
-                            className={`btn btn-sm rounded-pill px-2.5 py-1 fw-semibold ${
+                            className={`btn btn-sm rounded-pill px-3 py-1.5 fw-semibold ${
                               cat.timing_enabled ? 'btn-outline-secondary' : 'btn-outline-danger'
                             }`}
-                            style={{ fontSize: '11.5px' }}
+                            style={{ fontSize: '12.5px' }}
                           >
                             {cat.timing_enabled ? 'Disable Timing' : 'Enable Timing'}
                           </button>
                           <button
                             type="button"
                             onClick={() => openTimingModal(cat)}
-                            className="btn btn-sm btn-light border rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1"
-                            style={{ fontSize: '11.5px' }}
-                            title="Edit Category Timing"
+                            className="btn btn-sm btn-danger rounded-pill px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5"
+                            style={{ fontSize: '12.5px' }}
                           >
-                            <FiEdit2 size={12} /> Edit
+                            <FiEdit2 size={13} /> Change Hours
                           </button>
                         </div>
                       )}
                     </div>
 
-                    <div className="row g-2 pt-2 border-top">
-                      <div className="col-12 col-sm-6">
-                        <div className="p-2.5 rounded-3 bg-success-subtle bg-opacity-50 border border-success-subtle h-100">
-                          <div className="d-flex align-items-center gap-1.5 fw-bold text-success small mb-1.5" style={{ fontSize: '12px' }}>
-                            <FiCheckCircle size={13} />
-                            <span>Available Dishes ({cat.availableDishes.length})</span>
-                          </div>
-                          {cat.availableDishes.length === 0 ? (
-                            <div className="text-muted small" style={{ fontSize: '11.5px' }}>No available dishes</div>
-                          ) : (
-                            <div className="d-flex flex-wrap gap-1">
-                              {cat.availableDishes.map((d) => (
-                                <span key={d.id} className="badge bg-white text-dark border fw-medium" style={{ fontSize: '11px' }}>
-                                  {d.name}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
+                    {/* Items List */}
+                    <div>
+                      <div className="d-flex align-items-center justify-content-between mb-2.5">
+                        <h6 className="fw-bold text-dark mb-0">
+                          Items ({cat.dishes.length})
+                        </h6>
+                        <span
+                          className={`small fw-semibold d-inline-flex align-items-center gap-1 ${
+                            cat.catAvailableNow ? 'text-success' : 'text-secondary'
+                          }`}
+                        >
+                          {cat.catAvailableNow ? <FiCheckCircle size={14} /> : <FiAlertCircle size={14} />}
+                          <span>{cat.catAvailableNow ? 'Available Now' : 'Not Available Now'}</span>
+                        </span>
                       </div>
 
-                      <div className="col-12 col-sm-6">
-                        <div className="p-2.5 rounded-3 bg-light border h-100">
-                          <div className="d-flex align-items-center gap-1.5 fw-bold text-secondary small mb-1.5" style={{ fontSize: '12px' }}>
-                            <FiAlertCircle size={13} />
-                            <span>Unavailable Dishes ({cat.unavailableDishes.length})</span>
-                          </div>
-                          {cat.unavailableDishes.length === 0 ? (
-                            <div className="text-muted small" style={{ fontSize: '11.5px' }}>None</div>
-                          ) : (
-                            <div className="d-flex flex-wrap gap-1">
-                              {cat.unavailableDishes.map((d) => (
-                                <span key={d.id} className="badge bg-secondary-subtle text-secondary border fw-medium" style={{ fontSize: '11px' }}>
-                                  {d.name}
-                                </span>
-                              ))}
-                            </div>
-                          )}
+                      {cat.dishes.length === 0 ? (
+                        <div className="p-4 text-center bg-light rounded-3 text-secondary small">
+                          No dishes in this category yet.
                         </div>
-                      </div>
+                      ) : (
+                        <div className="row g-2">
+                          {cat.dishes.map((dish) => {
+                            const dishAvail = cat.catAvailableNow && dish.is_orderable !== false && !dish.is_sold_out && dish.status !== 'Out of Stock';
+                            return (
+                              <div key={dish.id} className="col-12 col-sm-6 col-md-4">
+                                <div
+                                  className={`p-3 rounded-3 border d-flex align-items-center justify-content-between gap-2 ${
+                                    dishAvail ? 'bg-white' : 'bg-light opacity-75'
+                                  }`}
+                                >
+                                  <span className="fw-semibold text-dark text-truncate" style={{ fontSize: '13.5px' }}>
+                                    {dish.name}
+                                  </span>
+                                  <span
+                                    className={`badge rounded-pill px-2.5 py-1 fw-semibold flex-shrink-0 ${
+                                      dishAvail
+                                        ? 'bg-success-subtle text-success'
+                                        : 'bg-secondary-subtle text-secondary'
+                                    }`}
+                                    style={{ fontSize: '11px' }}
+                                  >
+                                    {dishAvail ? 'Available Now' : 'Not Available Now'}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -294,7 +400,7 @@ export const Inventory = () => {
       <Modal
         isOpen={Boolean(editingCategory)}
         onClose={() => !savingTiming && setEditingCategory(null)}
-        title={`Category Timing: ${editingCategory?.name || ''}`}
+        title={`Change Hours: ${editingCategory?.name || ''}`}
       >
         <form onSubmit={handleSaveTiming}>
           {timingError && <div className="alert alert-danger py-2 small mb-3">{timingError}</div>}

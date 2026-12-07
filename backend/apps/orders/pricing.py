@@ -131,13 +131,21 @@ def price_order(branch, lines, order_type, customer=None, coupon_codes=None, now
         })
 
     merchandise = items_subtotal + custom_total - discount_total
-    outcome = apply_coupons(branch, merchandise, customer, coupon_codes, now, allow_auto=allow_auto)
+    total_item_quantity = sum((l.quantity for _, l, _, _ in resolved), 0)
+    takeaway = money(Decimal(total_item_quantity) * Decimal("10.00")) if order_type == "TAKEAWAY" else ZERO
+    pre_coupon_taxable = merchandise + takeaway
+    pre_coupon_gst = money(pre_coupon_taxable * branch.gst_rate / 100)
+    if service_tax_enabled and order_type not in ("TAKEAWAY", "SELF_SERVICE"):
+        _, pre_coupon_service = service_charge_for(merchandise, branch.service_charge_rate)
+    else:
+        pre_coupon_service = Decimal("0.00")
+    pre_coupon_total = (pre_coupon_taxable + pre_coupon_gst + pre_coupon_service).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+
+    outcome = apply_coupons(branch, merchandise, customer, coupon_codes, now, allow_auto=allow_auto, threshold_amount=pre_coupon_total)
     coupon_total = sum((a.amount for a in outcome.applied), ZERO)
     food_after_coupon = merchandise - coupon_total
     # For every takeaway order, apply a packing charge of ₹10 per item quantity:
     # Packing Charges = Total takeaway item quantities × ₹10
-    total_item_quantity = sum((l.quantity for _, l, _, _ in resolved), 0)
-    takeaway = money(Decimal(total_item_quantity) * Decimal("10.00")) if order_type == "TAKEAWAY" else ZERO
     taxable = food_after_coupon + takeaway
     gst = money(taxable * branch.gst_rate / 100)
     if service_tax_enabled and order_type not in ("TAKEAWAY", "SELF_SERVICE"):
@@ -179,7 +187,7 @@ def price_order(branch, lines, order_type, customer=None, coupon_codes=None, now
         "service_charge_rate": service_rate, "service_charge_amount": service,
         "amount_before_round": raw_total, "round_off": round_off, "total_amount": payable,
         "is_first_time_customer": outcome.first_time,
-        "offer_progress": offer_progress(branch, merchandise, customer, outcome.applied, now),
+        "offer_progress": offer_progress(branch, merchandise, customer, outcome.applied, now, threshold_amount=pre_coupon_total),
         "_applied_coupons": outcome.applied,  # internal: consumed by order creation (Phase 7), stripped for APIs
     }
 

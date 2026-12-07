@@ -5,7 +5,7 @@ import formatCurrency from '../../utils/formatCurrency';
 import { sanitizeCustomizationText } from '../../utils/orderNumber';
 import { cleanDisplayPhone } from '../../utils/phoneUtils';
 import { useAuth } from '../../hooks/useAuth';
-import { FiCheck, FiChevronRight, FiClock, FiCreditCard, FiDollarSign, FiDownload, FiEye, FiInfo, FiPercent, FiPlus, FiPrinter, FiRotateCcw, FiTag, FiX } from 'react-icons/fi';
+import { FiCheck, FiChevronRight, FiClock, FiCreditCard, FiDollarSign, FiDownload, FiEdit2, FiEye, FiInfo, FiPercent, FiPlus, FiPrinter, FiRotateCcw, FiTag, FiX } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import { getInvoiceData, shareBillViaWhatsApp, printThermalReceipt } from '../../utils/invoiceEngine';
 import AvailableCouponsModal from './AvailableCouponsModal';
@@ -27,6 +27,14 @@ export const OrderDetailsModal = ({
 }) => {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin' || user?.role === 'employee' || user?.role === 'SUPER_ADMIN';
+  const isSuperOrAdmin = Boolean(
+    user?.is_superuser ||
+    user?.role === 'SUPER_ADMIN' ||
+    user?.backendRole === 'SUPER_ADMIN' ||
+    user?.role === 'ADMIN' ||
+    user?.backendRole === 'ADMIN' ||
+    (user?.role === 'admin' && user?.backendRole !== 'CASHIER' && user?.backendRole !== 'CHEF' && user?.backendRole !== 'STAFF' && user?.role !== 'employee')
+  );
   const canConfirmRefund = Boolean(
     user?.is_superuser ||
     user?.role === 'SUPER_ADMIN' ||
@@ -43,6 +51,11 @@ export const OrderDetailsModal = ({
   const [couponError, setCouponError] = useState('');
   const [availableCoupons, setAvailableCoupons] = useState([]);
   const [couponsLoading, setCouponsLoading] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState(false);
+  const [custNameInput, setCustNameInput] = useState('');
+  const [custPhoneInput, setCustPhoneInput] = useState('');
+  const [custSaving, setCustSaving] = useState(false);
+  const [custError, setCustError] = useState('');
   const [couponsError, setCouponsError] = useState('');
   const [selectedCoupon, setSelectedCoupon] = useState(null);
   const [isCouponsModalOpen, setIsCouponsModalOpen] = useState(false);
@@ -59,10 +72,12 @@ export const OrderDetailsModal = ({
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [showPrintMenu, setShowPrintMenu] = useState(false);
   const [currentOrder, setCurrentOrder] = useState(order || null);
+  const [availCouponUnlocked, setAvailCouponUnlocked] = useState(false);
   const loadedCouponOrderIdRef = useRef(null);
 
   useEffect(() => {
     setCurrentOrder(order || null);
+    setAvailCouponUnlocked(false);
   }, [order]);
 
   useEffect(() => {
@@ -147,7 +162,8 @@ export const OrderDetailsModal = ({
     ).map(c => typeof c === 'object' ? c : { code: c, discount: null });
   const appliedCodes = appliedCouponsList.map(c => String(c?.code || c || '').toUpperCase().trim()).filter(Boolean);
   const appliedCouponDiscount = Number(ord.coupon_discount_total || ord.couponDiscount || ord.discount_amount || ord.discount || 0);
-  const couponCodeDisplay = ord.coupon_code || ord.voucher || ord.voucherCode || ord.coupon || (appliedCouponsList[0]?.code) || '';
+  const rawCouponCode = ord.coupon_code || ord.voucher || ord.voucherCode || ord.coupon || (appliedCouponsList[0]?.code) || '';
+  const couponCodeDisplay = ['-', '—', 'null', 'none', 'undefined'].includes(String(rawCouponCode).trim().toLowerCase()) ? '' : String(rawCouponCode).trim();
   const hasAppliedCoupon = appliedCouponDiscount > 0 || appliedCouponsList.length > 0 || Boolean(couponCodeDisplay);
 
   const formatPaymentMethod = (order) => {
@@ -771,13 +787,31 @@ export const OrderDetailsModal = ({
 
           <div className="d-flex align-items-center justify-content-between mt-4 mb-3 pt-3.5 border-top">
             <h6 className="fw-bold text-dark mb-0">Invoice calculations</h6>
-            <div className="d-flex align-items-center gap-2.5">
-              {hasAppliedCoupon && (
+            <div className="d-flex align-items-center gap-2.5 flex-wrap">
+              {hasAppliedCoupon ? (
                 <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1" style={{ fontSize: '11px', margin: '2px 0' }}>
                   {appliedCouponsList.length > 1 ? `${appliedCouponsList.length} Coupons Applied` : 'Coupon Applied'}
                 </span>
+              ) : (!isPaid && !isCompleted && String(ord.status || '').toLowerCase() !== 'cancelled' && (hasCustomerPhone || (isSuperOrAdmin && availCouponUnlocked))) ? (
+                <span className="badge bg-light text-secondary border rounded-pill px-3 py-1 fw-semibold" style={{ fontSize: '11px', margin: '2px 0' }}>
+                  Apply Coupon
+                </span>
+              ) : null}
+              {!hasCustomerPhone && isSuperOrAdmin && !isPaid && !isCompleted && String(ord.status || '').toLowerCase() !== 'cancelled' && !availCouponUnlocked && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAvailCouponUnlocked(true);
+                    loadEligibleCoupons();
+                  }}
+                  className="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fw-bold text-nowrap"
+                  style={{ fontSize: '11px' }}
+                  data-testid="avail-coupon-btn"
+                >
+                  Avail Coupon
+                </button>
               )}
-              {hasCustomerPhone && !isPaid && !isCompleted && String(ord.status || '').toLowerCase() !== 'cancelled' && (
+              {(hasCustomerPhone || (isSuperOrAdmin && availCouponUnlocked)) && !isPaid && !isCompleted && String(ord.status || '').toLowerCase() !== 'cancelled' && (
                 <button
                   type="button"
                   onClick={() => {
@@ -795,7 +829,7 @@ export const OrderDetailsModal = ({
           </div>
 
           {/* REQ-5 & REQ-33 & REQ-50: Applied coupons and promo coupon input - always show applied coupons if any */}
-          {hasCustomerPhone && (appliedCouponsList.length > 0 || (!isPaid && !isCompleted && String(ord.status || '').toLowerCase() !== 'cancelled')) && (
+          {(hasCustomerPhone || (isSuperOrAdmin && availCouponUnlocked) || appliedCouponsList.length > 0) && (appliedCouponsList.length > 0 || (!isPaid && !isCompleted && String(ord.status || '').toLowerCase() !== 'cancelled')) && (
             <div className="p-3 my-3 bg-light rounded-3 border">
               {appliedCouponsList.length > 0 && (
                 <div className={`d-flex flex-column gap-2 ${!isPaid && !isCompleted && appliedCouponsList.length < 2 ? 'mb-2.5 pb-2 border-bottom' : ''}`}>
@@ -1011,14 +1045,114 @@ export const OrderDetailsModal = ({
                 )}
               </>
             )}
-            <div className="mb-2 d-flex align-items-center justify-content-between">
-              <span className="text-secondary">Customer Name:</span>
-              <strong className="text-dark">{ord.customer_name || ord.customerName || ord.customer?.name || '-'}</strong>
-            </div>
-            <div className="mb-2 d-flex align-items-center justify-content-between">
-              <span className="text-secondary">Customer Phone:</span>
-              <strong className="text-dark">{cleanDisplayPhone(ord.customer_phone || ord.customerPhone || ord.customer?.phone) || '-'}</strong>
-            </div>
+            {!editingCustomer ? (
+              <>
+                <div className="mb-2 d-flex align-items-center justify-content-between">
+                  <span className="text-secondary">Customer Name:</span>
+                  <div className="d-flex align-items-center gap-2">
+                    <strong className="text-dark">{ord.customer_name || ord.customerName || ord.customer?.name || '-'}</strong>
+                    {isAdmin && String(ord.status || '').toLowerCase() !== 'cancelled' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCustNameInput(ord.customer_name || ord.customerName || ord.customer?.name || '');
+                          setCustPhoneInput(cleanDisplayPhone(ord.customer_phone || ord.customerPhone || ord.customer?.phone) || '');
+                          setCustError('');
+                          setEditingCustomer(true);
+                        }}
+                        className="btn btn-link btn-sm p-0 text-danger text-decoration-none d-inline-flex align-items-center gap-1 fw-semibold"
+                        style={{ fontSize: '11.5px' }}
+                        title="Edit Customer Details"
+                      >
+                        <FiEdit2 size={12} /> Edit
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="mb-2 d-flex align-items-center justify-content-between">
+                  <span className="text-secondary">Customer Phone:</span>
+                  <strong className="text-dark">{cleanDisplayPhone(ord.customer_phone || ord.customerPhone || ord.customer?.phone) || '-'}</strong>
+                </div>
+              </>
+            ) : (
+              <div className="mb-2 p-2.5 rounded-3 bg-light border d-flex flex-column gap-2">
+                {custError && <div className="text-danger small fw-semibold" style={{ fontSize: '11.5px' }}>{custError}</div>}
+                <div>
+                  <label className="form-label small text-secondary mb-0.5" style={{ fontSize: '11px' }}>Customer Name (Optional)</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm rounded-2"
+                    placeholder="Enter customer name"
+                    value={custNameInput}
+                    onChange={(e) => setCustNameInput(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="form-label small text-secondary mb-0.5" style={{ fontSize: '11px' }}>Customer Mobile (Optional)</label>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    className="form-control form-control-sm rounded-2"
+                    placeholder="Enter 10-digit mobile number"
+                    value={custPhoneInput}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+                      setCustPhoneInput(digits);
+                      if (custError) setCustError('');
+                    }}
+                  />
+                </div>
+                <div className="d-flex justify-content-end gap-2 mt-1">
+                  <button
+                    type="button"
+                    disabled={custSaving}
+                    onClick={() => { setEditingCustomer(false); setCustError(''); }}
+                    className="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                    style={{ fontSize: '11.5px' }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={custSaving}
+                    onClick={async () => {
+                      const cleanedPhone = String(custPhoneInput || '').replace(/\D/g, '').slice(0, 10);
+                      if (cleanedPhone && cleanedPhone.length !== 10) {
+                        setCustError('Mobile number must be exactly 10 digits.');
+                        return;
+                      }
+                      setCustError('');
+                      setCustSaving(true);
+                      try {
+                        const { staffJson } = await import('../../services/adminApi');
+                        const updated = await staffJson(`/orders/${ord.id}/`, {
+                          method: 'PATCH',
+                          body: JSON.stringify({
+                            customer_name: custNameInput.trim(),
+                            customer_phone: cleanedPhone,
+                          }),
+                        });
+                        if (updated) {
+                          setCurrentOrder(updated);
+                          if (onOrderUpdated) onOrderUpdated(updated);
+                          window.dispatchEvent(new CustomEvent('foodie_orders_updated'));
+                        }
+                        setEditingCustomer(false);
+                      } catch (err) {
+                        setCustError(err?.message || 'Failed to update customer details.');
+                      } finally {
+                        setCustSaving(false);
+                      }
+                    }}
+                    className="btn btn-sm btn-danger rounded-pill px-3 fw-bold"
+                    style={{ fontSize: '11.5px' }}
+                  >
+                    {custSaving ? 'Saving...' : 'Save'}
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="mb-2 d-flex align-items-center justify-content-between flex-wrap gap-1">
               <span className="text-secondary">Payment Status:</span>
               {isPaid ? (

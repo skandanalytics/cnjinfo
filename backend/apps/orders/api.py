@@ -307,9 +307,18 @@ class OrderDetailView(APIView):
         coupon_code = request.data.get("coupon_code")
         coupon_codes = request.data.get("coupon_codes")
         remove_coupon = request.data.get("remove_coupon")
+        has_customer_name = "customer_name" in request.data
+        has_customer_phone = "customer_phone" in request.data
 
-        if enabled_raw is None and coupon_code is None and coupon_codes is None and remove_coupon is None:
-            return Response({"detail": "Missing service_charge_enabled, coupon_code, or remove_coupon field.", "code": "invalid_input"}, status=status.HTTP_400_BAD_REQUEST)
+        if (
+            enabled_raw is None
+            and coupon_code is None
+            and coupon_codes is None
+            and remove_coupon is None
+            and not has_customer_name
+            and not has_customer_phone
+        ):
+            return Response({"detail": "Missing updatable order fields.", "code": "invalid_input"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             with transaction.atomic():
@@ -326,6 +335,28 @@ class OrderDetailView(APIView):
 
                 if order.status == Order.Status.CANCELLED:
                     return Response({"detail": "Cannot modify a cancelled order.", "code": "order_cancelled"}, status=status.HTTP_400_BAD_REQUEST)
+
+                # Option A: Order-level customer info update only (never creates/modifies User profile or other orders)
+                if has_customer_name or has_customer_phone:
+                    update_fields = []
+                    if has_customer_name:
+                        order.customer_name = str(request.data.get("customer_name") or "").strip()[:255]
+                        update_fields.append("customer_name")
+                    if has_customer_phone:
+                        raw_phone = str(request.data.get("customer_phone") or "").strip()
+                        if raw_phone:
+                            digits = "".join(ch for ch in raw_phone if ch.isdigit())
+                            if len(digits) < 10 or len(digits) > 15:
+                                return Response({"customer_phone": ["Please enter a valid mobile number (10-15 digits)."]}, status=status.HTTP_400_BAD_REQUEST)
+                            order.customer_phone = raw_phone[:20]
+                        else:
+                            order.customer_phone = ""
+                        update_fields.append("customer_phone")
+                    if update_fields:
+                        order.save(update_fields=update_fields)
+                    if enabled_raw is None and coupon_code is None and coupon_codes is None and remove_coupon is None:
+                        order.refresh_from_db()
+                        return Response(serialize_order(order))
 
                 # If this is a continuation, operate on root order for session coupons
                 root = order.parent_order if order.parent_order_id else order
@@ -347,6 +378,14 @@ class OrderDetailView(APIView):
                 session_dish_discount = sum((o.dish_discount_total for o in all_session_orders), Decimal("0.00"))
                 session_takeaway = sum((o.takeaway_charge for o in all_session_orders), Decimal("0.00"))
                 qualifying_amount = session_subtotal + session_customization - session_dish_discount
+                from apps.orders.pricing import money, service_charge_for
+                pre_taxable = qualifying_amount + session_takeaway
+                pre_gst = money(pre_taxable * branch.gst_rate / 100) if branch else Decimal("0.00")
+                if branch and root.service_charge_rate > 0 and root.order_type not in ("TAKEAWAY", "SELF_SERVICE"):
+                    _, pre_service = service_charge_for(qualifying_amount, branch.service_charge_rate)
+                else:
+                    pre_service = Decimal("0.00")
+                pre_coupon_total = (pre_taxable + pre_gst + pre_service).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
 
                 from apps.coupons.models import Coupon, CouponRedemption
                 from apps.coupons.services import apply_coupons
@@ -360,7 +399,7 @@ class OrderDetailView(APIView):
                     remaining_codes = list(CouponRedemption.objects.filter(order=root).values_list("coupon_code", flat=True))
                     CouponRedemption.objects.filter(order=root).delete()
                     if remaining_codes:
-                        outcome = apply_coupons(branch, qualifying_amount, root.customer, remaining_codes, allow_auto=False, exclude_order=root)
+                        outcome = apply_coupons(branch, qualifying_amount, root.customer, remaining_codes, allow_auto=False, exclude_order=root, threshold_amount=pre_coupon_total)
                         root.coupon_discount_total = sum((a.amount for a in outcome.applied), Decimal("0.00"))
                         for a in outcome.applied:
                             CouponRedemption.objects.create(
@@ -393,7 +432,7 @@ class OrderDetailView(APIView):
                         root.coupon_discount_total = Decimal("0.00")
                         CouponRedemption.objects.filter(order=root).delete()
                     else:
-                        outcome = apply_coupons(branch, qualifying_amount, root.customer, req_codes, allow_auto=False, exclude_order=root)
+                        outcome = apply_coupons(branch, qualifying_amount, root.customer, req_codes, allow_auto=False, exclude_order=root, threshold_amount=pre_coupon_total)
                         if outcome.rejected:
                             return Response({"detail": outcome.rejected[0][1], "code": "coupon_rejected"}, status=status.HTTP_400_BAD_REQUEST)
                         if not outcome.applied:
@@ -737,7 +776,16 @@ class OrderEligibleCouponsView(APIView):
         session_subtotal = sum((o.items_subtotal for o in all_session_orders), Decimal("0.00"))
         session_customization = sum((o.customization_total for o in all_session_orders), Decimal("0.00"))
         session_dish_discount = sum((o.dish_discount_total for o in all_session_orders), Decimal("0.00"))
+        session_takeaway = sum((o.takeaway_charge for o in all_session_orders), Decimal("0.00"))
         qualifying_amount = max(Decimal("0.00"), session_subtotal + session_customization - session_dish_discount)
+        from apps.orders.pricing import money, service_charge_for
+        pre_taxable = qualifying_amount + session_takeaway
+        pre_gst = money(pre_taxable * branch.gst_rate / 100)
+        if root.service_charge_rate > 0 and root.order_type not in ("TAKEAWAY", "SELF_SERVICE"):
+            _, pre_service = service_charge_for(qualifying_amount, branch.service_charge_rate)
+        else:
+            pre_service = Decimal("0.00")
+        pre_coupon_total = (pre_taxable + pre_gst + pre_service).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
 
         from django.utils import timezone
         now = timezone.now()
@@ -754,7 +802,7 @@ class OrderEligibleCouponsView(APIView):
 
         coupons_list = []
         for c in branch_coupons:
-            reason = ineligible_reason(c, branch, qualifying_amount, customer, first_time, now, exclude_order=root)
+            reason = ineligible_reason(c, branch, qualifying_amount, customer, first_time, now, exclude_order=root, threshold_amount=pre_coupon_total)
 
             potential_discount = discount_for(c, qualifying_amount) if not reason else Decimal("0.00")
 

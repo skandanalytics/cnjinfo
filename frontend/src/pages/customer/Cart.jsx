@@ -231,6 +231,13 @@ export const Cart = () => {
   };
 
   const currentNetSubtotal = Math.round(Number(serverCart?.pricing?.merchandise_total ?? getSubtotal()) * 100) / 100;
+  const currentEligibilityTotal = Math.round(
+    Number(
+      serverCart?.pricing?.total_amount != null
+        ? (Number(serverCart.pricing.total_amount) + Number(serverCart.pricing.coupon_discount_total || 0))
+        : getSubtotal()
+    ) * 100
+  ) / 100;
   const appliedList = Array.isArray(serverCart?.pricing?.coupons) && serverCart.pricing.coupons.length > 0
     ? serverCart.pricing.coupons
     : (Array.isArray(coupon?.appliedList) && coupon.appliedList.length > 0
@@ -243,7 +250,7 @@ export const Cart = () => {
     .filter((row) => isFirstTime || !(row.isFirstTimeOffer || row.is_first_time_offer))
     .map((row) => ({
       coupon: row,
-      remaining: Math.max(0, Math.round((Number(row.minOrderValue || row.minimum_order_amount || 0) - currentNetSubtotal) * 100) / 100),
+      remaining: Math.max(0, Math.round((Number(row.minOrderValue || row.minimum_order_amount || 0) - currentEligibilityTotal) * 100) / 100),
     }))
     .filter((row) => row.remaining > 0)
     .sort((a, b) => a.remaining - b.remaining)[0] || { coupon: null, remaining: 0 };
@@ -515,11 +522,12 @@ export const Cart = () => {
                           <div className="d-flex align-items-center gap-2">
                             <input
                               type="tel"
+                              inputMode="numeric"
                               className="form-control form-control-sm rounded-3"
                               placeholder="Enter 10-digit mobile number"
                               value={otpPhone}
-                              onChange={(e) => setOtpPhone(e.target.value)}
-                              maxLength={15}
+                              onChange={(e) => setOtpPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                              maxLength={10}
                             />
                             <button
                               type="button"
@@ -737,9 +745,9 @@ export const Cart = () => {
                       } else if ((c.isFirstTimeOffer || c.is_first_time_offer) && !isFirstTime) {
                         enabled = false;
                         reason = 'This coupon is only for first-time customers.';
-                      } else if (currentNetSubtotal < minReq) {
+                      } else if (currentEligibilityTotal < minReq) {
                         enabled = false;
-                        const needed = Math.max(0, Math.round((minReq - currentNetSubtotal) * 100) / 100);
+                        const needed = Math.max(0, Math.round((minReq - currentEligibilityTotal) * 100) / 100);
                         reason = `Add items worth ${formatCurrency(needed)} more. Minimum order ${formatCurrency(minReq)}.`;
                       }
                       return {

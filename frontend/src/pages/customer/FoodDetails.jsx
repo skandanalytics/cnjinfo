@@ -323,11 +323,11 @@ export const FoodDetails = () => {
                       variant="secondary"
                       className="w-100 py-2.5 rounded-pill"
                     >
-                      Currently Unavailable
+                      Not Available Now
                     </Button>
                     <span className="text-muted small fw-semibold d-block mt-1" style={{ fontSize: '12px' }}>
                       {dish.category_available_from_display
-                        ? `This item will be available from ${dish.category_available_from_display}`
+                        ? `Available From ${dish.category_available_from_display}`
                         : 'This item is outside its category availability hours.'}
                     </span>
                   </div>

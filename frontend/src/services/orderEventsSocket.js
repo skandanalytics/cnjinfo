@@ -1,4 +1,4 @@
-import { notifyOrderCreated } from './notificationService';
+import { notifyOrderCreated, notificationService } from './notificationService';
 import { getStaffAccess, refreshStaffSession } from './staffClient';
 import { getWsUrl } from '../config/apiConfig';
 
@@ -125,6 +125,19 @@ function dispatchLivePayload(data) {
         total_amount: data.total_amount,
         branch_id: data.branch_id || data.branchId
       });
+    } else if (data.order_id && data.status) {
+      const upperStatus = String(data.status).toUpperCase().trim();
+      if (['PREPARING', 'READY', 'SERVING', 'SERVED', 'COMPLETED', 'CANCELLED'].includes(upperStatus)) {
+        const isTakeaway = String(data.order_type || data.orderType || data.table || '').toUpperCase().includes('TAKEAWAY');
+        notificationService.syncOrderNotificationStatus(
+          data.order_id,
+          upperStatus,
+          data.order_number || data.display_order_number || data.order_id,
+          isTakeaway,
+          data.branch_id || data.branchId,
+          data.total_amount ?? null
+        );
+      }
     }
   }
   const resource = data.resource;

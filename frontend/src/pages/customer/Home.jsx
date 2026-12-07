@@ -979,7 +979,7 @@ export const Home = () => {
           <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
             <h6 className="fw-bold text-dark mb-0 ms-1" style={{ fontSize: '14px' }}>Browse Categories</h6>
 
-            {filteredDishes && filteredDishes.length > 0 && (
+            {filteredDishes && filteredDishes.length > 1 && (
               <select
                 value={sortBy}
                 onChange={(e) => { setSortBy(e.target.value); setCurrentPage(1); }}

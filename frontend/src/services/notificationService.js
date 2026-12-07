@@ -301,39 +301,50 @@ export const notificationService = {
     return localNotification;
   },
 
-  syncOrderNotificationStatus: (orderId, status, displayNumber = null, isTakeaway = false, branchId = null) => {
+  syncOrderNotificationStatus: (orderId, status, displayNumber = null, isTakeaway = false, branchId = null, totalAmount = null) => {
     clearNotificationCache();
     const upper = String(status || '').toUpperCase().trim();
     const num = displayNumber || orderId;
     const statusTextMap = {
+      PREPARING: `Order #${num} is Preparing!`,
       READY: isTakeaway ? `Takeaway Order #${num} is Ready for counter pickup!` : `Order #${num} is Ready!`,
       SERVING: `Order #${num} is Serving!`,
       SERVED: `Order #${num} is Served!`,
       COMPLETED: `Order #${num} is Completed.`,
       CANCELLED: `Order #${num} was Cancelled.`,
     };
-    const nextText = statusTextMap[upper] || `Order #${num} status: ${upper}`;
+    const baseText = statusTextMap[upper] || `Order #${num} status: ${upper}`;
+    const escapedNum = String(num).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const exactNumRegex = new RegExp(`#${escapedNum}(?!\\d)`);
     try {
       const existing = getLocalNotifications();
       let updatedAny = false;
       const nextList = existing.map((n) => {
-        if (String(n.orderId) === String(orderId) || (n.text && n.text.includes(`#${num}`))) {
+        const matchesOrderId = n.orderId != null && String(n.orderId) === String(orderId);
+        const matchesExactNum = !n.orderId && n.text && exactNumRegex.test(n.text);
+        if (matchesOrderId || matchesExactNum) {
           updatedAny = true;
+          const existingTotalMatch = n.text ? n.text.match(/Total:\s*₹[\d.,]+/) : null;
+          const totalSuffix = (totalAmount != null && Number(totalAmount) > 0)
+            ? ` (Total: ₹${totalAmount})`
+            : (existingTotalMatch ? ` (${existingTotalMatch[0]})` : '');
           return {
             ...n,
             orderId,
+            orderNumber: num,
             status: upper,
-            text: nextText,
+            text: `${baseText}${totalSuffix}`,
             read: false,
             date: new Date().toISOString(),
           };
         }
         return n;
       });
-      if (!updatedAny && ['READY', 'SERVING', 'SERVED', 'COMPLETED'].includes(upper)) {
+      if (!updatedAny && ['PREPARING', 'READY', 'SERVING', 'SERVED', 'COMPLETED'].includes(upper)) {
+        const totalSuffix = (totalAmount != null && Number(totalAmount) > 0) ? ` (Total: ₹${totalAmount})` : '';
         nextList.unshift({
           id: `local_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
-          text: nextText,
+          text: `${baseText}${totalSuffix}`,
           read: false,
           date: new Date().toISOString(),
           branchId,

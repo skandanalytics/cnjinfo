@@ -613,10 +613,20 @@ export const Pos = () => {
       }
       setDishes(dedupedDishes);
 
-      // Extract unique categories from dishes & menus
+      // Extract unique categories from orderable dishes & active menus (hide unavailable-window categories)
       const rawCategories = Array.isArray(catList) ? catList : [];
-      const catNames = new Set(dishList.map(d => d.category).filter(Boolean));
-      rawCategories.forEach(c => { if (c.name) catNames.add(c.name); });
+      const unavailableCatNames = new Set(
+        rawCategories
+          .filter(c => c && c.is_available_now === false)
+          .map(c => String(c.name || '').trim().toLowerCase())
+      );
+      const orderableDishes = rawDishes.filter(d => d.category_is_available_now !== false);
+      const catNames = new Set(orderableDishes.map(d => d.category).filter(Boolean));
+      rawCategories.forEach(c => {
+        if (c?.name && c.is_available_now !== false && !unavailableCatNames.has(String(c.name).trim().toLowerCase())) {
+          catNames.add(c.name);
+        }
+      });
       setCategories(['ALL', ...Array.from(catNames)]);
 
       setCoupons(Array.isArray(couponList) ? couponList : []);
@@ -2833,14 +2843,14 @@ export const Pos = () => {
                     <FiSearch size={36} />
                   </div>
                   <h6 className="fw-bold text-dark mb-1">
-                    {dishes.length === 0 ? 'No Dish Items Available' : 'No Dishes Found'}
+                    {dishes.length === 0 ? 'No Dishes Available' : 'No Dishes Found'}
                   </h6>
                   <p className="text-muted small mb-3">
                     {dishes.length === 0
-                      ? 'Please add dishes to this branch before continuing.'
+                      ? (isAdmin ? 'Please add dishes to this branch before continuing.' : 'There are currently no dishes available in this branch.')
                       : 'Try adjusting your category, food type, or search term.'}
                   </p>
-                  {dishes.length === 0 && (
+                  {dishes.length === 0 && isAdmin && (
                     <button
                       type="button"
                       onClick={() => navigate('/admin/menus')}

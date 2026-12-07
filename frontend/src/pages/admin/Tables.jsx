@@ -675,10 +675,10 @@ export const Tables = () => {
                 <Button
                   onClick={() => setIsAddOpen(true)}
                   variant="primary"
-                  className="d-flex align-items-center gap-2 py-2 px-3.5 rounded-pill fw-bold shadow-xs ms-2"
-                  style={{ height: '42px', fontSize: '13px' }}
+                  className="d-flex align-items-center gap-2 py-2 px-3.5 rounded-pill fw-bold shadow-xs ms-2 text-nowrap flex-shrink-0"
+                  style={{ height: '42px', fontSize: '13px', whiteSpace: 'nowrap' }}
                 >
-                  <FiPlus /> Add Table
+                  <FiPlus className="flex-shrink-0" /> Add Table
                 </Button>
               )}
             </div>
