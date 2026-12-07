@@ -91,12 +91,6 @@ export const FoodCard = ({ dish }) => {
       window.dispatchEvent(new CustomEvent('foodie_open_order_type_modal'));
       return;
     }
-    const hasCustomizations = Array.isArray(dish.customizations) &&
-      dish.customizations.some(c => c && c.is_active !== false && c.isActive !== false && String(c.name || '').trim().length > 0);
-    if (hasCustomizations) {
-      navigate(`/customer/food/${dish.id}`);
-      return;
-    }
     addToCart(dish, 1);
   };
 

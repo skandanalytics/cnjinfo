@@ -169,16 +169,28 @@ export async function resolveAuthoritativeBranch({ forceRefresh = false } = {}) 
       }
       // If the saved branch is invalid/stale, clear it and fall back
       console.warn(`[BranchResolution] Cached branch ${saved} is invalid or inactive. Clearing and resolving fresh branch.`);
-      sessionStorage.removeItem('foodie_public_branch');
-      localStorage.removeItem('foodie_public_branch');
-      sessionStorage.removeItem('foodie_branch_name');
-      localStorage.removeItem('foodie_branch_name');
-      sessionStorage.removeItem('foodie_branch_source');
-      localStorage.removeItem('foodie_branch_source');
-      sessionStorage.removeItem('foodie_selected_table');
-      localStorage.removeItem('foodie_selected_table');
-      sessionStorage.removeItem('foodie_table_number');
-      localStorage.removeItem('foodie_table_number');
+      [
+        'foodie_public_branch',
+        'foodie_branch_id',
+        'foodie_branch_name',
+        'foodie_branch_source',
+        'foodie_table',
+        'foodie_selected_table',
+        'foodie_last_dine_in_table',
+        'foodie_table_number',
+        'foodie_table_status',
+        'foodie_table_session_owner',
+        'foodie_table_occupied_by_other',
+        'foodie_guest_token',
+        'foodie_cart',
+        'foodie_guest_cart',
+        'foodie_guest_cart_temp',
+        'foodie_guest_cart_unmerged',
+        'foodie_cached_server_cart',
+      ].forEach((k) => {
+        try { sessionStorage.removeItem(k); } catch {}
+        try { localStorage.removeItem(k); } catch {}
+      });
     }
 
     // 5. Default fallback for customer visit: pick primary or first active branch

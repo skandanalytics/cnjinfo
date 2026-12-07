@@ -9,12 +9,14 @@ import { orderService } from './services/orderService';
 
 import ErrorBoundary from './components/common/ErrorBoundary';
 import Loader from './components/common/Loader';
+import { validateCustomerStorage } from './utils/customerStorageValidation';
 
 function App() {
   const [appReady, setAppReady] = useState(false);
 
   useEffect(() => {
     setAppReady(true);
+    validateCustomerStorage().catch(() => {});
     const isReset = localStorage.getItem('foodie_fresh_start_v2');
     if (!isReset) {
       orderService.resetAllOrders();
