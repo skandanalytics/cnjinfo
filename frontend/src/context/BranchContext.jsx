@@ -158,7 +158,12 @@ export function BranchProvider({ children }) {
       if (!isSuperAdmin && user?.branchId) return;
       const nextId = e?.detail?.branchId;
       if (nextId !== undefined && nextId !== null && String(nextId) !== String(selectedBranch)) {
-        setSelectedBranchState(String(nextId));
+        const nextStr = String(nextId);
+        if (nextStr !== 'ALL' && !branches.some(b => String(b.id) === nextStr)) {
+          pendingBranchIdRef.current = nextStr;
+          refreshBranches();
+        }
+        setSelectedBranchState(nextStr);
       }
     };
     const handleStorage = (e) => {

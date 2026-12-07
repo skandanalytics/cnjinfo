@@ -667,10 +667,10 @@ export const Home = () => {
     return <FiGrid size={13} />;
   };
 
-  // Bug 7: Hide Out of Stock dishes from Customer Menu
+  // Keep toggled-OFF dishes (is_sold_out) visible on Customer Menu so FoodCard renders them greyed out & unavailable
   const visibleCustomerProducts = (products || []).filter((dish) => {
+    if (dish.is_sold_out === true || dish.isSoldOut === true) return true;
     const outOfStock =
-      dish.is_sold_out === true ||
       dish.is_orderable === false ||
       dish.status === 'Out of Stock' ||
       dish.status === 'OUT_OF_STOCK' ||
@@ -1030,14 +1030,9 @@ export const Home = () => {
 
           {/* Active Category Description Notice (auto-hides after ~1 min on mobile) */}
           {activeCategoryDescription && showCategoryDesc && (
-            <div className="d-flex align-items-center gap-2 px-3 py-2 mb-2 rounded-3 bg-light border border-light-subtle text-start">
-              <span className="badge bg-danger text-white fw-bold rounded-pill px-2.5 py-1 flex-shrink-0" style={{ fontSize: '10px' }}>
-                {primarySelectedCategory || `${selectedCategories.length} Categories`}
-              </span>
-              <span className="text-secondary small fw-medium" style={{ fontSize: '11.5px', lineHeight: '1.4' }}>
-                {activeCategoryDescription}
-              </span>
-            </div>
+            <p className="text-secondary small mb-2 px-1 text-start" style={{ fontSize: '12px', lineHeight: '1.4' }}>
+              {activeCategoryDescription}
+            </p>
           )}
 
           {(products || []).length > 0 && (availableFoodTypes.has('veg') || availableFoodTypes.has('non-veg') || availableFoodTypes.has('vegan')) && (

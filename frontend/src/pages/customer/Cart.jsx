@@ -4,6 +4,7 @@ import CustomerLayout from '../../components/layout/CustomerLayout';
 import { useCart } from '../../hooks/useCart';
 import CartItem from '../../components/customer/CartItem';
 import EmptyState from '../../components/common/EmptyState';
+import Loader from '../../components/common/Loader';
 import Button from '../../components/common/Button';
 import formatCurrency from '../../utils/formatCurrency';
 import BackButton from '../../components/common/BackButton';
@@ -24,6 +25,7 @@ export const Cart = () => {
   const { isAuthenticated, user, loading: authLoading, sendOTP, verifyOTP } = useAuth();
   const {
     cartItems,
+    cartLoading,
     addToCart,
     increaseQuantity,
     decreaseQuantity,
@@ -327,6 +329,16 @@ export const Cart = () => {
       : (cartTypesSet.size === 1 && cartTypesSet.has('vegan'))
         ? 'Vegan'
         : 'Recommended';
+
+  if (cartLoading && cartItems.length === 0) {
+    return (
+      <CustomerLayout>
+        <div className="py-5">
+          <Loader />
+        </div>
+      </CustomerLayout>
+    );
+  }
 
   if (cartItems.length === 0) {
     return (

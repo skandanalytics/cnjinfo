@@ -123,19 +123,27 @@ export const CustomerLayout = ({ children }) => {
         }
 
         if (!hasDineInTable()) return null;
-        let rawTable = tableContext?.tableNumber && tableContext.tableNumber !== 'Takeaway'
-          ? tableContext.tableNumber
-          : '';
+        let rawTable = '';
+        try {
+          const authoritativeNum = sessionStorage.getItem('foodie_table_number') || localStorage.getItem('foodie_table_number');
+          if (authoritativeNum && authoritativeNum !== 'Takeaway') {
+            rawTable = authoritativeNum;
+          }
+        } catch {}
         if (!rawTable) {
           try {
             const tableRaw = sessionStorage.getItem('foodie_table') || localStorage.getItem('foodie_table');
             if (tableRaw) {
               const parsed = JSON.parse(tableRaw);
-              if (parsed?.tableNumber && parsed.tableNumber !== 'Takeaway') {
-                rawTable = parsed.tableNumber;
+              const tNum = parsed?.tableNumber || parsed?.table_number;
+              if (tNum && tNum !== 'Takeaway') {
+                rawTable = tNum;
               }
             }
           } catch {}
+        }
+        if (!rawTable && tableContext?.tableNumber && tableContext.tableNumber !== 'Takeaway') {
+          rawTable = tableContext.tableNumber;
         }
         if (!rawTable) {
           const selectedId = getSelectedTableId();

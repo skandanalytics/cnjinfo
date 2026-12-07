@@ -306,8 +306,6 @@ class FoodSerializer(BranchBoundSerializerMixin, serializers.ModelSerializer):
 
     def validate_image_url(self, value):
         value = (value or "").strip()
-        if not value and not self.instance:
-            raise serializers.ValidationError("Dish image is mandatory.")
         if value and value.split(":", 1)[0].lower() not in ALLOWED_IMAGE_URL_SCHEMES:
             raise serializers.ValidationError("Image URL must start with http:// or https://.")
         return value

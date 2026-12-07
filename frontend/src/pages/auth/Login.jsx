@@ -14,6 +14,15 @@ export const Login = () => {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
+  const [forgotStep, setForgotStep] = useState(1);
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [resetOtp, setResetOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [forgotError, setForgotError] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [generatedOtp, setGeneratedOtp] = useState('');
   const [successNotice, setSuccessNotice] = useState(() => {
     if (location.state?.successMessage) return location.state.successMessage;
     const searchParams = new URLSearchParams(location.search);
@@ -189,6 +198,18 @@ export const Login = () => {
             />
           </div>
 
+          <div className="d-flex justify-content-end mb-2">
+            <button
+              type="button"
+              onClick={() => setIsForgotModalOpen(true)}
+              className="btn btn-link btn-sm p-0 text-danger fw-semibold text-decoration-none"
+              style={{ fontSize: '12.5px' }}
+              data-testid="admin-forgot-password-btn"
+            >
+              Forgot Password?
+            </button>
+          </div>
+
           {error && <div className="text-danger small mb-3 fw-semibold text-start">{error}</div>}
 
           <div className="d-grid gap-2 mt-3">
@@ -201,6 +222,80 @@ export const Login = () => {
         <p className="text-muted small mt-3 mb-0">Sign in with your Admin ID, employee code, email, or registered mobile number.</p>
       </div>
       </div>
+
+      {isForgotModalOpen && (
+        <div className="modal fade show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)', zIndex: 1055 }}>
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+              <div className="modal-header border-bottom px-4 py-3">
+                <h5 className="modal-title fw-bold text-dark mb-0">Reset Admin Password</h5>
+                <button type="button" className="btn-close" onClick={handleCloseForgotModal} aria-label="Close" />
+              </div>
+              <div className="modal-body p-4">
+                {forgotError && <div className="alert alert-danger py-2 small fw-semibold mb-3">{forgotError}</div>}
+                {forgotStep === 1 && (
+                  <form onSubmit={handleSendResetCode}>
+                    <Input
+                      label="Email or Registered Phone"
+                      type="text"
+                      placeholder="Enter email or 10-digit mobile"
+                      value={forgotIdentifier}
+                      onChange={(e) => { setForgotIdentifier(e.target.value); setForgotError(''); }}
+                      required
+                    />
+                    <div className="d-flex justify-content-end gap-2 mt-3">
+                      <Button type="button" variant="outline-secondary" onClick={handleCloseForgotModal}>Cancel</Button>
+                      <Button type="submit" variant="primary" loading={forgotLoading}>Send Reset Code</Button>
+                    </div>
+                  </form>
+                )}
+                {forgotStep === 2 && (
+                  <form onSubmit={handleResetPassword}>
+                    <div className="alert alert-info py-2 small mb-3">
+                      Verification code sent! (Dev code: <strong>{generatedOtp}</strong>)
+                    </div>
+                    <Input
+                      label="Verification Code"
+                      type="text"
+                      placeholder="4-digit code"
+                      value={resetOtp}
+                      onChange={(e) => { setResetOtp(e.target.value); setForgotError(''); }}
+                      required
+                    />
+                    <Input
+                      label="New Password"
+                      type="password"
+                      placeholder="Minimum 4 characters"
+                      value={newPassword}
+                      onChange={(e) => { setNewPassword(e.target.value); setForgotError(''); }}
+                      required
+                    />
+                    <Input
+                      label="Confirm Password"
+                      type="password"
+                      placeholder="Re-enter password"
+                      value={confirmPassword}
+                      onChange={(e) => { setConfirmPassword(e.target.value); setForgotError(''); }}
+                      required
+                    />
+                    <div className="d-flex justify-content-end gap-2 mt-3">
+                      <Button type="button" variant="outline-secondary" onClick={handleCloseForgotModal}>Cancel</Button>
+                      <Button type="submit" variant="primary" loading={forgotLoading}>Reset Password</Button>
+                    </div>
+                  </form>
+                )}
+                {forgotStep === 3 && (
+                  <div className="text-center py-2">
+                    <div className="text-success fw-bold mb-2">Password Reset Successful</div>
+                    <p className="text-muted small mb-3">Your login credentials have been updated.</p>
+                    <Button type="button" variant="primary" onClick={handleCloseForgotModal}>Back to Login</Button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

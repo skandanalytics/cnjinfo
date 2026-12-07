@@ -1523,7 +1523,13 @@ export const MenuEditor = () => {
         <AddDishModal
           isOpen={isAddOpen}
           branchId={selectedBranchForModal || (!isAllBranchesMode && selectedBranch !== 'ALL' ? selectedBranch : null)}
-          defaultCategory={comboMode ? 'Combo Offer' : (selectedCategoryObjs.length === 1 ? selectedCategoryObjs[0].name : '')}
+          defaultCategory={
+            comboMode
+              ? 'Combo Offer'
+              : (selectedBranchForModal && branchSelectedCategory[selectedBranchForModal] && branchSelectedCategory[selectedBranchForModal] !== 'ALL')
+                ? (categoriesList.find(c => String(c.id) === String(branchSelectedCategory[selectedBranchForModal]) || c.name === branchSelectedCategory[selectedBranchForModal])?.name || '')
+                : (selectedCategoryObjs.length === 1 ? selectedCategoryObjs[0].name : '')
+          }
           onClose={() => {
             setIsAddOpen(false);
             setSelectedBranchForModal(null);

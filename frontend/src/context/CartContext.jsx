@@ -133,6 +133,7 @@ export const CartProvider = ({ children }) => {
     }
   });
 
+  const [cartLoading, setCartLoading] = useState(true);
   const [cartItems, setCartItems] = useState(() => {
     if (typeof window === 'undefined') return [];
     try {
@@ -345,6 +346,8 @@ export const CartProvider = ({ children }) => {
         return;
       }
 
+      setCartLoading(true);
+      try {
       if (!isStaffScreen() && (usesServerCart(user) || (!user && !isStaffOrdering()))) {
         try {
           if (!user && !isStaffOrdering()) {
@@ -489,6 +492,11 @@ export const CartProvider = ({ children }) => {
           setCartItems([]);
         }
       }
+      } finally {
+        if (currentFetchId === fetchIdRef.current) {
+          setCartLoading(false);
+        }
+      }
     };
 
     loadBackendCart();
@@ -503,10 +511,21 @@ export const CartProvider = ({ children }) => {
       if (tNum === 'takeaway' || tableInfo.isTakeaway) {
         setOrderType('TAKEAWAY');
         setSelectedTableId(null);
+        try {
+          sessionStorage.removeItem('foodie_table_number');
+          localStorage.removeItem('foodie_table_number');
+        } catch {}
       } else {
         setOrderType('DINE_IN');
         const tid = tableInfo.tableId || tableInfo.id;
         if (tid) setSelectedTableId(tid);
+        if (tableInfo.tableNumber || tableInfo.table_number) {
+          const displayNum = String(tableInfo.tableNumber || tableInfo.table_number);
+          try {
+            sessionStorage.setItem('foodie_table_number', displayNum);
+            localStorage.setItem('foodie_table_number', displayNum);
+          } catch {}
+        }
       }
     } else {
       sessionStorage.removeItem('foodie_table');
@@ -1393,6 +1412,7 @@ export const CartProvider = ({ children }) => {
       tableContext,
       coupon,
       orderLogs,
+      cartLoading,
       addToCart,
       removeFromCart,
       increaseQuantity,

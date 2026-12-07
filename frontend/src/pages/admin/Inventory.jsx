@@ -52,6 +52,30 @@ export const Inventory = () => {
     return () => clearInterval(timer);
   }, []);
 
+  const handleToggleDishAvailability = async (dish) => {
+    if (!isAdmin || !dish?.id) return;
+    const nextSoldOut = !(dish.is_sold_out === true || dish.isSoldOut === true);
+    setDishes((prev) =>
+      (prev || []).map((d) =>
+        String(d.id) === String(dish.id)
+          ? { ...d, is_sold_out: nextSoldOut, isSoldOut: nextSoldOut, is_orderable: !nextSoldOut }
+          : d
+      )
+    );
+    try {
+      const { staffJson } = await import('../../services/adminApi');
+      await staffJson(`/foods/${dish.id}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_sold_out: nextSoldOut }),
+      });
+      clearStaticProductCache();
+      window.dispatchEvent(new CustomEvent('foodie_products_updated'));
+    } catch (err) {
+      console.error('Failed to toggle dish availability:', err);
+      loadCategoryAvailability(false);
+    }
+  };
+
   const targetBranch = useMemo(() => {
     if (selectedBranch === 'ALL') return 'ALL';
     return workingBranchId || selectedBranch || 'ALL';
@@ -282,39 +306,41 @@ export const Inventory = () => {
                           >
                             Branch: {cat.branchName}
                           </span>
-                          <span
-                            className={`badge rounded-pill px-3 py-1 fw-semibold ${
-                              cat.catAvailableNow
-                                ? 'bg-success-subtle text-success border border-success-subtle'
-                                : 'bg-secondary-subtle text-secondary border border-secondary-subtle'
-                            }`}
-                            style={{ fontSize: '12px' }}
-                          >
-                            {cat.catAvailableNow ? 'Open right now' : 'Closed right now'}
-                          </span>
+                          {cat.dishes.length > 0 && (
+                            <span
+                              className={`small fw-semibold ${
+                                cat.catAvailableNow ? 'text-success' : 'text-secondary'
+                              }`}
+                              style={{ fontSize: '12.5px' }}
+                            >
+                              {cat.catAvailableNow ? 'Open right now' : 'Closed right now'}
+                            </span>
+                          )}
                         </div>
 
-                        <div className="mt-2 d-flex flex-column gap-1" style={{ fontSize: '13.5px' }}>
-                          {!cat.catAvailableNow && cat.available_from && (
-                            <div className="text-danger fw-semibold">
-                              Opens at {formatTime12h(cat.available_from)}
+                        {cat.dishes.length > 0 && (
+                          <div className="mt-2 d-flex flex-column gap-1" style={{ fontSize: '13.5px' }}>
+                            {!cat.catAvailableNow && cat.available_from && (
+                              <div className="text-danger fw-semibold">
+                                Opens at {formatTime12h(cat.available_from)}
+                              </div>
+                            )}
+                            <div className="text-secondary d-flex align-items-center gap-1.5">
+                              <FiClock size={14} className="text-danger" />
+                              <span>
+                                Served:{' '}
+                                <strong className="text-dark">
+                                  {cat.timing_enabled && cat.available_from && cat.available_to
+                                    ? `${formatTime12h(cat.available_from)} to ${formatTime12h(cat.available_to)}`
+                                    : 'All Day'}
+                                </strong>
+                              </span>
                             </div>
-                          )}
-                          <div className="text-secondary d-flex align-items-center gap-1.5">
-                            <FiClock size={14} className="text-danger" />
-                            <span>
-                              Served:{' '}
-                              <strong className="text-dark">
-                                {cat.timing_enabled && cat.available_from && cat.available_to
-                                  ? `${formatTime12h(cat.available_from)} to ${formatTime12h(cat.available_to)}`
-                                  : 'All Day'}
-                              </strong>
-                            </span>
                           </div>
-                        </div>
+                        )}
                       </div>
 
-                      {isAdmin && (
+                      {isAdmin && cat.dishes.length > 0 && (
                         <div className="d-flex align-items-center gap-2 flex-wrap">
                           <button
                             type="button"
@@ -344,24 +370,27 @@ export const Inventory = () => {
                         <h6 className="fw-bold text-dark mb-0">
                           Items ({cat.dishes.length})
                         </h6>
-                        <span
-                          className={`small fw-semibold d-inline-flex align-items-center gap-1 ${
-                            cat.catAvailableNow ? 'text-success' : 'text-secondary'
-                          }`}
-                        >
-                          {cat.catAvailableNow ? <FiCheckCircle size={14} /> : <FiAlertCircle size={14} />}
-                          <span>{cat.catAvailableNow ? 'Available Now' : 'Not Available Now'}</span>
-                        </span>
+                        {cat.dishes.length > 0 && (
+                          <span
+                            className={`small fw-semibold d-inline-flex align-items-center gap-1 ${
+                              cat.catAvailableNow ? 'text-success' : 'text-secondary'
+                            }`}
+                          >
+                            {cat.catAvailableNow ? <FiCheckCircle size={14} /> : <FiAlertCircle size={14} />}
+                            <span>{cat.catAvailableNow ? 'Available Now' : 'Not Available Now'}</span>
+                          </span>
+                        )}
                       </div>
 
                       {cat.dishes.length === 0 ? (
                         <div className="p-4 text-center bg-light rounded-3 text-secondary small">
-                          No dishes in this category yet.
+                          No dishes available in this category.
                         </div>
                       ) : (
                         <div className="row g-2">
                           {cat.dishes.map((dish) => {
-                            const dishAvail = cat.catAvailableNow && dish.is_orderable !== false && !dish.is_sold_out && dish.status !== 'Out of Stock';
+                            const isDishOn = !(dish.is_sold_out === true || dish.isSoldOut === true);
+                            const dishAvail = cat.catAvailableNow && isDishOn && dish.is_orderable !== false && dish.status !== 'Out of Stock';
                             return (
                               <div key={dish.id} className="col-12 col-sm-6 col-md-4">
                                 <div
@@ -369,19 +398,36 @@ export const Inventory = () => {
                                     dishAvail ? 'bg-white' : 'bg-light opacity-75'
                                   }`}
                                 >
-                                  <span className="fw-semibold text-dark text-truncate" style={{ fontSize: '13.5px' }}>
-                                    {dish.name}
-                                  </span>
-                                  <span
-                                    className={`badge rounded-pill px-2.5 py-1 fw-semibold flex-shrink-0 ${
-                                      dishAvail
-                                        ? 'bg-success-subtle text-success'
-                                        : 'bg-secondary-subtle text-secondary'
-                                    }`}
-                                    style={{ fontSize: '11px' }}
-                                  >
-                                    {dishAvail ? 'Available Now' : 'Not Available Now'}
-                                  </span>
+                                  <div className="d-flex flex-column min-w-0">
+                                    <span className="fw-semibold text-dark text-truncate" style={{ fontSize: '13.5px' }}>
+                                      {dish.name}
+                                    </span>
+                                    <span
+                                      className={`small fw-semibold ${dishAvail ? 'text-success' : 'text-secondary'}`}
+                                      style={{ fontSize: '11px' }}
+                                    >
+                                      {dishAvail ? 'Available' : 'Unavailable'}
+                                    </span>
+                                  </div>
+                                  {isAdmin ? (
+                                    <div className="flex-shrink-0">
+                                      <Toggle
+                                        checked={isDishOn}
+                                        onChange={() => handleToggleDishAvailability(dish)}
+                                        className="mb-0"
+                                        aria-label={`Toggle availability for ${dish.name}`}
+                                      />
+                                    </div>
+                                  ) : (
+                                    <span
+                                      className={`small fw-semibold flex-shrink-0 ${
+                                        dishAvail ? 'text-success' : 'text-secondary'
+                                      }`}
+                                      style={{ fontSize: '11px' }}
+                                    >
+                                      {dishAvail ? 'ON' : 'OFF'}
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                             );

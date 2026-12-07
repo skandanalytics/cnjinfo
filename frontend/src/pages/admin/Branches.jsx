@@ -89,6 +89,7 @@ export const Branches = () => {
   // Form State
   const [formData, setFormData] = useState({
     name: '',
+    restaurantName: 'Foodie Restaurant',
     code: '',
     city: '',
     address: '',
@@ -108,6 +109,7 @@ export const Branches = () => {
     setEditingBranch(null);
     setFormData({
       name: '',
+      restaurantName: 'Foodie Restaurant',
       code: '',
       city: '',
       address: '',
@@ -139,6 +141,7 @@ export const Branches = () => {
     setEditingBranch(branch);
     setFormData({
       name: branch.name || '',
+      restaurantName: branch.restaurantName || branch.restaurant_name || 'Foodie Restaurant',
       code: branch.code || '',
       city: branch.city || '',
       address: branch.address || '',
@@ -440,11 +443,13 @@ export const Branches = () => {
                 </label>
                 <input
                   type="text"
-                  className="form-control rounded-3 bg-light text-dark fw-medium"
-                  style={{ minHeight: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px', cursor: 'default' }}
-                  value="Foodie Restaurant"
-                  readOnly
-                  disabled
+                  name="restaurantName"
+                  className="form-control rounded-3 text-dark fw-medium"
+                  style={{ height: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
+                  placeholder="Restaurant Name"
+                  value={formData.restaurantName}
+                  onChange={handleFormChange}
+                  required
                 />
               </div>
             )}

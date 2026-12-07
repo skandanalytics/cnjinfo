@@ -38,6 +38,7 @@ def public_food(food, request, now=None):
         "original_price": str(price), "discounted_price": str(money(price - amount)),
         "discount_percent": str(percent), "has_discount": disc is not None,
         "calories": food.calories,
+        "is_sold_out": bool(food.is_sold_out),
         "is_orderable": is_orderable(food) and cat_avail, "stock_status": stock_status(food),
         "quantity": None if inventory_of(food) is None else inventory_of(food).quantity,
         "primary_image": display_image(food, request),

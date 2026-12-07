@@ -645,7 +645,7 @@ export const Pos = () => {
           if (isTrack && activeOrderId) {
             handleTrackExistingOrder(activeOrderId, found);
           } else if (isContinue && activeOrderId) {
-            staffJson(`/orders/${activeOrderId}/`).then((ord) => {
+            staffJson(`/orders/${activeOrderId}/`).then(async (ord) => {
               if (ord) {
                 const paySt = String(ord.payment_status || ord.paymentStatus || '').toUpperCase();
                 const isPaid = ['PAID', 'COUNTER_PAID', 'REFUNDED'].includes(paySt) || Boolean(ord.is_paid);
@@ -655,8 +655,10 @@ export const Pos = () => {
                   setParentOrder(null);
                   return;
                 }
-                handleContinueOrderFromModal({
+                await handleContinueOrderFromModal({
                   ...ord,
+                  customer_phone: ord.customer_phone || ord.customerPhone || ord.customer?.phone || searchParams.get('phone') || '',
+                  customer_name: ord.customer_name || ord.customerName || ord.customer?.name || searchParams.get('name') || '',
                   tableId: found.id,
                   table_id: found.id,
                   tableNumber: found.number,
@@ -736,7 +738,7 @@ export const Pos = () => {
           handleTrackExistingOrder(activeOrderId, found);
           setSearchParams({ table: found.id }, { replace: true });
         } else if (isContinue && activeOrderId) {
-          staffJson(`/orders/${activeOrderId}/`).then((ord) => {
+          staffJson(`/orders/${activeOrderId}/`).then(async (ord) => {
             if (ord) {
               const isPaid = ord.payment_status === 'PAID' || ord.paymentStatus === 'PAID' || ord.is_paid;
               const rawStatus = String(ord.status || '').toUpperCase();
@@ -745,8 +747,10 @@ export const Pos = () => {
                 setParentOrder(null);
                 return;
               }
-              handleContinueOrderFromModal({
+              await handleContinueOrderFromModal({
                 ...ord,
+                customer_phone: ord.customer_phone || ord.customerPhone || ord.customer?.phone || searchParams.get('phone') || '',
+                customer_name: ord.customer_name || ord.customerName || ord.customer?.name || searchParams.get('name') || '',
                 tableId: found.id,
                 table_id: found.id,
                 tableNumber: found.number,
@@ -987,6 +991,11 @@ export const Pos = () => {
         if (dt === 'veg' && !foodTypeFilter.veg) return false;
         if (dt === 'non-veg' && !foodTypeFilter['non-veg']) return false;
         if (dt === 'vegan' && !foodTypeFilter.vegan) return false;
+      }
+
+      // Hide toggled-OFF dishes completely in Take Order
+      if (dish.is_sold_out === true || dish.isSoldOut === true || dish.is_active === false) {
+        return false;
       }
 
       // Availability filter

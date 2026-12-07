@@ -12,6 +12,7 @@ export const normalizeFoodType = (type) => {
 
 export const isDishOutOfStock = (dish) => {
   if (!dish) return false;
+  if (dish.is_sold_out === true || dish.isSoldOut === true) return true;
   if (dish.is_orderable === false || dish.is_available === false) return true;
   const status = String(dish.status || dish.stock_status || '');
   if (status === 'Out of Stock' || status === 'OUT_OF_STOCK') return true;
@@ -209,8 +210,9 @@ export const filterAndSortProducts = (products, options = {}) => {
 
   const isOutOfStock = (p) => isDishOutOfStock(p);
 
-  // Customers should not be able to see out of stock items anywhere
-  return result.filter((p) => !isOutOfStock(p));
+  // Keep toggled-OFF dishes (is_sold_out) visible on Customer Menu so FoodCard renders them greyed out & unavailable;
+  // only hide truly out-of-stock (0 stock) items if not toggled via Menu Availability.
+  return result.filter((p) => (p.is_sold_out === true || p.isSoldOut === true) || !isOutOfStock(p));
 };
 
 export default filterAndSortProducts;
