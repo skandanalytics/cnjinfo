@@ -38,11 +38,10 @@ export const FoodCard = ({ dish }) => {
 
   const discountLabel = calculatedPct > 0 ? `${calculatedPct}% OFF` : `OFFER AVAILABLE`;
 
-  const isCategoryUnavailable = dish.category_is_available_now === false;
   const availableFromLabel = dish.category_available_from_display || '';
   const isOutOfStock = isDishOutOfStock(dish);
-  const currentStock = dish.stock !== undefined && dish.stock !== null && dish.stock !== '' ? Number(dish.stock) : 10;
-  const isLowStock = !isOutOfStock && currentStock > 0 && currentStock <= 5;
+  const isCategoryUnavailable = dish.category_is_available_now === false && dish.is_orderable === false;
+  const isLowStock = false;
 
   const isPopular = Boolean(
     dish.isPopular ||
@@ -132,14 +131,14 @@ export const FoodCard = ({ dish }) => {
           }}
         />
 
-        {/* OUT OF STOCK Badge Overlay */}
+        {/* NOT AVAILABLE Badge Overlay */}
         {isOutOfStock && (
           <div className="position-absolute top-50 start-50 translate-middle text-center w-100 px-2" style={{ zIndex: 2 }}>
             <span className="badge bg-dark text-white fw-bold px-3 py-1.5 shadow-sm rounded-pill border border-secondary d-inline-block mb-1" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
-              OUT OF STOCK
+              NOT AVAILABLE
             </span>
             <div className="small text-white fw-semibold" style={{ fontSize: '10.5px', textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}>
-              Will be available soon
+              {availableFromLabel ? `Available from: ${availableFromLabel}` : 'Currently unavailable'}
             </div>
           </div>
         )}
@@ -183,9 +182,9 @@ export const FoodCard = ({ dish }) => {
           </p>
           {isCategoryUnavailable && (
             <div className="mt-1.5 d-flex flex-column gap-0.5" style={{ fontSize: '11px', color: '#64748B' }}>
-              <span className="fw-bold text-secondary">Not Available Now</span>
+              <span className="fw-bold text-secondary">NOT AVAILABLE</span>
               {availableFromLabel && (
-                <span className="fw-semibold">Available From {availableFromLabel}</span>
+                <span className="fw-semibold">Available from: {availableFromLabel}</span>
               )}
             </div>
           )}
@@ -218,12 +217,12 @@ export const FoodCard = ({ dish }) => {
                 {isOutOfStock ? (
               <button
                 type="button"
-                onClick={handleOutOfStockClick}
+                disabled
                 className="btn btn-sm btn-secondary rounded-pill px-2.5 py-1 fw-bold opacity-75"
-                style={{ fontSize: '11px', cursor: 'pointer', height: '32px' }}
-                title="Click to view out of stock details"
+                style={{ fontSize: '11px', cursor: 'not-allowed', height: '32px' }}
+                title="Currently not available"
               >
-                Out of Stock
+                NOT AVAILABLE
               </button>
             ) : quantityInCart > 0 ? (
               <div onClick={(e) => e.stopPropagation()}>

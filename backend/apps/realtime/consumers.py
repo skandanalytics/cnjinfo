@@ -7,6 +7,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.accounts.models import User
 from apps.accounts.permissions import ADMIN_ROLES, get_active_employee
+from apps.accounts.services import password_version_hash
+from apps.saas_control.tenant_context import resolve_tenant_for_code, tenant_db_context
 
 
 class OrderEventsConsumer(AsyncJsonWebsocketConsumer):
@@ -56,26 +58,48 @@ class OrderEventsConsumer(AsyncJsonWebsocketConsumer):
             return None
         try:
             token = AccessToken(raw)
-            return User.objects.get(pk=token["user_id"], is_active=True)
+            r_code = token.get("restaurant_code")
+            if r_code:
+                alias, _, err_code, _ = resolve_tenant_for_code(r_code)
+                if err_code:
+                    return None
+                self.tenant_alias = alias
+                self.restaurant_code = str(r_code).strip().upper()
+            else:
+                self.tenant_alias = "default"
+                self.restaurant_code = None
+
+            with tenant_db_context(self.tenant_alias, self.restaurant_code):
+                user = User.objects.get(pk=token["user_id"], is_active=True)
+                if token.get("pw_ver") != password_version_hash(user):
+                    return None
+                return user
         except (TokenError, User.DoesNotExist, KeyError):
             return None
 
     @database_sync_to_async
     def _groups_for(self, user):
-        emp = get_active_employee(user)
-        if emp:
-            if emp.role == "SUPER_ADMIN" or getattr(user, "is_superuser", False):
-                return ["branch-all"]
-            if emp.branch_id is not None:
-                # Scoped staff: join ONLY their own branch group! Never branch-all!
-                return [f"branch-{emp.branch_id}"]
-            return ["branch-all"]
-        if user.is_superuser or user.is_staff or getattr(user, "user_type", None) == User.UserType.EMPLOYEE:
-            return ["branch-all"]
-        if getattr(user, "user_type", None) == User.UserType.CUSTOMER:
-            return [f"customer-{user.id}"]
-        return []
+        alias = getattr(self, "tenant_alias", "default")
+        r_code = getattr(self, "restaurant_code", None)
+        prefix = f"tenant-{r_code}-" if r_code else ""
+        with tenant_db_context(alias, r_code):
+            emp = get_active_employee(user)
+            if emp:
+                if emp.role == "SUPER_ADMIN" or getattr(user, "is_superuser", False):
+                    return [f"{prefix}branch-all"]
+                if emp.branch_id is not None:
+                    # Scoped staff: join ONLY their own branch group! Never branch-all!
+                    return [f"{prefix}branch-{emp.branch_id}"]
+                return [f"{prefix}branch-all"]
+            if user.is_superuser or user.is_staff or getattr(user, "user_type", None) == User.UserType.EMPLOYEE:
+                return [f"{prefix}branch-all"]
+            if getattr(user, "user_type", None) == User.UserType.CUSTOMER:
+                return [f"{prefix}customer-{user.id}"]
+            return []
 
     @database_sync_to_async
     def _get_emp(self, user):
-        return get_active_employee(user)
+        alias = getattr(self, "tenant_alias", "default")
+        r_code = getattr(self, "restaurant_code", None)
+        with tenant_db_context(alias, r_code):
+            return get_active_employee(user)

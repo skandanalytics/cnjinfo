@@ -7,6 +7,7 @@ import EmptyState from '../../components/common/EmptyState';
 import Loader from '../../components/common/Loader';
 import Button from '../../components/common/Button';
 import formatCurrency from '../../utils/formatCurrency';
+import { sanitizePhone10, isValidPhone10 } from '../../utils/phoneUtils';
 import BackButton from '../../components/common/BackButton';
 import useProducts from '../../hooks/useProducts';
 import { getProductSellingPrice } from '../../utils/pricing';
@@ -26,6 +27,9 @@ export const Cart = () => {
   const {
     cartItems,
     cartLoading,
+    cartInitialized,
+    cartError,
+    reloadCart,
     addToCart,
     increaseQuantity,
     decreaseQuantity,
@@ -61,6 +65,7 @@ export const Cart = () => {
   const [otpCode, setOtpCode] = useState('');
   const [otpStep, setOtpStep] = useState('phone');
   const [otpLoading, setOtpLoading] = useState(false);
+  const [postOtpSyncing, setPostOtpSyncing] = useState(false);
   const [otpError, setOtpError] = useState('');
   const [devOtpHint, setDevOtpHint] = useState('');
 
@@ -196,9 +201,12 @@ export const Cart = () => {
               setServerCart(res.data);
               sessionStorage.setItem('foodie_cached_server_cart', JSON.stringify(res.data));
             }
-          } catch (e) {}
+          } catch {}
         }
       }
+    } catch (err) {
+      setPromoMessage(err?.response?.data?.detail || err?.message || 'Failed to remove coupon.');
+      setPromoSuccess(false);
     } finally {
       setApplyingCode(null);
     }
@@ -330,12 +338,28 @@ export const Cart = () => {
         ? 'Vegan'
         : 'Recommended';
 
-  if (cartLoading && cartItems.length === 0) {
+  if ((!cartInitialized || authLoading || cartLoading || otpLoading || postOtpSyncing) && cartItems.length === 0) {
     return (
       <CustomerLayout>
         <div className="py-5">
           <Loader />
         </div>
+      </CustomerLayout>
+    );
+  }
+
+  if (cartError && cartItems.length === 0) {
+    return (
+      <CustomerLayout>
+        <main className="px-3 pt-5 text-center">
+          <EmptyState
+            title="Unable to Load Cart"
+            description={cartError}
+            icon="bi-exclamation-triangle"
+            buttonText="Retry"
+            onButtonClick={() => reloadCart && reloadCart()}
+          />
+        </main>
       </CustomerLayout>
     );
   }
@@ -538,12 +562,12 @@ export const Cart = () => {
                               className="form-control form-control-sm rounded-3"
                               placeholder="Enter 10-digit mobile number"
                               value={otpPhone}
-                              onChange={(e) => setOtpPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                              onChange={(e) => setOtpPhone(sanitizePhone10(e.target.value))}
                               maxLength={10}
                             />
                             <button
                               type="button"
-                              disabled={otpLoading}
+                              disabled={otpLoading || !isValidPhone10(otpPhone)}
                               className="btn btn-sm btn-danger rounded-pill px-3 fw-bold text-nowrap flex-shrink-0"
                               onClick={async () => {
                                 const digits = String(otpPhone || '').replace(/\D/g, '').slice(-10);
@@ -575,10 +599,11 @@ export const Cart = () => {
                             <div className="d-flex align-items-center gap-2">
                               <input
                                 type="text"
+                                inputMode="numeric"
                                 className="form-control form-control-sm rounded-3"
-                                placeholder="Enter OTP"
+                                placeholder="Enter 6-digit OTP"
                                 value={otpCode}
-                                onChange={(e) => setOtpCode(e.target.value)}
+                                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                                 maxLength={6}
                               />
                               <button
@@ -586,21 +611,27 @@ export const Cart = () => {
                                 disabled={otpLoading}
                                 className="btn btn-sm btn-danger rounded-pill px-3 fw-bold text-nowrap flex-shrink-0"
                                 onClick={async () => {
-                                  if (!otpCode.trim()) {
-                                    setOtpError('Please enter the OTP.');
+                                  const cleanOtp = otpCode.replace(/\D/g, '');
+                                  if (!/^\d{6}$/.test(cleanOtp)) {
+                                    setOtpError('Please enter a valid 6-digit numeric OTP.');
                                     return;
                                   }
                                   const digits = String(otpPhone || '').replace(/\D/g, '').slice(-10);
                                   setOtpError('');
                                   setOtpLoading(true);
+                                  setPostOtpSyncing(true);
                                   try {
-                                    await verifyOTP(digits, otpCode.trim());
+                                    await verifyOTP(digits, cleanOtp);
+                                    if (reloadCart) {
+                                      await reloadCart().catch(() => {});
+                                    }
                                     setShowInlineOtp(false);
                                     setOtpCode('');
                                   } catch (err) {
                                     setOtpError(err?.response?.data?.detail || err?.message || 'Invalid OTP.');
                                   } finally {
                                     setOtpLoading(false);
+                                    setPostOtpSyncing(false);
                                   }
                                 }}
                               >
@@ -617,9 +648,22 @@ export const Cart = () => {
 
               return (
                 <div className="card rounded-3 border-0 shadow-sm p-3 bg-white mb-4">
-                  <span className="small fw-semibold text-secondary mb-2 d-block">
-                    {isFirstTime ? '🎁 First-Time Customer Offer (Apply Up To 2 Coupons)' : 'Have a Promo Coupon?'}
-                  </span>
+                  <div className="d-flex align-items-center justify-content-between gap-2 mb-2.5">
+                    <span className="small fw-semibold text-secondary">
+                      {isFirstTime ? '🎁 First-Time Customer Offer (Apply Up To 2 Coupons)' : 'Have a Promo Coupon?'}
+                    </span>
+                    <span
+                      className={`badge rounded-pill px-2.5 py-1 fw-bold ${
+                        (appliedList || []).length > 0
+                          ? 'bg-success-subtle text-success border border-success-subtle'
+                          : 'bg-light text-secondary border'
+                      }`}
+                      style={{ fontSize: '11px' }}
+                      data-testid="cart-coupon-status-label"
+                    >
+                      {(appliedList || []).length > 0 ? 'Coupon Applied' : 'Apply Coupon'}
+                    </span>
+                  </div>
 
               {(() => {
                 const totalDiscountVal = Number(serverCart?.pricing?.coupon_discount_total || getDiscount() || 0);
@@ -674,14 +718,14 @@ export const Cart = () => {
                           type="text"
                           disabled
                           className="form-control rounded-pill text-uppercase py-1.5 ps-3 bg-light text-muted flex-grow-1"
-                          style={{ minWidth: 0 }}
+                          style={{ minWidth: 0, height: '40px' }}
                           value={(appliedList || []).map(a => a?.code).filter(Boolean).join(', ')}
                         />
                         <button
                           type="button"
                           disabled
-                          className="btn btn-success rounded-pill px-4 fw-bold shadow-sm flex-shrink-0"
-                          style={{ minHeight: '40px', whiteSpace: 'nowrap' }}
+                          className="btn btn-success rounded-pill px-4 fw-bold shadow-sm flex-shrink-0 d-inline-flex align-items-center justify-content-center"
+                          style={{ height: '40px', whiteSpace: 'nowrap' }}
                         >
                           Applied
                         </button>
@@ -691,7 +735,7 @@ export const Cart = () => {
                         <input
                           type="text"
                           className="form-control rounded-pill text-uppercase py-1.5 ps-3 flex-grow-1"
-                          style={{ minWidth: 0 }}
+                          style={{ minWidth: 0, height: '40px' }}
                           placeholder={(appliedList || []).length === 1 && isFirstTime ? "Enter second coupon (e.g. SAVE10)" : "e.g. FOODIE50"}
                           value={promoCode}
                           onChange={(e) => setPromoCode(e.target.value)}
@@ -700,8 +744,8 @@ export const Cart = () => {
                           <button
                             type="button"
                             disabled
-                            className="btn btn-success rounded-pill px-4 fw-bold shadow-sm flex-shrink-0"
-                            style={{ minHeight: '40px', whiteSpace: 'nowrap' }}
+                            className="btn btn-success rounded-pill px-4 fw-bold shadow-sm flex-shrink-0 d-inline-flex align-items-center justify-content-center"
+                            style={{ height: '40px', whiteSpace: 'nowrap' }}
                           >
                             Applied
                           </button>
@@ -709,8 +753,8 @@ export const Cart = () => {
                           <button
                             type="submit"
                             disabled={Boolean(applyingCode) || !promoCode.trim()}
-                            className="btn btn-danger rounded-pill px-4 fw-bold shadow-sm flex-shrink-0"
-                            style={{ minHeight: '40px', whiteSpace: 'nowrap', backgroundColor: 'var(--primary-color, #F20D2D)', borderColor: 'var(--primary-color, #F20D2D)' }}
+                            className="btn btn-danger rounded-pill px-4 fw-bold shadow-sm flex-shrink-0 d-inline-flex align-items-center justify-content-center"
+                            style={{ height: '40px', whiteSpace: 'nowrap', backgroundColor: 'var(--primary-color, #F20D2D)', borderColor: 'var(--primary-color, #F20D2D)' }}
                           >
                             {applyingCode === promoCode.trim().toUpperCase() ? 'Applying...' : 'Apply'}
                           </button>
@@ -794,13 +838,14 @@ export const Cart = () => {
                           return (
                             <div 
                               key={c.code} 
-                              className={`d-flex align-items-center justify-content-between p-2 rounded-3 border flex-wrap gap-2 transition-all ${
+                              className={`d-flex align-items-center justify-content-between rounded-3 border gap-2 transition-all ${
                                 isEligible 
                                   ? 'border-dashed border-danger-subtle bg-light-subtle' 
                                   : 'border-light bg-light opacity-75'
                               }`}
+                              style={{ padding: '10px 12px' }}
                             >
-                              <div className="d-flex align-items-center gap-2 flex-wrap">
+                              <div className="d-flex align-items-center gap-2 flex-wrap flex-grow-1" style={{ minWidth: 0 }}>
                                 <span className={`badge border rounded px-3 py-1.5 fw-bold font-monospace ${
                                   isEligible 
                                     ? 'bg-danger-subtle text-danger border-danger-subtle' 
@@ -813,24 +858,24 @@ export const Cart = () => {
                                     🎁 New User Offer
                                   </span>
                                 )}
-                                <div>
+                                <div style={{ minWidth: 0 }}>
                                   <div className="small fw-semibold text-dark" style={{ fontSize: '11px' }}>
                                     {info.valueLabel} · Min {formatCurrency(minReq)}
                                   </div>
-                                  {c.description && <div className="text-secondary" style={{ fontSize: '10px' }}>{c.description}</div>}
+                                  {c.description && <div className="text-secondary text-break" style={{ fontSize: '10px' }}>{c.description}</div>}
                                   {info.expiry && <div className="text-secondary" style={{ fontSize: '10px' }}>{info.expiry}</div>}
                                   {!isEligible && (
                                     <div className="text-danger small" style={{ fontSize: '10px' }}>{info.reason}</div>
                                   )}
                                 </div>
                               </div>
-                              <div className="d-flex align-items-center gap-1.5 ms-auto">
+                              <div className="d-flex align-items-center gap-1.5 flex-shrink-0">
                                 {appliedCodes.has(String(c.code).trim().toUpperCase()) ? (
                                   <button
                                     type="button"
                                     disabled
-                                    className="btn btn-sm btn-success rounded-pill px-3 py-1 fw-bold text-decoration-none"
-                                    style={{ fontSize: '11px' }}
+                                    className="btn btn-sm btn-success rounded-pill px-3 py-1 fw-bold text-decoration-none d-inline-flex align-items-center justify-content-center"
+                                    style={{ fontSize: '11px', minHeight: '32px', minWidth: '72px', whiteSpace: 'nowrap' }}
                                   >
                                     Applied
                                   </button>
@@ -839,8 +884,8 @@ export const Cart = () => {
                                     type="button"
                                     disabled={Boolean(applyingCode)}
                                     onClick={() => handleQuickApply(c.code)}
-                                    className="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fw-bold text-decoration-none"
-                                    style={{ fontSize: '11px', borderColor: '#F20D2D', color: '#F20D2D' }}
+                                    className="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fw-bold text-decoration-none d-inline-flex align-items-center justify-content-center"
+                                    style={{ fontSize: '11px', minHeight: '32px', minWidth: '72px', whiteSpace: 'nowrap', borderColor: '#F20D2D', color: '#F20D2D' }}
                                   >
                                     {applyingCode === String(c.code).trim().toUpperCase() ? 'Applying...' : 'Apply'}
                                   </button>
@@ -848,8 +893,8 @@ export const Cart = () => {
                                   <button 
                                     type="button"
                                     disabled
-                                    className="btn btn-sm btn-light rounded-pill px-3 py-1 text-muted fw-semibold text-decoration-none opacity-50"
-                                    style={{ fontSize: '11px', cursor: 'not-allowed' }}
+                                    className="btn btn-sm btn-light rounded-pill px-3 py-1 text-muted fw-semibold text-decoration-none opacity-50 d-inline-flex align-items-center justify-content-center"
+                                    style={{ fontSize: '11px', minHeight: '32px', minWidth: '72px', whiteSpace: 'nowrap', cursor: 'not-allowed' }}
                                     title={`Requires minimum order subtotal of ${formatCurrency(minReq)}`}
                                   >
                                     Apply

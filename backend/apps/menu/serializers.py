@@ -7,7 +7,7 @@ from apps.branches.models import Branch
 
 from .images import display_image, uploaded_url
 from .models import Category, CustomizationOption, DishDiscount, Food, FoodImage
-from .pricing_helpers import current_discount, is_orderable, money, stock_status
+from .pricing_helpers import current_discount, is_dish_manually_overridden, is_orderable, money, stock_status
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ALLOWED_IMAGE_URL_SCHEMES = ("http", "https")
@@ -182,6 +182,7 @@ class FoodSerializer(BranchBoundSerializerMixin, serializers.ModelSerializer):
     stock_status = serializers.SerializerMethodField()
     stock = serializers.SerializerMethodField()
     is_orderable = serializers.SerializerMethodField()
+    manual_override = serializers.SerializerMethodField()
     category_timing_enabled = serializers.BooleanField(source="category.timing_enabled", read_only=True)
     category_available_from = serializers.TimeField(source="category.available_from", read_only=True)
     category_available_to = serializers.TimeField(source="category.available_to", read_only=True)
@@ -196,7 +197,7 @@ class FoodSerializer(BranchBoundSerializerMixin, serializers.ModelSerializer):
                   "category_is_available_now", "category_available_from_display",
                   "name", "description", "ingredients", "diet_type",
                   "price", "original_price", "discounted_price", "current_discount", "calories",
-                  "is_active", "is_sold_out", "stock_status", "stock", "is_orderable", "initial_stock", "image_url", "images",
+                  "is_active", "is_sold_out", "stock_status", "stock", "is_orderable", "manual_override", "initial_stock", "image_url", "images",
                   "primary_image", "customizations", "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
         validators = []
@@ -282,6 +283,9 @@ class FoodSerializer(BranchBoundSerializerMixin, serializers.ModelSerializer):
 
     def get_is_orderable(self, obj):
         return is_orderable(obj)
+
+    def get_manual_override(self, obj):
+        return is_dish_manually_overridden(obj)
 
     def get_images(self, obj):
         request = self.context.get("request")

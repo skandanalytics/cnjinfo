@@ -24,8 +24,8 @@ export const PageHeader = ({
   };
 
   return (
-    <div className={`d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 pb-3 border-bottom gap-3 ${className}`}>
-      <div className="d-flex align-items-center gap-3">
+    <div className={`d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom gap-3 ${className}`}>
+      <div className="d-flex align-items-center gap-3 min-w-0">
         {showBackButton && (
           <button 
             type="button"
@@ -38,12 +38,12 @@ export const PageHeader = ({
             <FiChevronLeft size={20} />
           </button>
         )}
-        <div>
-          <h3 className="fw-bold text-dark mb-0 text-nowrap">{title}</h3>
+        <div className="min-w-0">
+          <h3 className="fw-bold text-dark mb-0" style={{ lineHeight: 1.25 }}>{title}</h3>
           {subtitle && (
             <p 
-              className="text-secondary small mb-0 mt-0.5 text-nowrap text-truncate" 
-              style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+              className="text-secondary small mb-0 mt-0.5 text-truncate" 
+              style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}
               title={typeof subtitle === 'string' ? subtitle : undefined}
             >
               {subtitle}
@@ -51,7 +51,14 @@ export const PageHeader = ({
           )}
         </div>
       </div>
-      {actions && <div className="d-flex align-items-center gap-2 flex-wrap w-100 w-md-auto justify-content-start justify-content-md-end">{actions}</div>}
+      {actions && (
+        <div
+          className="d-flex align-items-center gap-2 flex-wrap justify-content-start justify-content-lg-end"
+          style={{ minWidth: 0, maxWidth: '100%', flex: '1 1 320px' }}
+        >
+          {actions}
+        </div>
+      )}
     </div>
   );
 };

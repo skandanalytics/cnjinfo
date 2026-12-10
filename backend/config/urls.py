@@ -1,4 +1,4 @@
-﻿from django.conf import settings
+from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
@@ -15,6 +15,7 @@ urlpatterns = [
     path("api/", include("apps.payments.urls")),
     path("api/", include("apps.billing.urls")),
     path("api/", include("apps.maintenance.urls")),
+    path("api/", include("apps.saas_control.urls")),
     # Further resource routes are added per phase (Phase 4+).
 ]
 

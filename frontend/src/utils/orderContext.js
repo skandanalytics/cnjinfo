@@ -17,10 +17,10 @@ export function normalizeOrderType(value) {
 }
 
 export function getOrderType() {
-  const direct = normalizeOrderType(sessionStorage.getItem(TYPE_KEY) || localStorage.getItem(TYPE_KEY));
+  const direct = normalizeOrderType(sessionStorage.getItem(TYPE_KEY));
   if (direct) return direct;
   try {
-    const tableRaw = sessionStorage.getItem('foodie_table') || localStorage.getItem('foodie_table');
+    const tableRaw = sessionStorage.getItem('foodie_table');
     if (tableRaw) {
       const parsed = JSON.parse(tableRaw);
       const tNum = String(parsed?.tableNumber || parsed?.number || '').toLowerCase();
@@ -35,25 +35,21 @@ export function setOrderType(value) {
   const type = normalizeOrderType(value);
   if (type) {
     sessionStorage.setItem(TYPE_KEY, type);
-    localStorage.setItem(TYPE_KEY, type);
   } else {
     sessionStorage.removeItem(TYPE_KEY);
-    localStorage.removeItem(TYPE_KEY);
   }
   return type;
 }
 
 export function getScannedTableQr() {
-  return sessionStorage.getItem(QR_KEY) || localStorage.getItem(QR_KEY) || null;
+  return sessionStorage.getItem(QR_KEY) || null;
 }
 
 export function rememberScannedTableQr(qr) {
   if (qr) {
     sessionStorage.setItem(QR_KEY, qr);
-    localStorage.setItem(QR_KEY, qr);
   } else {
     sessionStorage.removeItem(QR_KEY);
-    localStorage.removeItem(QR_KEY);
   }
 }
 
@@ -62,27 +58,25 @@ export function hasScannedTable() {
 }
 
 export function getLastDineInTableId() {
-  const id = Number(sessionStorage.getItem(LAST_DINE_IN_TABLE_KEY) || localStorage.getItem(LAST_DINE_IN_TABLE_KEY));
+  const id = Number(sessionStorage.getItem(LAST_DINE_IN_TABLE_KEY));
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 export function rememberDineInTableId(id) {
   if (id && Number.isInteger(Number(id)) && Number(id) > 0) {
     sessionStorage.setItem(LAST_DINE_IN_TABLE_KEY, String(id));
-    localStorage.setItem(LAST_DINE_IN_TABLE_KEY, String(id));
   } else if (!id) {
     sessionStorage.removeItem(LAST_DINE_IN_TABLE_KEY);
-    localStorage.removeItem(LAST_DINE_IN_TABLE_KEY);
   }
 }
 
 export function getSelectedTableId() {
-  const id = Number(sessionStorage.getItem(TABLE_KEY) || localStorage.getItem(TABLE_KEY));
+  const id = Number(sessionStorage.getItem(TABLE_KEY));
   if (Number.isInteger(id) && id > 0) return id;
   const lastId = getLastDineInTableId();
   if (lastId) return lastId;
   try {
-    const tableRaw = sessionStorage.getItem('foodie_table') || localStorage.getItem('foodie_table');
+    const tableRaw = sessionStorage.getItem('foodie_table');
     if (tableRaw) {
       const parsed = JSON.parse(tableRaw);
       const tNum = String(parsed?.tableNumber || parsed?.number || '').toLowerCase();

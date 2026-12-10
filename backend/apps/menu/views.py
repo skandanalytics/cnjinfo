@@ -30,6 +30,17 @@ class CategoryViewSet(CatalogBroadcastMixin, AuditedMixin, BranchScopedMixin, vi
     def get_queryset(self):
         return super().get_queryset().distinct()
 
+    def perform_update(self, serializer):
+        from .pricing_helpers import set_dish_manual_override
+
+        food = serializer.save()
+        if "is_sold_out" in serializer.validated_data:
+            cat_avail = food.category.is_available_now() if food.category_id else True
+            if not food.is_sold_out and not cat_avail:
+                set_dish_manual_override(food, True)
+            elif food.is_sold_out:
+                set_dish_manual_override(food, False)
+
     def destroy(self, request, *args, **kwargs):
         """A category that still lists dishes is not deleted; the admin deletes or moves them first. Dishes that
         were already removed from the menu (inactive) are deleted with it."""
@@ -67,6 +78,17 @@ class FoodViewSet(CatalogBroadcastMixin, AuditedMixin, BranchScopedMixin, viewse
 
     def get_queryset(self):
         return super().get_queryset().distinct()
+
+    def perform_update(self, serializer):
+        from .pricing_helpers import set_dish_manual_override
+
+        food = serializer.save()
+        if "is_sold_out" in serializer.validated_data:
+            cat_avail = food.category.is_available_now() if food.category_id else True
+            if not food.is_sold_out and not cat_avail:
+                set_dish_manual_override(food, True)
+            elif food.is_sold_out:
+                set_dish_manual_override(food, False)
 
     def destroy(self, request, *args, **kwargs):
         """Deletes the dish. Past orders keep their item snapshot and the stock ledger keeps its rows."""
@@ -151,3 +173,14 @@ class DishDiscountViewSet(CatalogBroadcastMixin, AuditedMixin, BranchScopedMixin
 
     def get_queryset(self):
         return super().get_queryset().distinct()
+
+    def perform_update(self, serializer):
+        from .pricing_helpers import set_dish_manual_override
+
+        food = serializer.save()
+        if "is_sold_out" in serializer.validated_data:
+            cat_avail = food.category.is_available_now() if food.category_id else True
+            if not food.is_sold_out and not cat_avail:
+                set_dish_manual_override(food, True)
+            elif food.is_sold_out:
+                set_dish_manual_override(food, False)

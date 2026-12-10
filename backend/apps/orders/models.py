@@ -64,6 +64,7 @@ class Order(models.Model):
     table_label = models.CharField(max_length=60, blank=True)  # snapshot
     order_type = models.CharField(max_length=20, choices=Type.choices)
     source = models.CharField(max_length=10, choices=Source.choices, default=Source.CUSTOMER)
+    is_qr_order = models.BooleanField(default=False)
     placed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                   related_name="placed_orders")  # employee who took an assisted order
     placed_by_name = models.CharField(max_length=255, blank=True)  # snapshot
@@ -118,12 +119,12 @@ class Order(models.Model):
     @property
     def display_number(self):
         if self.display_order_number:
-            if "." in self.display_order_number and self.parent_order_id:
-                return self.display_order_number.replace(".", "-")
+            if "-" in self.display_order_number and self.parent_order_id:
+                return self.display_order_number.replace("-", ".")
             return self.display_order_number
         if self.parent_order_id and self.continuation_index > 0:
             parent_display = self.parent_order.display_number if self.parent_order else str(self.parent_order_id)
-            return f"{parent_display}-{self.continuation_index}"
+            return f"{parent_display}.{self.continuation_index}"
         return str(self.id)
 
     def __str__(self):

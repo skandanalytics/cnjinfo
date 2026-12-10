@@ -94,10 +94,6 @@ def _load_lines(branch, lines):
         else:
             wanted_per_food[food.pk] = wanted_per_food.get(food.pk, 0) + l.quantity
             resolved.append((i, l, food, opts))
-    for _, l, food, _ in resolved:  # stock check across all lines of the same dish
-        inv = inventory_of(food)
-        if inv is not None and wanted_per_food[food.pk] > inv.quantity:
-            errors.append({"line": -1, "detail": f"Only {inv.quantity} of '{food.name}' left."})
     if errors:
         raise PricingError(list({e["detail"]: e for e in errors}.values()))
     return resolved

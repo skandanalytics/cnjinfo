@@ -62,11 +62,13 @@ INSTALLED_APPS = [
     "apps.payments",
     "apps.billing",
     "apps.audit",
+    "apps.saas_control",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
+    "apps.saas_control.middleware.TenantRoutingMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -107,8 +109,13 @@ if "sqlite" in raw_db_engine.lower():
         "default": {
             "ENGINE": DB_ENGINE,
             "NAME": BASE_DIR / (os.getenv("DB_NAME", "db.sqlite3")),
-        }
+        },
+        "master": {
+            "ENGINE": DB_ENGINE,
+            "NAME": BASE_DIR / (os.getenv("MASTER_DB_NAME", "master.sqlite3")),
+        },
     }
+    DATABASE_ROUTERS = ["apps.saas_control.db_router.TenantDatabaseRouter"]
 else:
     if raw_db_engine.lower() in ("mysql", "mariadb") or raw_db_engine == "django.db.backends.mysql":
         DB_ENGINE = "django.db.backends.mysql"
@@ -117,8 +124,8 @@ else:
     else:
         DB_ENGINE = raw_db_engine
 
-    # Default hosts based on mode
-    default_db_host = "192.168.150.171" if IS_CENTRALIZED_MODE else "127.0.0.1"
+    # Always default to local MySQL unless explicitly overridden by DB_HOST
+    default_db_host = "127.0.0.1"
     default_db_user = "foodie_user" if IS_CENTRALIZED_MODE else "root"
 
     DATABASES = {
@@ -136,8 +143,21 @@ else:
             # MySQL hits max_connections. Close after every request.
             "CONN_MAX_AGE": 0,
             "TEST": {"NAME": os.getenv("DB_TEST_NAME", "test_foodie_db")},
-        }
+        },
+        "master": {
+            "ENGINE": DB_ENGINE,
+            "NAME": os.getenv("MASTER_DB_NAME", "foodie_master"),
+            "USER": os.getenv("MASTER_DB_USER", os.getenv("DB_USER", default_db_user)),
+            "PASSWORD": os.getenv("MASTER_DB_PASSWORD", os.getenv("DB_PASSWORD", "")),
+            "HOST": os.getenv("MASTER_DB_HOST", os.getenv("DB_HOST", default_db_host)),
+            "PORT": os.getenv("MASTER_DB_PORT", os.getenv("DB_PORT", "3306")),
+            "OPTIONS": {"charset": "utf8mb4", "init_command": "SET sql_mode='STRICT_TRANS_TABLES'"},
+            "CONN_MAX_AGE": 0,
+            "TEST": {"NAME": os.getenv("MASTER_DB_TEST_NAME", "test_foodie_master")},
+        },
     }
+
+DATABASE_ROUTERS = ["apps.saas_control.db_router.TenantDatabaseRouter"]
 
 # Print sanitized startup summary to console
 if os.getenv("RUN_MAIN") == "true":
@@ -203,6 +223,7 @@ CORS_ALLOW_HEADERS = [
     "x-requested-with",
     "x-guest-token",
     "x-branch-id",
+    "x-restaurant-code",
 ]
 
 CSRF_TRUSTED_ORIGINS = [
@@ -237,7 +258,7 @@ for _detected_ip in _local_detected_ips:
             CSRF_TRUSTED_ORIGINS.append(_origin)
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework_simplejwt.authentication.JWTAuthentication",),
+    "DEFAULT_AUTHENTICATION_CLASSES": ("apps.accounts.services.PasswordVersionJWTAuthentication",),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_FILTER_BACKENDS": (
         "django_filters.rest_framework.DjangoFilterBackend",
@@ -295,8 +316,8 @@ STAFF_LOGIN_LOCK_SECONDS = 900
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(hours=8),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
-    "ROTATE_REFRESH_TOKENS": False,
-    "BLACKLIST_AFTER_ROTATION": False,
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
 
@@ -435,9 +456,7 @@ def validate_production_configuration():
     if not default_db.get("NAME"):
         errors.append("Database configuration missing: NAME must be configured.")
 
-    # 4. Mode-specific database checks
-    if IS_CENTRALIZED_MODE and not os.getenv("DB_HOST"):
-        errors.append("IS_CENTRALIZED_MODE=True requires explicit DB_HOST in environment.")
+    # 4. Local DB default is always 127.0.0.1 unless explicitly overridden by DB_HOST
 
     # 5. Fail-fast trigger
     if errors and (not DEBUG or env_bool("FOODIE_STRICT_CONFIG", False)):

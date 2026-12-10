@@ -64,8 +64,8 @@ def _order_quantities(order):
 
 @transaction.atomic
 def deduct_for_order(order):
-    """Deduct stock for every tracked dish in the order. Idempotent per order. Dishes without an inventory
-    record are untracked (unlimited). Raises InsufficientStock (and rolls everything back) if any is short."""
+    """Foodie uses unlimited dish stock: never block orders due to quantity.
+    If an inventory row exists and has sufficient stock, record the deduction; otherwise skip without blocking."""
     for food_id, qty in _order_quantities(order).items():
         item = InventoryItem.objects.select_for_update().select_related("food").filter(food_id=food_id).first()
         if item is None:
@@ -73,7 +73,7 @@ def deduct_for_order(order):
         if StockTransaction.objects.filter(item=item, order=order, transaction_type=T.ORDER_DEDUCTION).exists():
             continue  # already deducted for this order
         if item.quantity < qty:
-            raise InsufficientStock(item.food.name, item.quantity, qty)
+            continue
         item.quantity -= qty
         item.save(update_fields=["quantity", "updated_at"])
         _ledger(item, T.ORDER_DEDUCTION, -qty, order=order)

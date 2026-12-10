@@ -1,15 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { useEntitlements } from '../../context/TenantEntitlementContext';
 import Button from '../../components/common/Button';
 import Input from '../../components/common/Input';
 import api from '../../config/api';
+import { sanitizeResetIdentifier, isValidResetIdentifier } from '../../utils/phoneUtils';
 
 export const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
+  const { refreshEntitlements } = useEntitlements();
 
+  const [restaurantCode, setRestaurantCode] = useState(() => {
+    const p = new URLSearchParams(location.search).get('restaurant');
+    if (p) return p.trim().toUpperCase();
+    return sessionStorage.getItem('foodie_restaurant_code') || localStorage.getItem('foodie_restaurant_code') || '';
+  });
   const [email, setEmail] = useState(location.state?.employee_code || '');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -33,6 +41,13 @@ export const Login = () => {
   });
 
   useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const rCode = params.get('restaurant');
+    if (rCode) {
+      const clean = rCode.trim().toUpperCase();
+      sessionStorage.setItem('foodie_restaurant_code', clean);
+      localStorage.setItem('foodie_restaurant_code', clean);
+    }
     let active = true;
     api.get('/db/status/')
       .then((res) => {
@@ -40,7 +55,7 @@ export const Login = () => {
       })
       .catch(() => {});
     return () => { active = false; };
-  }, [navigate]);
+  }, [navigate, location.search]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -53,7 +68,16 @@ export const Login = () => {
 
     setLoading(true);
     try {
+      const cleanCode = restaurantCode.trim().toUpperCase();
+      if (cleanCode) {
+        sessionStorage.setItem('foodie_restaurant_code', cleanCode);
+        localStorage.setItem('foodie_restaurant_code', cleanCode);
+      } else {
+        sessionStorage.removeItem('foodie_restaurant_code');
+        localStorage.removeItem('foodie_restaurant_code');
+      }
       const userObj = await login(email, password);
+      await refreshEntitlements().catch(() => {});
       try {
         sessionStorage.removeItem('foodie_auth_redirect');
       } catch (e) {}
@@ -71,42 +95,44 @@ export const Login = () => {
     }
   };
 
-  // Step 1: Send OTP / Reset Code
-  const handleSendResetCode = (e) => {
+  // Step 1: Send OTP / Reset Code via backend API
+  const handleSendResetCode = async (e) => {
     e.preventDefault();
     setForgotError('');
     const id = forgotIdentifier.trim();
     if (!id) {
-      setForgotError('Please enter your email or registered phone number.');
+      setForgotError('Please enter your employee code, email, or registered phone number.');
       return;
     }
     setForgotLoading(true);
-    setTimeout(() => {
-      // Generate a friendly 4-digit verification code
-      const code = String(Math.floor(1000 + Math.random() * 9000));
-      setGeneratedOtp(code);
-      setForgotLoading(false);
+    try {
+      const res = await api.post('/auth/staff/forgot-password/send-otp/', { identifier: id });
+      setGeneratedOtp(res.data?.dev_otp ? String(res.data.dev_otp) : '');
       setForgotStep(2);
-    }, 500);
+    } catch (err) {
+      const msg =
+        err?.response?.data?.detail ||
+        err?.message ||
+        'Failed to send reset OTP. Please check your identifier and try again.';
+      setForgotError(msg);
+    } finally {
+      setForgotLoading(false);
+    }
   };
 
-  // Step 2: Verify OTP & Reset Password
-  const handleResetPassword = (e) => {
+  // Step 2: Verify OTP & Reset Password via backend API
+  const handleResetPassword = async (e) => {
     e.preventDefault();
     setForgotError('');
 
-    if (!resetOtp.trim()) {
-      setForgotError('Please enter the 4-digit verification code.');
+    const cleanOtp = resetOtp.replace(/\D/g, '');
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      setForgotError('Please enter the 6-digit numeric verification code.');
       return;
     }
 
-    if (resetOtp.trim() !== generatedOtp && resetOtp.trim() !== '1234') {
-      setForgotError(`Invalid verification code. Use ${generatedOtp} or 1234.`);
-      return;
-    }
-
-    if (!newPassword || newPassword.length < 4) {
-      setForgotError('Password must be at least 4 characters long.');
+    if (!newPassword || newPassword.length < 8) {
+      setForgotError('Password must be at least 8 characters long.');
       return;
     }
 
@@ -116,37 +142,31 @@ export const Login = () => {
     }
 
     setForgotLoading(true);
-    setTimeout(() => {
-      try {
-        const cleanId = forgotIdentifier.trim().toLowerCase();
-        const cleanDigits = forgotIdentifier.replace(/\D/g, '').slice(-10);
-
-        // Save password override in localStorage
-        const existingOverrides = JSON.parse(localStorage.getItem('foodie_password_overrides') || '{}');
-        existingOverrides[cleanId] = newPassword;
-        if (cleanDigits) existingOverrides[cleanDigits] = newPassword;
-        localStorage.setItem('foodie_password_overrides', JSON.stringify(existingOverrides));
-
-        // Update in custom employees if present
-        const customEmployees = JSON.parse(localStorage.getItem('foodie_custom_employees') || '[]');
-        const updatedCustom = customEmployees.map(emp => {
-          const empEmail = String(emp.email || '').trim().toLowerCase();
-          const empPhone = String(emp.phone || '').replace(/\D/g, '').slice(-10);
-          if (empEmail === cleanId || (cleanDigits && empPhone === cleanDigits)) {
-            return { ...emp, password: newPassword };
-          }
-          return emp;
-        });
-        localStorage.setItem('foodie_custom_employees', JSON.stringify(updatedCustom));
-      } catch (err) {}
+    try {
+      await api.post('/auth/staff/forgot-password/reset/', {
+        identifier: forgotIdentifier.trim(),
+        otp: cleanOtp,
+        new_password: newPassword,
+        confirm_password: confirmPassword,
+      });
 
       // Pre-populate login fields
-      setEmail(forgotIdentifier);
-      setPassword(newPassword);
-
-      setForgotLoading(false);
+      setEmail(forgotIdentifier.trim());
+      setPassword('');
       setForgotStep(3);
-    }, 600);
+    } catch (err) {
+      const data = err?.response?.data;
+      const msg =
+        data?.detail ||
+        (Array.isArray(data?.new_password) ? data.new_password[0] : null) ||
+        (Array.isArray(data?.otp) ? data.otp[0] : null) ||
+        (Array.isArray(data?.confirm_password) ? data.confirm_password[0] : null) ||
+        err?.message ||
+        'Failed to reset password.';
+      setForgotError(msg);
+    } finally {
+      setForgotLoading(false);
+    }
   };
 
   const handleCloseForgotModal = () => {
@@ -170,6 +190,19 @@ export const Login = () => {
       <div className="card border-0 shadow-sm p-4 rounded-4 bg-light-subtle">
         {successNotice && <div className="alert alert-success small mb-3 text-start">{successNotice}</div>}
         <form onSubmit={handleSubmit}>
+          <div className="text-start mb-3">
+            <Input
+              label="Restaurant Code (Optional for single-tenant)"
+              type="text"
+              placeholder="e.g. SPICE01"
+              value={restaurantCode}
+              onChange={(e) => {
+                setRestaurantCode(e.target.value.toUpperCase());
+                setError('');
+              }}
+            />
+          </div>
+
           <div className="text-start mb-3">
             <Input
               label="Admin ID or Employee Code"
@@ -240,32 +273,40 @@ export const Login = () => {
                       type="text"
                       placeholder="Enter email or 10-digit mobile"
                       value={forgotIdentifier}
-                      onChange={(e) => { setForgotIdentifier(e.target.value); setForgotError(''); }}
+                      onChange={(e) => { setForgotIdentifier(sanitizeResetIdentifier(e.target.value)); setForgotError(''); }}
                       required
                     />
                     <div className="d-flex justify-content-end gap-2 mt-3">
                       <Button type="button" variant="outline-secondary" onClick={handleCloseForgotModal}>Cancel</Button>
-                      <Button type="submit" variant="primary" loading={forgotLoading}>Send Reset Code</Button>
+                      <Button type="submit" variant="primary" loading={forgotLoading} disabled={!isValidResetIdentifier(forgotIdentifier)}>Send Reset Code</Button>
                     </div>
                   </form>
                 )}
                 {forgotStep === 2 && (
                   <form onSubmit={handleResetPassword}>
                     <div className="alert alert-info py-2 small mb-3">
-                      Verification code sent! (Dev code: <strong>{generatedOtp}</strong>)
+                      Verification code sent to your registered phone.
+                      {generatedOtp && (
+                        <> (Dev OTP: <strong>{generatedOtp}</strong>)</>
+                      )}
                     </div>
                     <Input
                       label="Verification Code"
                       type="text"
-                      placeholder="4-digit code"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="6-digit numeric OTP"
                       value={resetOtp}
-                      onChange={(e) => { setResetOtp(e.target.value); setForgotError(''); }}
+                      onChange={(e) => {
+                        setResetOtp(e.target.value.replace(/\D/g, '').slice(0, 6));
+                        setForgotError('');
+                      }}
                       required
                     />
                     <Input
                       label="New Password"
                       type="password"
-                      placeholder="Minimum 4 characters"
+                      placeholder="Minimum 8 characters"
                       value={newPassword}
                       onChange={(e) => { setNewPassword(e.target.value); setForgotError(''); }}
                       required

@@ -1,4 +1,5 @@
 import { notifyOrderCreated } from './notificationService';
+import { setActiveOrderRef } from '../utils/storageGovernance';
 import api from './api';
 import { extractApiErrorMessage } from '../utils/errorUtils';
 import { getActiveBranchId } from './branchResolution';
@@ -112,14 +113,19 @@ export async function placeOrder(orderType, paymentMethod) {
   const parentOrderId = sessionStorage.getItem('foodie_parent_order_id') || localStorage.getItem('foodie_parent_order_id');
   const customerPhone = sessionStorage.getItem('customer_mobile') || localStorage.getItem('customer_mobile') || '';
   const customerName = sessionStorage.getItem('customer_name') || localStorage.getItem('customer_name') || '';
+  const isQrOrigin = (
+    sessionStorage.getItem('foodie_branch_source') === 'qr' ||
+    localStorage.getItem('foodie_branch_source') === 'qr'
+  );
   const payload = {
     branch,
     idempotency_key: key,
     payment_method: toApiPaymentMethod(paymentMethod),
+    is_qr_order: isQrOrigin,
     ...(customerPhone ? { customer_phone: customerPhone } : {}),
     ...(customerName ? { customer_name: customerName } : {}),
   };
-  if (parentOrderId && String(orderType).toLowerCase() !== 'takeaway') {
+  if (parentOrderId && String(orderType).toLowerCase() !== 'self_service') {
     payload.parent_order = Number(parentOrderId);
     payload.parent_order_id = Number(parentOrderId);
   }
@@ -134,14 +140,18 @@ export async function placeOrder(orderType, paymentMethod) {
       if (!isPaid) {
         const rootId = res.data.parent_order || res.data.parent_order_id || res.data.id;
         sessionStorage.setItem('foodie_parent_order_id', String(rootId));
-        localStorage.setItem('foodie_parent_order_id', String(rootId));
       } else {
         sessionStorage.removeItem('foodie_parent_order_id');
-        localStorage.removeItem('foodie_parent_order_id');
       }
     } else {
       sessionStorage.removeItem('foodie_parent_order_id');
-      localStorage.removeItem('foodie_parent_order_id');
+    }
+    if (res.data?.id) {
+      setActiveOrderRef({
+        orderId: res.data.id,
+        orderToken: res.data.order_token || res.data.tracking_token || '',
+        branchId: res.data.branch_id || res.data.branch || null,
+      });
     }
     try {
       window.dispatchEvent(new CustomEvent('foodie_orders_updated', { detail: { orderId: res.data.id, order: res.data } }));

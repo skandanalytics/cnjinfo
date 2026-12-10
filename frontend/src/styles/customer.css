@@ -1,4 +1,14 @@
 /* Mobile constraint container */
+/* Sticky customer menu filter header (clears sticky Header on desktop/tablet & 2-row Header on mobile) */
+.sticky-filter-header {
+  top: 66px;
+}
+@media (max-width: 767.98px) {
+  .sticky-filter-header {
+    top: 114px;
+  }
+}
+
 .mobile-wrapper {
   width: 100%;
   max-width: 440px;

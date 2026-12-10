@@ -38,7 +38,7 @@ export const Home = () => {
   const [searchParams] = useSearchParams();
   const tableParam = searchParams.get('table');
   const qrParam = searchParams.get('qr');
-  const { products, loading, refetch } = useProducts();
+  const { products, loading, error, refetch } = useProducts();
 
   useEffect(() => {
     if (Array.isArray(products)) {
@@ -55,12 +55,14 @@ export const Home = () => {
     return () => window.removeEventListener('foodie_open_order_type_modal', handleOpenOrderType);
   }, []);
   const [openBranches, setOpenBranches] = useState([]);
+  const { categories: rawCategories, categoryNames: allCategories, loading: catLoading, refetch: refetchCategories } = useCategories(products);
+  const isMenuLoading = loading || catLoading;
+
   useEffect(() => {
-    if (!loading && (!products || products.length === 0)) {
+    if (!isMenuLoading && !error && (!products || products.length === 0)) {
       listOpenBranches().then(rows => setOpenBranches(rows || [])).catch(() => {});
     }
-  }, [loading, products]);
-  const { categories: rawCategories, categoryNames: allCategories } = useCategories(products);
+  }, [isMenuLoading, error, products]);
 
   const categories = allCategories
     .filter(cat => {
@@ -667,17 +669,8 @@ export const Home = () => {
     return <FiGrid size={13} />;
   };
 
-  // Keep toggled-OFF dishes (is_sold_out) visible on Customer Menu so FoodCard renders them greyed out & unavailable
-  const visibleCustomerProducts = (products || []).filter((dish) => {
-    if (dish.is_sold_out === true || dish.isSoldOut === true) return true;
-    const outOfStock =
-      dish.is_orderable === false ||
-      dish.status === 'Out of Stock' ||
-      dish.status === 'OUT_OF_STOCK' ||
-      dish.stock_status === 'OUT_OF_STOCK' ||
-      (dish.stock !== undefined && dish.stock !== null && dish.stock !== '' && Number.isFinite(Number(dish.stock)) && Number(dish.stock) <= 0);
-    return !outOfStock;
-  });
+  // Keep toggled-OFF / scheduled-later dishes visible on Customer Menu so FoodCard renders them greyed out & NOT AVAILABLE
+  const visibleCustomerProducts = products || [];
 
   // First filter by category and search (without foodType filter)
   const baseFilteredDishes = filterAndSortProducts(visibleCustomerProducts, {
@@ -694,8 +687,8 @@ export const Home = () => {
     sortBy,
     selectedFoodTypes: selectedFoodTypes
   }).sort((a, b) => {
-    const availA = a.category_is_available_now === false ? 1 : 0;
-    const availB = b.category_is_available_now === false ? 1 : 0;
+    const availA = a.is_orderable === false ? 1 : 0;
+    const availB = b.is_orderable === false ? 1 : 0;
     return availA - availB;
   });
 
@@ -705,7 +698,7 @@ export const Home = () => {
     currentPage * ITEMS_PER_PAGE
   );
 
-  if (loading && (!products || products.length === 0)) {
+  if (isMenuLoading && (!products || products.length === 0)) {
     return (
       <CustomerLayout>
         <Loader />
@@ -713,14 +706,33 @@ export const Home = () => {
     );
   }
 
-  if (!loading && (!products || products.length === 0)) {
+  if (!isMenuLoading && error && (!products || products.length === 0)) {
     return (
       <CustomerLayout>
         <main className="px-3 pt-5 text-center">
           <EmptyState
-            title="No Dishes Found"
-            description="We couldn't find any dishes available on the menu."
-            icon="bi-emoji-frown"
+            title="Unable to Load Menu"
+            description="We couldn't load the menu right now. Please check your connection and try again."
+            icon="bi-wifi-off"
+            buttonText="Retry"
+            onButtonClick={() => {
+              refetch();
+              refetchCategories();
+            }}
+          />
+        </main>
+      </CustomerLayout>
+    );
+  }
+
+  if (!isMenuLoading && !error && (!products || products.length === 0)) {
+    return (
+      <CustomerLayout>
+        <main className="px-3 pt-5 text-center">
+          <EmptyState
+            title="No Dishes Available"
+            description="There are currently no dishes available on the menu."
+            icon="bi-journal-x"
           />
         </main>
       </CustomerLayout>
@@ -968,7 +980,6 @@ export const Home = () => {
           className="sticky-filter-header mb-4 py-2.5 px-3 rounded-4 shadow-sm bg-white border border-light-subtle text-start"
           style={{
             position: 'sticky',
-            top: '52px',
             zIndex: 990,
             backdropFilter: 'blur(10px)',
             backgroundColor: 'rgba(255, 255, 255, 0.98)'
@@ -1122,7 +1133,7 @@ export const Home = () => {
             </div>
           </div>
 
-          {loading ? (
+          {isMenuLoading ? (
             <Loader />
           ) : filteredDishes.length === 0 ? (
             <EmptyState

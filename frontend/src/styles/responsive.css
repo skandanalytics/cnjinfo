@@ -84,7 +84,7 @@
   }
 
   .admin-wrapper {
-    overflow-x: hidden !important;
+    overflow-x: clip !important;
     width: 100% !important;
     max-width: 100vw !important;
   }
@@ -95,7 +95,7 @@
     margin-left: 0 !important;
     width: 100% !important;
     max-width: 100vw !important;
-    overflow-x: hidden !important;
+    overflow-x: clip !important;
   }
 
   /* Sliding Drawer: Hidden off-screen by default, slides in when open */
@@ -374,5 +374,64 @@ html, body {
 @media (min-width: 768px) {
   .w-md-auto {
     width: auto !important;
+  }
+}
+
+/* ==========================================================================
+   FLUID DIRECTORY TOOLBARS & INTERMEDIATE VIEWPORT ADAPTATION
+   ========================================================================== */
+.directory-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.directory-search {
+  flex: 1 1 220px;
+  min-width: 180px;
+  max-width: 320px;
+  width: 100%;
+  height: 38px;
+}
+
+.directory-filter {
+  flex: 0 1 200px;
+  min-width: 150px;
+  max-width: 240px;
+  width: auto;
+  height: 38px;
+}
+
+.directory-action-btn {
+  flex: 0 0 auto;
+  height: 38px;
+  white-space: nowrap;
+}
+
+@media (max-width: 1199.98px) {
+  .directory-toolbar {
+    justify-content: flex-start;
+  }
+  .directory-search {
+    flex: 1 1 260px;
+    max-width: 100%;
+  }
+  .directory-filter {
+    flex: 1 1 180px;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .directory-search,
+  .directory-filter,
+  .directory-action-btn {
+    flex: 1 1 100%;
+    max-width: 100%;
+    width: 100% !important;
   }
 }

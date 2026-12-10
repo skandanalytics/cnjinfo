@@ -4,18 +4,21 @@ import { BranchProvider } from './context/BranchContext';
 import { CartProvider } from './context/CartContext';
 import { OrderProvider } from './context/OrderContext';
 import { AppProvider } from './context/AppContext';
+import { TenantEntitlementProvider } from './context/TenantEntitlementContext';
 import AppRoutes from './routes/AppRoutes';
 import { orderService } from './services/orderService';
 
 import ErrorBoundary from './components/common/ErrorBoundary';
 import Loader from './components/common/Loader';
 import { validateCustomerStorage } from './utils/customerStorageValidation';
+import { enforceStorageGovernance } from './utils/storageGovernance';
 
 function App() {
   const [appReady, setAppReady] = useState(false);
 
   useEffect(() => {
     setAppReady(true);
+    enforceStorageGovernance();
     validateCustomerStorage().catch(() => {});
     const isReset = localStorage.getItem('foodie_fresh_start_v2');
     if (!isReset) {
@@ -57,7 +60,9 @@ function App() {
           <CartProvider>
             <OrderProvider>
               <AppProvider>
-                <AppRoutes />
+                <TenantEntitlementProvider>
+                  <AppRoutes />
+                </TenantEntitlementProvider>
               </AppProvider>
             </OrderProvider>
           </CartProvider>

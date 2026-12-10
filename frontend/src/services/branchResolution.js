@@ -3,37 +3,41 @@ import api from './api';
 export function getActiveBranchId() {
   if (typeof window === 'undefined') return null;
 
-  // 1. Authenticated staff / admin user check:
+  const isStaffPath = /^\/(admin|employee)(\/|$)/.test(window.location?.pathname || '');
+
+  // 1. Authenticated staff / admin user check (only on staff/admin routes):
   // If an active staff session exists, use the staff member's assigned branch or admin-selected branch.
-  try {
-    const rawUser = sessionStorage.getItem('foodie_auth_admin') || localStorage.getItem('foodie_auth_admin');
-    if (rawUser) {
-      const u = JSON.parse(rawUser)?.user;
-      if (u) {
-        // A. If employee has an assigned branch (e.g. Manager assigned to branch 13)
-        if (u.branchId) {
-          const bId = String(u.branchId).trim();
-          if (/^\d+$/.test(bId)) return bId;
-        }
-        // B. If Super Admin (or staff with selected branch in admin)
-        const storedAdmin = localStorage.getItem('foodie_admin_selected_branch') || sessionStorage.getItem('foodie_admin_selected_branch');
-        if (storedAdmin === 'ALL') {
+  if (isStaffPath) {
+    try {
+      const rawUser = sessionStorage.getItem('foodie_auth_admin');
+      if (rawUser) {
+        const u = JSON.parse(rawUser)?.user;
+        if (u) {
+          // A. If employee has an assigned branch (e.g. Manager assigned to branch 13)
+          if (u.branchId) {
+            const bId = String(u.branchId).trim();
+            if (/^\d+$/.test(bId)) return bId;
+          }
+          // B. If Super Admin (or staff with selected branch in admin)
+          const storedAdmin = sessionStorage.getItem('foodie_admin_selected_branch');
+          if (storedAdmin === 'ALL') {
+            return 'ALL';
+          }
+          if (storedAdmin) {
+            const clean = String(storedAdmin).trim();
+            if (/^\d+$/.test(clean)) return clean;
+          }
           return 'ALL';
         }
-        if (storedAdmin) {
-          const clean = String(storedAdmin).trim();
-          if (/^\d+$/.test(clean)) return clean;
-        }
-        return 'ALL';
       }
+    } catch (e) {
+      /* ignore */
     }
-  } catch (e) {
-    /* ignore */
   }
 
-  // 2. Unauthenticated customer workflows / public visitor fallback:
+  // 2. Customer / QR / public visitor branch:
   try {
-    const pub = sessionStorage.getItem('foodie_public_branch') || localStorage.getItem('foodie_public_branch');
+    const pub = sessionStorage.getItem('foodie_public_branch');
     if (pub && pub !== 'ALL') {
       const clean = String(pub).trim();
       if (/^\d+$/.test(clean)) return clean;
@@ -72,13 +76,13 @@ export async function resolveAuthoritativeBranch({ forceRefresh = false } = {}) 
 
     // 2. Check if ?qr= is already stored in sessionStorage / localStorage
     if (!qrToken && typeof window !== 'undefined') {
-      qrToken = sessionStorage.getItem('foodie_table_qr') || localStorage.getItem('foodie_table_qr');
+      qrToken = sessionStorage.getItem('foodie_table_qr');
     }
 
     // 3. If a QR token exists, resolve it via /public/qr/<qr>/
     if (qrToken) {
       try {
-        const guestToken = sessionStorage.getItem('foodie_guest_token') || localStorage.getItem('foodie_guest_token') || '';
+        const guestToken = sessionStorage.getItem('foodie_guest_token') || '';
         const resolved = await api.get(`/public/qr/${qrToken}/`, {
           params: guestToken ? { guest_token: guestToken } : undefined,
           headers: guestToken ? { 'X-Guest-Token': guestToken } : undefined,
@@ -101,34 +105,25 @@ export async function resolveAuthoritativeBranch({ forceRefresh = false } = {}) 
           }
 
           sessionStorage.setItem('foodie_public_branch', bId);
-          localStorage.setItem('foodie_public_branch', bId);
           sessionStorage.setItem('foodie_branch_source', 'qr');
-          localStorage.setItem('foodie_branch_source', 'qr');
           sessionStorage.setItem('foodie_table_qr', qrToken);
-          localStorage.setItem('foodie_table_qr', qrToken);
 
           if (branchData.name) {
             sessionStorage.setItem('foodie_branch_name', branchData.name);
-            localStorage.setItem('foodie_branch_name', branchData.name);
           }
 
           if (tableData?.id) {
             sessionStorage.setItem('foodie_selected_table', String(tableData.id));
-            localStorage.setItem('foodie_selected_table', String(tableData.id));
             sessionStorage.setItem('foodie_table_occupied_by_other', tableData.occupied_by_other ? '1' : '0');
-            localStorage.setItem('foodie_table_occupied_by_other', tableData.occupied_by_other ? '1' : '0');
             sessionStorage.setItem('foodie_table_session_owner', tableData.is_session_owner ? '1' : '0');
-            localStorage.setItem('foodie_table_session_owner', tableData.is_session_owner ? '1' : '0');
             if (tableData.status) {
               sessionStorage.setItem('foodie_table_status', String(tableData.status));
-              localStorage.setItem('foodie_table_status', String(tableData.status));
             }
             if (tableData.table_number) {
               const numStr = String(tableData.table_number).startsWith('T')
                 ? String(tableData.table_number)
                 : `T${tableData.table_number}`;
               sessionStorage.setItem('foodie_table_number', numStr);
-              localStorage.setItem('foodie_table_number', numStr);
             }
           }
 
@@ -158,8 +153,8 @@ export async function resolveAuthoritativeBranch({ forceRefresh = false } = {}) 
     }
 
     // If no QR was scanned, check if customer previously chose a branch
-    const source = sessionStorage.getItem('foodie_branch_source') || localStorage.getItem('foodie_branch_source');
-    const saved = sessionStorage.getItem('foodie_public_branch') || localStorage.getItem('foodie_public_branch');
+    const source = sessionStorage.getItem('foodie_branch_source');
+    const saved = sessionStorage.getItem('foodie_public_branch');
 
     if (saved && (source === 'chosen' || source === 'qr')) {
       // Validate that the saved branch actually exists in the active branches list
@@ -200,12 +195,9 @@ export async function resolveAuthoritativeBranch({ forceRefresh = false } = {}) 
       if (pick) {
         const bId = String(pick.id);
         sessionStorage.setItem('foodie_public_branch', bId);
-        localStorage.setItem('foodie_public_branch', bId);
         sessionStorage.setItem('foodie_branch_source', 'chosen');
-        localStorage.setItem('foodie_branch_source', 'chosen');
         if (pick.name) {
           sessionStorage.setItem('foodie_branch_name', pick.name);
-          localStorage.setItem('foodie_branch_name', pick.name);
         }
         return bId;
       }

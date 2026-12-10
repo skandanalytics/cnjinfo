@@ -243,7 +243,7 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
         style={{
           marginLeft: isMobile ? '0px' : sidebarWidth,
           minWidth: 0,
-          overflowX: 'hidden',
+          overflowX: 'clip',
           transition: 'margin-left 0.2s ease'
         }}
       >
@@ -281,7 +281,7 @@ export const AdminLayout = ({ children, fullHeight = false, contentClassName = "
                     style={{ fontSize: '13px' }}
                     title="Create your first branch"
                   >
-                    Create Branch
+                    Add Branch
                   </button>
                 ) : (
                   <>

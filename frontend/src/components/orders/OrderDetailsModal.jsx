@@ -147,6 +147,8 @@ export const OrderDetailsModal = ({
   const isTakeaway = !isSelfService && (ord.orderType === 'Takeaway' || ord.order_type === 'TAKEAWAY' || rawTableStr.toLowerCase() === 'takeaway');
   const isDineIn = !isSelfService && !isTakeaway;
   const isCompleted = ['Completed', 'COMPLETED', 'Delivered', 'DELIVERED', 'Done', 'DONE', 'Settled', 'SETTLED'].includes(ord.status);
+  const isServed = ['serving', 'served'].includes(String(ord.status || '').toLowerCase());
+  const isInvoiceReady = isCompleted || (isTakeaway && isServed) || isSelfService;
   const isActive = !['Cancelled', 'CANCELLED', 'Completed', 'COMPLETED'].includes(ord.status);
   const isCancelled = String(ord.status || '').toLowerCase() === 'cancelled';
   const isPaid = String(ord.payment_status || '').toUpperCase() === 'PAID' || String(ord.payment_status || '').toUpperCase() === 'COUNTER_PAID';
@@ -161,7 +163,7 @@ export const OrderDetailsModal = ({
         .filter(Boolean)
     ).map(c => typeof c === 'object' ? c : { code: c, discount: null });
   const appliedCodes = appliedCouponsList.map(c => String(c?.code || c || '').toUpperCase().trim()).filter(Boolean);
-  const appliedCouponDiscount = Number(ord.coupon_discount_total || ord.couponDiscount || ord.discount_amount || ord.discount || 0);
+  const appliedCouponDiscount = Number(ord.combined_coupon_discount_total ?? ord.coupon_discount_total ?? ord.couponDiscount ?? ord.discount_amount ?? ord.discount ?? 0);
   const rawCouponCode = ord.coupon_code || ord.voucher || ord.voucherCode || ord.coupon || (appliedCouponsList[0]?.code) || '';
   const couponCodeDisplay = ['-', '—', 'null', 'none', 'undefined'].includes(String(rawCouponCode).trim().toLowerCase()) ? '' : String(rawCouponCode).trim();
   const hasAppliedCoupon = appliedCouponDiscount > 0 || appliedCouponsList.length > 0 || Boolean(couponCodeDisplay);
@@ -421,7 +423,7 @@ export const OrderDetailsModal = ({
       customization_total: ord.customization_total ?? 0,
       dish_discount_total: ord.combined_dish_discount_total ?? ord.dish_discount_total ?? ord.dish_discount ?? ord.menu_discount ?? 0,
       coupon_discount_total: appliedCouponDiscount,
-      takeaway_charge: ord.takeaway_charge ?? ord.packingCharge ?? 0,
+      takeaway_charge: ord.combined_takeaway_charge ?? ord.takeaway_charge ?? ord.packingCharge ?? 0,
       gst_rate: ord.gst_rate != null ? Number(ord.gst_rate) : 5,
       gst_amount: ord.combined_gst_amount ?? ord.gst_amount ?? ord.tax ?? 0,
       service_charge_amount: ord.combined_service_charge_amount ?? ord.service_charge_amount ?? ord.serviceCharge ?? 0,
@@ -436,7 +438,7 @@ export const OrderDetailsModal = ({
   const hasCustomerPhone = Boolean(invoiceInfo?.cleanDigitsPhone && invoiceInfo.cleanDigitsPhone.length >= 10);
 
   const handleDownloadPdf = async () => {
-    if (!currentOrder) return;
+    if (!currentOrder || !isInvoiceReady) return;
     setDownloadingPdf(true);
     try {
       const { downloadInvoice, isStaffScreen } = await import('../../services/adminApi');
@@ -508,17 +510,17 @@ export const OrderDetailsModal = ({
           <button
             type="button"
             onClick={handleDownloadPdf}
-            disabled={downloadingPdf}
-            className="btn btn-outline-secondary fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-2.5 px-lg-3 shadow-2xs"
+            disabled={downloadingPdf || !isInvoiceReady}
+            className={`btn btn-outline-secondary fw-bold d-inline-flex align-items-center justify-content-center rounded-pill px-2.5 px-lg-3 shadow-2xs ${!isInvoiceReady ? 'opacity-50' : ''}`}
             style={{ minHeight: '38px', fontSize: '13px', gap: '10px', whiteSpace: 'nowrap' }}
-            title="Download PDF Invoice"
+            title={!isInvoiceReady ? 'Invoice PDF is available once the order is completed.' : 'Download PDF Invoice'}
             data-testid="download-pdf-btn"
           >
             <FiDownload size={15} className="flex-shrink-0" />
             <span className="d-none d-lg-inline">{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
           </button>
 
-          {onContinueOrder && isDineIn && isActive && !isPaid && (
+          {onContinueOrder && (isDineIn || isTakeaway) && isActive && !isPaid && (
             <button
               type="button"
               onClick={() => onContinueOrder(currentOrder)}
@@ -566,22 +568,34 @@ export const OrderDetailsModal = ({
                 </span>
               </Button>
             )}
-            {(ord.status === 'Serving' || ord.status === 'Served') && (
-              <Button
-                variant="primary"
-                onClick={() => handleStatusUpdate('Completed')}
-                loading={loading}
-                disabled={togglingServiceCharge || paymentProcessing}
-                className="rounded-pill px-3 px-lg-3.5 fw-bold d-inline-flex align-items-center justify-content-center"
-                style={{ minHeight: '38px', fontSize: '13px', whiteSpace: 'nowrap' }}
-                title="Complete Session"
-              >
-                <span className="d-inline-flex align-items-center" style={{ gap: '10px' }}>
-                  <FiCheck size={15} className="flex-shrink-0" />
-                  <span className="d-none d-lg-inline">Complete Session</span>
-                </span>
-              </Button>
-            )}
+            {(() => {
+              const isServing = (st) => {
+                const s = String(st || '').toLowerCase().trim();
+                return s === 'serving' || s === 'served';
+              };
+              const continuations = Array.isArray(ord.continuations) ? ord.continuations : [];
+              const allSubsServing = continuations.every((c) => {
+                const s = String(c?.status || '').toLowerCase().trim();
+                return s === 'cancelled' || s === 'canceled' || isServing(s);
+              });
+              if (!isServing(ord.status) || !allSubsServing) return null;
+              return (
+                <Button
+                  variant="primary"
+                  onClick={() => handleStatusUpdate('Completed')}
+                  loading={loading}
+                  disabled={togglingServiceCharge || paymentProcessing}
+                  className="rounded-pill px-3 px-lg-3.5 fw-bold d-inline-flex align-items-center justify-content-center"
+                  style={{ minHeight: '38px', fontSize: '13px', whiteSpace: 'nowrap' }}
+                  title="Complete Session"
+                >
+                  <span className="d-inline-flex align-items-center" style={{ gap: '10px' }}>
+                    <FiCheck size={15} className="flex-shrink-0" />
+                    <span className="d-none d-lg-inline">Complete Session</span>
+                  </span>
+                </Button>
+              );
+            })()}
             {!isPaid && String(ord.status || '').toLowerCase() !== 'cancelled' && (
               <Button
                 variant="primary"
@@ -637,7 +651,7 @@ export const OrderDetailsModal = ({
         </div>
       )}
       {/* Branch & Order Info Header Banner */}
-      <div className="d-flex align-items-center justify-content-between p-2.5 bg-light-subtle rounded-3 mb-3 border">
+      <div className="d-flex align-items-center justify-content-between p-2.5 bg-light-subtle rounded-3 mb-3 border flex-wrap gap-2">
         <div className="small d-flex align-items-center flex-wrap gap-1">
           <span className="text-secondary fw-semibold">Order: </span>
           <strong className="text-dark font-monospace">#{ord.display_order_number || ord.display_number || ord.id}</strong>
@@ -648,6 +662,33 @@ export const OrderDetailsModal = ({
           <span className="text-secondary fw-semibold">Branch: </span>
           <strong className="text-dark">{ord.branchName || ord.branch_name || (ord.branchId || ord.branch ? `Branch #${ord.branchId || ord.branch}` : 'KB Headquarters')}</strong>
         </div>
+        {(() => {
+          const st = String(ord.status || ord.backendStatus || '').toLowerCase().trim();
+          let stColor = '#64748B';
+          let stLabel = ord.status || 'Pending';
+          if (['pending', 'placed', 'new'].includes(st)) {
+            stColor = '#64748B'; stLabel = 'Pending';
+          } else if (['preparing', 'cooking', 'in_kitchen'].includes(st)) {
+            stColor = '#D97706'; stLabel = 'Preparing';
+          } else if (['ready', 'prepared'].includes(st)) {
+            stColor = '#2563EB'; stLabel = 'Ready';
+          } else if (['serving', 'served'].includes(st)) {
+            stColor = '#EA580C'; stLabel = 'Served';
+          } else if (['completed', 'delivered', 'done', 'settled'].includes(st)) {
+            stColor = '#16A34A'; stLabel = 'Completed';
+          } else if (['cancelled', 'canceled', 'rejected'].includes(st)) {
+            stColor = '#DC2626'; stLabel = 'Cancelled';
+          }
+          return (
+            <span
+              className="badge rounded-pill fw-semibold px-2.5 py-1"
+              style={{ fontSize: '11.5px', color: stColor, backgroundColor: `${stColor}15`, border: `1px solid ${stColor}40` }}
+              data-testid="order-details-status-pill"
+            >
+              {stLabel}
+            </span>
+          );
+        })()}
       </div>
       <div className="row g-4">
         {/* Left Column: Items and summary */}
@@ -670,7 +711,7 @@ export const OrderDetailsModal = ({
                 <strong>Combined Dine-In Order</strong> (Includes continuation orders: #{ord.display_order_number || ord.id}
                 {ord.continuations?.map(c => `, #${c.display_order_number || c.id}`)})
               </div>
-              <span className="badge bg-info text-dark">Combined</span>
+              <span className="small fw-semibold text-primary" style={{ fontSize: '12px' }}>Combined</span>
             </div>
           )}
 
@@ -785,9 +826,9 @@ export const OrderDetailsModal = ({
             )}
           </div>
 
-          <div className="d-flex align-items-center justify-content-between mt-4 mb-3 pt-3.5 border-top">
+          <div className="d-flex align-items-center justify-content-between mt-4 mb-3 pt-3 border-top flex-wrap gap-2">
             <h6 className="fw-bold text-dark mb-0">Invoice calculations</h6>
-            <div className="d-flex align-items-center gap-2.5 flex-wrap">
+            <div className="d-flex align-items-center gap-2 flex-wrap">
               {hasAppliedCoupon ? (
                 <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1" style={{ fontSize: '11px', margin: '2px 0' }}>
                   {appliedCouponsList.length > 1 ? `${appliedCouponsList.length} Coupons Applied` : 'Coupon Applied'}
@@ -953,15 +994,15 @@ export const OrderDetailsModal = ({
                 );
               })
             )}
-            {Number(ord.takeaway_charge || ord.packingCharge || 0) > 0 && (
+            {Number(ord.combined_takeaway_charge ?? ord.takeaway_charge ?? ord.packingCharge ?? 0) > 0 && (
               <div className="d-flex align-items-center justify-content-between mb-1.5 text-dark">
                 <span className="text-secondary">Takeaway charge</span>
-                <span className="text-dark fw-bold">+{formatCurrency(ord.takeaway_charge ?? ord.packingCharge)}</span>
+                <span className="text-dark fw-bold">+{formatCurrency(ord.combined_takeaway_charge ?? ord.takeaway_charge ?? ord.packingCharge)}</span>
               </div>
             )}
             <div className="d-flex align-items-center justify-content-between mb-1.5">
               <span className="text-secondary">GST{ord.gst_rate != null && ord.gst_rate !== '' ? ` (${ord.gst_rate}%)` : ''}</span>
-              <span className="text-dark fw-bold">{formatCurrency(ord.gst_amount ?? ord.tax ?? 0)}</span>
+              <span className="text-dark fw-bold">{formatCurrency(ord.combined_gst_amount ?? ord.gst_amount ?? ord.tax ?? 0)}</span>
             </div>
             <div className="d-flex align-items-center justify-content-between mb-1.5 py-0.5">
               <div className="d-flex align-items-center gap-2">
@@ -988,7 +1029,7 @@ export const OrderDetailsModal = ({
                 {togglingServiceCharge ? (
                   <span className="spinner-border spinner-border-sm text-secondary" style={{ width: '12px', height: '12px' }} />
                 ) : (
-                  formatCurrency(ord.service_charge_amount ?? ord.serviceCharge ?? 0)
+                  formatCurrency(ord.combined_service_charge_amount ?? ord.service_charge_amount ?? ord.serviceCharge ?? 0)
                 )}
               </span>
             </div>
@@ -1164,7 +1205,7 @@ export const OrderDetailsModal = ({
                   Pending Verification (UPI)
                 </span>
               ) : (
-                <span className="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2.5 py-1 fw-bold" style={{ fontSize: '11px' }}>
+                <span className="fw-semibold text-danger" style={{ fontSize: '12px' }}>
                   Unpaid
                 </span>
               )}

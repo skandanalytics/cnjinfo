@@ -109,7 +109,10 @@ export const AddDishModal = ({
         if (unique.length === 0) {
           setCategories([{ value: '', label: 'No categories available — create a category first', disabled: true }]);
         } else {
-          setCategories([{ value: '', label: 'Select a category' }, ...unique]);
+          setCategories(unique);
+          if (!defaultCategory || defaultCategory.includes('Categories Selected')) {
+            setCategory(unique[0].value);
+          }
         }
       } catch (e) {
         if (cancelled) return;

@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 
 let memoryCachedBranches = null;
 try {
-  const stored = localStorage.getItem('foodie_cached_branches');
+  const stored = sessionStorage.getItem('foodie_cached_branches');
   if (stored) {
     const parsed = JSON.parse(stored);
     if (Array.isArray(parsed) && parsed.length > 0) {
@@ -56,12 +56,15 @@ export async function fetchUnifiedBranches(force = false) {
     return inFlightUnifiedPromise;
   }
   inFlightUnifiedPromise = (async () => {
-    // 1. Try listBranches() from adminApi
+    // 1. Try listBranches() from adminApi only when an authenticated staff session is active
     try {
-      const { listBranches } = await import('../services/adminApi');
-      const rows = await listBranches(force ? { force: true } : undefined);
-      if (Array.isArray(rows) && rows.length > 0) {
-        return sortBranchesAlphabetically(rows.map(normalizeBranch).filter(Boolean));
+      const { isStaffScreen, getStaffAccess } = await import('../services/staffClient');
+      if (isStaffScreen() && Boolean(getStaffAccess())) {
+        const { listBranches } = await import('../services/adminApi');
+        const rows = await listBranches(force ? { force: true } : undefined);
+        if (Array.isArray(rows) && rows.length > 0) {
+          return sortBranchesAlphabetically(rows.map(normalizeBranch).filter(Boolean));
+        }
       }
     } catch (e) {}
 
@@ -86,10 +89,8 @@ export async function fetchUnifiedBranches(force = false) {
 export function purgeBranchCaches() {
   memoryCachedBranches = [];
   try {
-    localStorage.removeItem('foodie_cached_branches');
-    localStorage.removeItem('foodie_public_branch');
+    sessionStorage.removeItem('foodie_cached_branches');
     sessionStorage.removeItem('foodie_public_branch');
-    localStorage.setItem('foodie_admin_selected_branch', 'ALL');
     sessionStorage.setItem('foodie_admin_selected_branch', 'ALL');
     window.dispatchEvent(new CustomEvent('foodie_branches_updated'));
     window.dispatchEvent(new CustomEvent('foodie_branch_selected', { detail: { branchId: 'ALL' } }));
@@ -107,29 +108,25 @@ export function useBranches(user = null) {
     memoryCachedBranches = sorted;
     if (sorted.length > 0) {
       try {
-        localStorage.setItem('foodie_cached_branches', JSON.stringify(sorted));
+        sessionStorage.setItem('foodie_cached_branches', JSON.stringify(sorted));
         // Invalidate stale selected admin branch if it points to non-existent ID
-        const curAdmin = localStorage.getItem('foodie_admin_selected_branch');
+        const curAdmin = sessionStorage.getItem('foodie_admin_selected_branch');
         if (curAdmin && curAdmin !== 'ALL' && !sorted.some(r => String(r.id) === String(curAdmin))) {
-          localStorage.setItem('foodie_admin_selected_branch', 'ALL');
           sessionStorage.setItem('foodie_admin_selected_branch', 'ALL');
         }
         // Invalidate stale public branch if it points to non-existent ID
-        const curPub = localStorage.getItem('foodie_public_branch');
+        const curPub = sessionStorage.getItem('foodie_public_branch');
         if (curPub && !sorted.some(r => String(r.id) === String(curPub))) {
-          localStorage.removeItem('foodie_public_branch');
           sessionStorage.removeItem('foodie_public_branch');
         }
       } catch (e) {}
     } else {
       // Empty list from backend: purge stale branch caches
       try {
-        localStorage.removeItem('foodie_cached_branches');
-        localStorage.removeItem('foodie_public_branch');
+        sessionStorage.removeItem('foodie_cached_branches');
         sessionStorage.removeItem('foodie_public_branch');
-        const curAdmin = localStorage.getItem('foodie_admin_selected_branch');
+        const curAdmin = sessionStorage.getItem('foodie_admin_selected_branch');
         if (curAdmin && curAdmin !== 'ALL') {
-          localStorage.setItem('foodie_admin_selected_branch', 'ALL');
           sessionStorage.setItem('foodie_admin_selected_branch', 'ALL');
         }
       } catch (e) {}
@@ -139,7 +136,7 @@ export function useBranches(user = null) {
   const load = useCallback(async () => {
     try {
       memoryCachedBranches = null;
-      try { localStorage.removeItem('foodie_cached_branches'); } catch (e) {}
+      try { sessionStorage.removeItem('foodie_cached_branches'); } catch (e) {}
       const rows = await fetchUnifiedBranches(true);
       if (Array.isArray(rows)) {
         syncCacheAndStorage(rows);
@@ -149,7 +146,7 @@ export function useBranches(user = null) {
     } finally {
       setLoading(false);
     }
-  }, [syncCacheAndStorage]);
+  }, [syncCacheAndStorage, user?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -158,7 +155,7 @@ export function useBranches(user = null) {
       try {
         if (force) {
           memoryCachedBranches = null;
-          try { localStorage.removeItem('foodie_cached_branches'); } catch (e) {}
+          try { sessionStorage.removeItem('foodie_cached_branches'); } catch (e) {}
         }
         const rows = await fetchUnifiedBranches(force);
         if (!cancelled && Array.isArray(rows)) {
@@ -181,7 +178,7 @@ export function useBranches(user = null) {
       cancelled = true;
       window.removeEventListener('foodie_branches_updated', handleBranchesUpdated);
     };
-  }, [syncCacheAndStorage]);
+  }, [syncCacheAndStorage, user?.id]);
 
   const hasBranches = loading ? true : branches.length > 0;
   return { branches, loading, hasBranches, refreshBranches: load };

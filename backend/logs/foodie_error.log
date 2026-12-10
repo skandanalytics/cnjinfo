@@ -2128,3 +2128,1078 @@ Traceback (most recent call last):
     if root.service_tax_enabled and root.order_type not in ("TAKEAWAY", "SELF_SERVICE"):
        ^^^^^^^^^^^^^^^^^^^^^^^^
 AttributeError: 'Order' object has no attribute 'service_tax_enabled'
+[2026-12-08 23:00:37,188] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-08 23:00:38,478] ERROR [django.request:253] Internal Server Error: /api/auth/staff/forgot-password/send-otp/
+Traceback (most recent call last):
+  File "d:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\throttling.py", line 92, in get_rate
+    return self.THROTTLE_RATES[self.scope]
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+KeyError: 'otp_send'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "d:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "d:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "d:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "d:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "d:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "d:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "d:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "d:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 514, in dispatch
+    self.initial(request, *args, **kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "d:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 421, in initial
+    self.check_throttles(request)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "d:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 364, in check_throttles
+    if not throttle.allow_request(request, self):
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "d:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\throttling.py", line 229, in allow_request
+    self.rate = self.get_rate()
+                ~~~~~~~~~~~~~^^
+  File "d:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\throttling.py", line 95, in get_rate
+    raise ImproperlyConfigured(msg)
+django.core.exceptions.ImproperlyConfigured: No default throttle rate set for 'otp_send' scope
+[2026-12-08 23:01:03,429] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-08 23:01:27,532] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-08 23:01:54,047] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 10:35:38,753] ERROR [django.request:253] Internal Server Error: /api/auth/staff/forgot-password/reset/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 368, in post
+    otp.verify_otp(emp.user.phone, s.validated_data["otp"])
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 117, in verify_otp
+    raise OTPError(outcome[1], f"otp_{outcome[0]}")
+apps.accounts.otp.OTPError: Incorrect OTP. 4 attempt(s) left.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 42, in inner
+    response = await get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 253, in _get_response_async
+    response = await wrapped_callback(
+               ^^^^^^^^^^^^^^^^^^^^^^^
+        request, *callback_args, **callback_kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 580, in __call__
+    ret = await asyncio.shield(exec_coro)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\current_thread_executor.py", line 35, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 635, in thread_handler
+    return func(*args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 562, in func
+    return context.run(run_child)
+           ~~~~~~~~~~~^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 560, in run_child
+    return child()
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 370, in post
+    return Response({"detail": str(exc), "code": exc.code}, status=exc.status_code)
+                                                 ^^^^^^^^
+AttributeError: 'OTPError' object has no attribute 'code'. Did you mean '.detail.code' instead of '.code'?
+[2026-12-09 10:35:55,055] ERROR [django.request:253] Internal Server Error: /api/auth/staff/forgot-password/reset/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 368, in post
+    otp.verify_otp(emp.user.phone, s.validated_data["otp"])
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 117, in verify_otp
+    raise OTPError(outcome[1], f"otp_{outcome[0]}")
+apps.accounts.otp.OTPError: Incorrect OTP. 3 attempt(s) left.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 42, in inner
+    response = await get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 253, in _get_response_async
+    response = await wrapped_callback(
+               ^^^^^^^^^^^^^^^^^^^^^^^
+        request, *callback_args, **callback_kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 580, in __call__
+    ret = await asyncio.shield(exec_coro)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\current_thread_executor.py", line 35, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 635, in thread_handler
+    return func(*args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 562, in func
+    return context.run(run_child)
+           ~~~~~~~~~~~^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 560, in run_child
+    return child()
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 370, in post
+    return Response({"detail": str(exc), "code": exc.code}, status=exc.status_code)
+                                                 ^^^^^^^^
+AttributeError: 'OTPError' object has no attribute 'code'. Did you mean '.detail.code' instead of '.code'?
+[2026-12-09 10:35:56,143] ERROR [django.request:253] Internal Server Error: /api/auth/staff/forgot-password/reset/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 368, in post
+    otp.verify_otp(emp.user.phone, s.validated_data["otp"])
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 117, in verify_otp
+    raise OTPError(outcome[1], f"otp_{outcome[0]}")
+apps.accounts.otp.OTPError: Incorrect OTP. 2 attempt(s) left.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 42, in inner
+    response = await get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 253, in _get_response_async
+    response = await wrapped_callback(
+               ^^^^^^^^^^^^^^^^^^^^^^^
+        request, *callback_args, **callback_kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 580, in __call__
+    ret = await asyncio.shield(exec_coro)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\current_thread_executor.py", line 35, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 635, in thread_handler
+    return func(*args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 562, in func
+    return context.run(run_child)
+           ~~~~~~~~~~~^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 560, in run_child
+    return child()
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 370, in post
+    return Response({"detail": str(exc), "code": exc.code}, status=exc.status_code)
+                                                 ^^^^^^^^
+AttributeError: 'OTPError' object has no attribute 'code'. Did you mean '.detail.code' instead of '.code'?
+[2026-12-09 10:36:02,724] ERROR [django.request:253] Internal Server Error: /api/auth/staff/forgot-password/reset/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 368, in post
+    otp.verify_otp(emp.user.phone, s.validated_data["otp"])
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 117, in verify_otp
+    raise OTPError(outcome[1], f"otp_{outcome[0]}")
+apps.accounts.otp.OTPError: Incorrect OTP. 1 attempt(s) left.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 42, in inner
+    response = await get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 253, in _get_response_async
+    response = await wrapped_callback(
+               ^^^^^^^^^^^^^^^^^^^^^^^
+        request, *callback_args, **callback_kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 580, in __call__
+    ret = await asyncio.shield(exec_coro)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\current_thread_executor.py", line 35, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 635, in thread_handler
+    return func(*args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 562, in func
+    return context.run(run_child)
+           ~~~~~~~~~~~^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 560, in run_child
+    return child()
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 370, in post
+    return Response({"detail": str(exc), "code": exc.code}, status=exc.status_code)
+                                                 ^^^^^^^^
+AttributeError: 'OTPError' object has no attribute 'code'. Did you mean '.detail.code' instead of '.code'?
+[2026-12-09 10:36:26,374] ERROR [django.request:253] Internal Server Error: /api/auth/staff/forgot-password/reset/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 368, in post
+    otp.verify_otp(emp.user.phone, s.validated_data["otp"])
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 117, in verify_otp
+    raise OTPError(outcome[1], f"otp_{outcome[0]}")
+apps.accounts.otp.OTPError: Incorrect OTP. 0 attempt(s) left.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 42, in inner
+    response = await get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 253, in _get_response_async
+    response = await wrapped_callback(
+               ^^^^^^^^^^^^^^^^^^^^^^^
+        request, *callback_args, **callback_kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 580, in __call__
+    ret = await asyncio.shield(exec_coro)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\current_thread_executor.py", line 35, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 635, in thread_handler
+    return func(*args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 562, in func
+    return context.run(run_child)
+           ~~~~~~~~~~~^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 560, in run_child
+    return child()
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 370, in post
+    return Response({"detail": str(exc), "code": exc.code}, status=exc.status_code)
+                                                 ^^^^^^^^
+AttributeError: 'OTPError' object has no attribute 'code'. Did you mean '.detail.code' instead of '.code'?
+[2026-12-09 10:36:27,221] ERROR [django.request:253] Internal Server Error: /api/auth/staff/forgot-password/reset/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 368, in post
+    otp.verify_otp(emp.user.phone, s.validated_data["otp"])
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 117, in verify_otp
+    raise OTPError(outcome[1], f"otp_{outcome[0]}")
+apps.accounts.otp.OTPError: Too many incorrect attempts. Request a new OTP.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 42, in inner
+    response = await get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 253, in _get_response_async
+    response = await wrapped_callback(
+               ^^^^^^^^^^^^^^^^^^^^^^^
+        request, *callback_args, **callback_kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 580, in __call__
+    ret = await asyncio.shield(exec_coro)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\current_thread_executor.py", line 35, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 635, in thread_handler
+    return func(*args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 562, in func
+    return context.run(run_child)
+           ~~~~~~~~~~~^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 560, in run_child
+    return child()
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 370, in post
+    return Response({"detail": str(exc), "code": exc.code}, status=exc.status_code)
+                                                 ^^^^^^^^
+AttributeError: 'OTPError' object has no attribute 'code'. Did you mean '.detail.code' instead of '.code'?
+[2026-12-09 10:38:03,514] ERROR [django.request:253] Internal Server Error: /api/auth/staff/forgot-password/reset/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 368, in post
+    otp.verify_otp(emp.user.phone, s.validated_data["otp"])
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 117, in verify_otp
+    raise OTPError(outcome[1], f"otp_{outcome[0]}")
+apps.accounts.otp.OTPError: Incorrect OTP. 4 attempt(s) left.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 42, in inner
+    response = await get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 253, in _get_response_async
+    response = await wrapped_callback(
+               ^^^^^^^^^^^^^^^^^^^^^^^
+        request, *callback_args, **callback_kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 580, in __call__
+    ret = await asyncio.shield(exec_coro)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\current_thread_executor.py", line 35, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 635, in thread_handler
+    return func(*args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 562, in func
+    return context.run(run_child)
+           ~~~~~~~~~~~^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 560, in run_child
+    return child()
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 370, in post
+    return Response({"detail": str(exc), "code": exc.code}, status=exc.status_code)
+                                                 ^^^^^^^^
+AttributeError: 'OTPError' object has no attribute 'code'. Did you mean '.detail.code' instead of '.code'?
+[2026-12-09 10:38:05,480] ERROR [django.request:253] Internal Server Error: /api/auth/staff/forgot-password/reset/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 368, in post
+    otp.verify_otp(emp.user.phone, s.validated_data["otp"])
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 117, in verify_otp
+    raise OTPError(outcome[1], f"otp_{outcome[0]}")
+apps.accounts.otp.OTPError: Incorrect OTP. 3 attempt(s) left.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 42, in inner
+    response = await get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 253, in _get_response_async
+    response = await wrapped_callback(
+               ^^^^^^^^^^^^^^^^^^^^^^^
+        request, *callback_args, **callback_kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 580, in __call__
+    ret = await asyncio.shield(exec_coro)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\current_thread_executor.py", line 35, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 635, in thread_handler
+    return func(*args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 562, in func
+    return context.run(run_child)
+           ~~~~~~~~~~~^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 560, in run_child
+    return child()
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 370, in post
+    return Response({"detail": str(exc), "code": exc.code}, status=exc.status_code)
+                                                 ^^^^^^^^
+AttributeError: 'OTPError' object has no attribute 'code'. Did you mean '.detail.code' instead of '.code'?
+[2026-12-09 10:38:05,736] ERROR [django.request:253] Internal Server Error: /api/auth/staff/forgot-password/reset/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 368, in post
+    otp.verify_otp(emp.user.phone, s.validated_data["otp"])
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 117, in verify_otp
+    raise OTPError(outcome[1], f"otp_{outcome[0]}")
+apps.accounts.otp.OTPError: Incorrect OTP. 2 attempt(s) left.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 42, in inner
+    response = await get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 253, in _get_response_async
+    response = await wrapped_callback(
+               ^^^^^^^^^^^^^^^^^^^^^^^
+        request, *callback_args, **callback_kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 580, in __call__
+    ret = await asyncio.shield(exec_coro)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\current_thread_executor.py", line 35, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 635, in thread_handler
+    return func(*args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 562, in func
+    return context.run(run_child)
+           ~~~~~~~~~~~^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 560, in run_child
+    return child()
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 370, in post
+    return Response({"detail": str(exc), "code": exc.code}, status=exc.status_code)
+                                                 ^^^^^^^^
+AttributeError: 'OTPError' object has no attribute 'code'. Did you mean '.detail.code' instead of '.code'?
+[2026-12-09 10:38:06,437] ERROR [django.request:253] Internal Server Error: /api/auth/staff/forgot-password/reset/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 368, in post
+    otp.verify_otp(emp.user.phone, s.validated_data["otp"])
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 117, in verify_otp
+    raise OTPError(outcome[1], f"otp_{outcome[0]}")
+apps.accounts.otp.OTPError: Incorrect OTP. 1 attempt(s) left.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 42, in inner
+    response = await get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 631, in thread_handler
+    raise exc_info[1]
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 253, in _get_response_async
+    response = await wrapped_callback(
+               ^^^^^^^^^^^^^^^^^^^^^^^
+        request, *callback_args, **callback_kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 580, in __call__
+    ret = await asyncio.shield(exec_coro)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\current_thread_executor.py", line 35, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 635, in thread_handler
+    return func(*args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 562, in func
+    return context.run(run_child)
+           ~~~~~~~~~~~^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\asgiref\sync.py", line 560, in run_child
+    return child()
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 370, in post
+    return Response({"detail": str(exc), "code": exc.code}, status=exc.status_code)
+                                                 ^^^^^^^^
+AttributeError: 'OTPError' object has no attribute 'code'. Did you mean '.detail.code' instead of '.code'?
+[2026-12-09 11:11:34,016] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 12:03:20,582] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 12:03:51,996] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 12:04:26,512] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 12:05:01,023] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 12:35:48,228] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 13:02:01,410] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 13:40:05,429] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 14:18:11,668] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 14:18:40,758] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 14:19:11,328] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 14:19:55,438] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 14:20:25,007] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 14:20:53,778] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 14:21:24,321] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 14:44:42,326] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 15:07:50,601] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 15:08:29,160] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 15:09:09,685] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 15:09:44,497] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 15:19:22,677] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 15:20:04,955] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 15:20:59,939] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 15:21:55,503] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 15:22:37,687] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 15:23:13,363] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 15:23:51,122] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 15:47:58,165] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 15:57:40,418] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 16:19:16,577] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 16:50:25,033] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 17:13:36,940] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 17:19:10,189] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 19:42:12,641] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 19:58:38,430] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 20:07:56,329] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 20:09:41,028] ERROR [django.request:253] Internal Server Error: /api/auth/otp/send/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 49, in post
+    code = otp.send_otp(phone, ip=client_ip(request))
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 54, in send_otp
+    provider = get_provider()  # raises ImproperlyConfigured if misconfigured (never silently bypasses)
+  File "D:\curser\foodie-push\backend\apps\accounts\sms.py", line 119, in get_provider
+    raise ImproperlyConfigured("OTP_PROVIDER=console is development-only and cannot be used when DEBUG is off.")
+django.core.exceptions.ImproperlyConfigured: OTP_PROVIDER=console is development-only and cannot be used when DEBUG is off.
+[2026-12-09 20:11:21,085] ERROR [django.request:253] Internal Server Error: /api/auth/otp/send/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 49, in post
+    code = otp.send_otp(phone, ip=client_ip(request))
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 54, in send_otp
+    provider = get_provider()  # raises ImproperlyConfigured if misconfigured (never silently bypasses)
+  File "D:\curser\foodie-push\backend\apps\accounts\sms.py", line 119, in get_provider
+    raise ImproperlyConfigured("OTP_PROVIDER=console is development-only and cannot be used when DEBUG is off.")
+django.core.exceptions.ImproperlyConfigured: OTP_PROVIDER=console is development-only and cannot be used when DEBUG is off.
+[2026-12-09 20:12:39,236] ERROR [django.request:253] Service Unavailable: /api/orders/36/pay/
+[2026-12-09 20:21:38,577] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 20:22:23,641] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 20:31:13,547] ERROR [django.request:253] Internal Server Error: /api/auth/otp/send/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 49, in post
+    code = otp.send_otp(phone, ip=client_ip(request))
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 54, in send_otp
+    provider = get_provider()  # raises ImproperlyConfigured if misconfigured (never silently bypasses)
+  File "D:\curser\foodie-push\backend\apps\accounts\sms.py", line 119, in get_provider
+    raise ImproperlyConfigured("OTP_PROVIDER=console is development-only and cannot be used when DEBUG is off.")
+django.core.exceptions.ImproperlyConfigured: OTP_PROVIDER=console is development-only and cannot be used when DEBUG is off.
+[2026-12-09 20:32:54,121] ERROR [django.request:253] Internal Server Error: /api/auth/otp/send/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\accounts\views.py", line 49, in post
+    code = otp.send_otp(phone, ip=client_ip(request))
+  File "D:\curser\foodie-push\backend\apps\accounts\otp.py", line 54, in send_otp
+    provider = get_provider()  # raises ImproperlyConfigured if misconfigured (never silently bypasses)
+  File "D:\curser\foodie-push\backend\apps\accounts\sms.py", line 119, in get_provider
+    raise ImproperlyConfigured("OTP_PROVIDER=console is development-only and cannot be used when DEBUG is off.")
+django.core.exceptions.ImproperlyConfigured: OTP_PROVIDER=console is development-only and cannot be used when DEBUG is off.
+[2026-12-09 20:34:12,910] ERROR [django.request:253] Internal Server Error: /api/orders/25/transition/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\orders\api.py", line 646, in post
+    from apps.accounts.permissions import is_admin_level
+ImportError: cannot import name 'is_admin_level' from 'apps.accounts.permissions' (D:\curser\foodie-push\backend\apps\accounts\permissions.py)
+[2026-12-09 20:34:14,120] ERROR [django.request:253] Internal Server Error: /api/orders/26/transition/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\orders\api.py", line 646, in post
+    from apps.accounts.permissions import is_admin_level
+ImportError: cannot import name 'is_admin_level' from 'apps.accounts.permissions' (D:\curser\foodie-push\backend\apps\accounts\permissions.py)
+[2026-12-09 20:34:30,003] ERROR [django.request:253] Service Unavailable: /api/orders/38/pay/
+[2026-12-09 20:49:08,254] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 20:51:25,141] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 21:50:50,654] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 21:53:38,700] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-09 21:56:57,628] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 02:56:30,768] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 04:09:26,266] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 11:50:59,173] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 12:05:11,057] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 12:06:25,688] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 12:07:35,873] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 14:47:10,549] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 14:48:06,922] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 14:58:49,556] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 15:07:07,391] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 15:08:48,054] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 15:11:07,390] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 15:11:12,975] ERROR [django.request:253] Internal Server Error: /api/orders/assisted/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\backends\mysql\base.py", line 76, in execute
+    return self.cursor.execute(query, args)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\cursors.py", line 170, in execute
+    result = self._query(query)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\cursors.py", line 335, in _query
+    conn.query(q)
+    ~~~~~~~~~~^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 581, in query
+    self._affected_rows = self._read_query_result(unbuffered=unbuffered)
+                          ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 857, in _read_query_result
+    result.read()
+    ~~~~~~~~~~~^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 1290, in read
+    first_packet = self.connection._read_packet()
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 810, in _read_packet
+    packet.raise_for_error()
+    ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\protocol.py", line 219, in raise_for_error
+    err.raise_mysql_exception(self._data)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\err.py", line 154, in raise_mysql_exception
+    raise errorclass(errno, errval, sqlstate=sqlstate)
+pymysql.err.OperationalError: (1213, 'Deadlock found when trying to get lock; try restarting transaction')
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\orders\api.py", line 258, in post
+    order, created = create_assisted(
+                     ~~~~~~~~~~~~~~~^
+        request.user,
+        ^^^^^^^^^^^^^
+    ...<11 lines>...
+        parent_order_id=parent_order_id,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\ybali\AppData\Local\Python\pythoncore-3.15-64\Lib\contextlib.py", line 116, in inner
+    return func(*args, **kwds)
+  File "D:\curser\foodie-push\backend\apps\orders\lifecycle.py", line 1037, in create_assisted
+    Branch.objects.select_for_update().get(pk=branch.pk)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\models\query.py", line 631, in get
+    num = len(clone)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\models\query.py", line 368, in __len__
+    self._fetch_all()
+    ~~~~~~~~~~~~~~~^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\models\query.py", line 1954, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\models\query.py", line 93, in __iter__
+    results = compiler.execute_sql(
+        chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size
+    )
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\models\sql\compiler.py", line 1623, in execute_sql
+    cursor.execute(sql, params)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        sql, params, many=False, executor=self._execute
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\backends\mysql\base.py", line 76, in execute
+    return self.cursor.execute(query, args)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\cursors.py", line 170, in execute
+    result = self._query(query)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\cursors.py", line 335, in _query
+    conn.query(q)
+    ~~~~~~~~~~^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 581, in query
+    self._affected_rows = self._read_query_result(unbuffered=unbuffered)
+                          ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 857, in _read_query_result
+    result.read()
+    ~~~~~~~~~~~^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 1290, in read
+    first_packet = self.connection._read_packet()
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 810, in _read_packet
+    packet.raise_for_error()
+    ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\protocol.py", line 219, in raise_for_error
+    err.raise_mysql_exception(self._data)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\err.py", line 154, in raise_mysql_exception
+    raise errorclass(errno, errval, sqlstate=sqlstate)
+django.db.utils.OperationalError: (1213, 'Deadlock found when trying to get lock; try restarting transaction')
+[2026-12-10 15:11:12,977] ERROR [django.request:253] Internal Server Error: /api/orders/assisted/
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\backends\mysql\base.py", line 76, in execute
+    return self.cursor.execute(query, args)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\cursors.py", line 170, in execute
+    result = self._query(query)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\cursors.py", line 335, in _query
+    conn.query(q)
+    ~~~~~~~~~~^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 581, in query
+    self._affected_rows = self._read_query_result(unbuffered=unbuffered)
+                          ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 857, in _read_query_result
+    result.read()
+    ~~~~~~~~~~~^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 1290, in read
+    first_packet = self.connection._read_packet()
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 810, in _read_packet
+    packet.raise_for_error()
+    ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\protocol.py", line 219, in raise_for_error
+    err.raise_mysql_exception(self._data)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\err.py", line 154, in raise_mysql_exception
+    raise errorclass(errno, errval, sqlstate=sqlstate)
+pymysql.err.OperationalError: (1213, 'Deadlock found when trying to get lock; try restarting transaction')
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\views\generic\base.py", line 105, in view
+    return self.dispatch(request, *args, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 526, in dispatch
+    response = self.handle_exception(exc)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 474, in handle_exception
+    self.raise_uncaught_exception(exc)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 485, in raise_uncaught_exception
+    raise exc
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\rest_framework\views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+  File "D:\curser\foodie-push\backend\apps\orders\api.py", line 258, in post
+    order, created = create_assisted(
+                     ~~~~~~~~~~~~~~~^
+        request.user,
+        ^^^^^^^^^^^^^
+    ...<11 lines>...
+        parent_order_id=parent_order_id,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\ybali\AppData\Local\Python\pythoncore-3.15-64\Lib\contextlib.py", line 116, in inner
+    return func(*args, **kwds)
+  File "D:\curser\foodie-push\backend\apps\orders\lifecycle.py", line 1037, in create_assisted
+    Branch.objects.select_for_update().get(pk=branch.pk)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\models\query.py", line 631, in get
+    num = len(clone)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\models\query.py", line 368, in __len__
+    self._fetch_all()
+    ~~~~~~~~~~~~~~~^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\models\query.py", line 1954, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\models\query.py", line 93, in __iter__
+    results = compiler.execute_sql(
+        chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size
+    )
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\models\sql\compiler.py", line 1623, in execute_sql
+    cursor.execute(sql, params)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        sql, params, many=False, executor=self._execute
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\django\db\backends\mysql\base.py", line 76, in execute
+    return self.cursor.execute(query, args)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\cursors.py", line 170, in execute
+    result = self._query(query)
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\cursors.py", line 335, in _query
+    conn.query(q)
+    ~~~~~~~~~~^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 581, in query
+    self._affected_rows = self._read_query_result(unbuffered=unbuffered)
+                          ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 857, in _read_query_result
+    result.read()
+    ~~~~~~~~~~~^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 1290, in read
+    first_packet = self.connection._read_packet()
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\connections.py", line 810, in _read_packet
+    packet.raise_for_error()
+    ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\protocol.py", line 219, in raise_for_error
+    err.raise_mysql_exception(self._data)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "D:\curser\foodie-push\backend\.venv\Lib\site-packages\pymysql\err.py", line 154, in raise_mysql_exception
+    raise errorclass(errno, errval, sqlstate=sqlstate)
+django.db.utils.OperationalError: (1213, 'Deadlock found when trying to get lock; try restarting transaction')
+[2026-12-10 15:12:30,929] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 15:17:07,264] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 15:18:03,031] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 15:19:35,983] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 15:43:53,691] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 15:51:09,091] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 15:59:09,753] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 16:00:10,523] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 16:00:52,794] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 16:24:43,386] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-10 17:29:47,201] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/

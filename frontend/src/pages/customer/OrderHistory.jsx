@@ -11,7 +11,7 @@ import Modal from '../../components/common/Modal';
 import BackButton from '../../components/common/BackButton';
 import { normalizeFoodType } from '../../utils/filters';
 import { EBillModal } from '../../components/orders/EBillModal';
-import { formatOrderDisplayNumber, consolidateCustomerOrders, sanitizeCustomizationText } from '../../utils/orderNumber';
+import { formatOrderDisplayNumber, sortCustomerOrdersWithSuborders, sanitizeCustomizationText } from '../../utils/orderNumber';
 import TakeOrderIcon from '../../components/common/TakeOrderIcon';
 
 export const OrderHistory = () => {
@@ -32,7 +32,7 @@ export const OrderHistory = () => {
     try {
       const activeQuery = queryPhone || user?.phone || getCustomerPhone() || user?.id;
       const rawData = await orderService.getOrders(activeQuery, true, true);
-      const data = consolidateCustomerOrders(Array.isArray(rawData) ? rawData : []);
+      const data = sortCustomerOrdersWithSuborders(Array.isArray(rawData) ? rawData : []);
       setOrders(data);
       if (selectedOrder) {
         const updated = data.find(o => String(o.id || o.order_id) === String(selectedOrder.id || selectedOrder.order_id));
@@ -80,12 +80,10 @@ export const OrderHistory = () => {
 
   const activeCount = useMemo(() => orders.filter(o => normalizeStatus(o.status) === 'Active').length, [orders]);
   const completedCount = useMemo(() => orders.filter(o => normalizeStatus(o.status) === 'Completed').length, [orders]);
-  const cancelledCount = useMemo(() => orders.filter(o => normalizeStatus(o.status) === 'Cancelled').length, [orders]);
 
   const filteredOrders = useMemo(() => {
     if (activeTab === 'ACTIVE') return orders.filter(o => normalizeStatus(o.status) === 'Active');
     if (activeTab === 'COMPLETED') return orders.filter(o => normalizeStatus(o.status) === 'Completed');
-    if (activeTab === 'CANCELLED') return orders.filter(o => normalizeStatus(o.status) === 'Cancelled');
     return orders;
   }, [orders, activeTab]);
 
@@ -172,7 +170,6 @@ export const OrderHistory = () => {
             { id: 'ALL', label: 'All Orders' },
             { id: 'ACTIVE', label: `Active (${activeCount})` },
             { id: 'COMPLETED', label: `Completed (${completedCount})` },
-            { id: 'CANCELLED', label: `Cancelled (${cancelledCount})` },
           ].map(tab => (
             <button
               key={tab.id}

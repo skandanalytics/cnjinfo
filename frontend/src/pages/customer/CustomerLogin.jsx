@@ -3,6 +3,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useCart } from '../../hooks/useCart';
 import { formatCompactTableLabel } from '../../utils/tableUtils';
+import { sanitizePhone10, isValidPhone10 } from '../../utils/phoneUtils';
 import { FiPhone, FiCheckCircle, FiChevronDown, FiArrowLeft, FiShoppingBag } from 'react-icons/fi';
 import { COUNTRY_CODES, detectUserCountryCode, fetchGeolocationCountryCode } from '../../utils/countryCodes';
 import { cartService } from '../../services/cartService';
@@ -643,7 +644,7 @@ export const CustomerLogin = () => {
                   onFocus={() => setIsPhoneFocused(true)}
                   onBlur={() => setIsPhoneFocused(false)}
                   onChange={(e) => {
-                    setPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
+                    setPhone(sanitizePhone10(e.target.value));
                     setError('');
                   }}
                   autoFocus
@@ -657,7 +658,7 @@ export const CustomerLogin = () => {
                   {/* Red Send OTP Pill Button */}
                   <button
                     type="submit"
-                    disabled={otpLoading || cooldown > 0}
+                    disabled={otpLoading || cooldown > 0 || !isValidPhone10(phone)}
                     className="btn btn-danger w-100 rounded-pill py-2.5 fw-bold shadow-sm mt-2"
                     style={{
                       height: '46px',

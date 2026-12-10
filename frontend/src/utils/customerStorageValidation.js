@@ -1,4 +1,5 @@
 import api from '../services/api';
+import { getActiveOrderRef, clearActiveOrderRef } from './storageGovernance';
 
 const BRANCH_KEYS = [
   'foodie_public_branch',
@@ -167,6 +168,27 @@ export async function validateCustomerStorage({ force = false } = {}) {
         if (status === 401 || status === 403 || status === 404) {
           removeKeys(['foodie_guest_token', 'foodie_cached_server_cart']);
           cleared.push('guest_session');
+        }
+      }
+    }
+
+    // 4. Validate Active Order Reference (4h expiry + backend existence + not completed/cancelled)
+    const activeRef = getActiveOrderRef();
+    if (activeRef?.orderId) {
+      try {
+        const ordRes = await api.get(`/public/orders/${encodeURIComponent(activeRef.orderId)}/`, {
+          params: activeRef.orderToken ? { token: activeRef.orderToken } : undefined,
+        });
+        const st = String(ordRes.data?.status || '').toUpperCase();
+        if (['COMPLETED', 'CANCELLED', 'DELIVERED', 'DONE', 'SETTLED'].includes(st)) {
+          clearActiveOrderRef();
+          cleared.push('active_order');
+        }
+      } catch (err) {
+        const status = err?.response?.status;
+        if (status === 404 || status === 403 || status === 401 || status === 410) {
+          clearActiveOrderRef();
+          cleared.push('active_order');
         }
       }
     }

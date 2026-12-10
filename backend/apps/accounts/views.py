@@ -24,7 +24,7 @@ from .scoping import BranchScopedMixin
 from .serializers import (EmployeeSerializer, LogoutSerializer, SendOTPSerializer, StaffLoginSerializer,
                           VerifyOTPSerializer, user_payload)
 from .services import (clear_failures, client_ip, delete_employee, is_locked, issue_tokens, mark_login,
-                        record_audit, register_failure, revoke_user_tokens)
+                        record_audit, register_failure, revoke_user_tokens, send_account_created_email)
 from .sms import dev_otp_visible
 
 # Used to burn comparable CPU time when the employee code does not exist (prevents account enumeration by timing).
@@ -36,6 +36,14 @@ class ThrottledView(APIView):
     throttle_classes = [ScopedRateThrottle]
 
 
+def _reject_if_staff_phone(phone):
+    """Prevent staff/employee accounts from authenticating via customer OTP endpoints."""
+    if User.objects.filter(phone=phone).filter(
+        Q(user_type=User.UserType.EMPLOYEE) | Q(employee__isnull=False)
+    ).exists():
+        raise PermissionDenied("Staff accounts must sign in with employee ID and password.")
+
+
 class SendOTPView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -45,6 +53,7 @@ class SendOTPView(APIView):
         s = SendOTPSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         phone = s.validated_data["phone"]
+        _reject_if_staff_phone(phone)
         try:
             code = otp.send_otp(phone, ip=client_ip(request))
         except otp.OTPError as exc:
@@ -70,6 +79,7 @@ class VerifyOTPView(APIView):
         s = VerifyOTPSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         phone = s.validated_data["phone"]
+        _reject_if_staff_phone(phone)
         existing = User.objects.filter(phone=phone).first()
         try:
             otp.verify_otp(phone, s.validated_data["otp"])
@@ -144,17 +154,18 @@ class StaffLoginView(ThrottledView):
         if emp is None:
             user_match = None
             if "@" in raw_ident:
-                user_match = User.objects.filter(email__iexact=raw_ident).first()
-            if not user_match and phone_digits:
+                user_match = User.objects.filter(email__iexact=raw_ident, is_active=True).first()
+            if not user_match and len(phone_digits) >= 10:
                 user_match = User.objects.filter(
                     Q(phone__iexact=raw_ident) |
                     Q(phone__iexact=phone_digits) |
-                    Q(phone__endswith=phone_digits[-10:])
+                    Q(phone__endswith=phone_digits[-10:]),
+                    is_active=True,
                 ).first()
             if not user_match and raw_ident:
-                user_match = User.objects.filter(name__iexact=raw_ident).first()
+                user_match = User.objects.filter(name__iexact=raw_ident, is_active=True).first()
             if not user_match and code_upper == "ADMIN":
-                user_match = User.objects.filter(is_superuser=True).first()
+                user_match = User.objects.filter(is_superuser=True, is_active=True).first()
 
             if user_match and (user_match.is_superuser or user_match.is_staff or user_match.user_type == User.UserType.EMPLOYEE):
                 user_match.user_type = User.UserType.EMPLOYEE
@@ -166,33 +177,6 @@ class StaffLoginView(ThrottledView):
                     defaults={
                         "employee_code": code,
                         "role": Employee.Role.SUPER_ADMIN if user_match.is_superuser else Employee.Role.ADMIN,
-                        "status": Employee.Status.ACTIVE,
-                    },
-                )
-
-        # 6. Auto-provision in DEBUG if code is ADMIN and no admin exists
-        if emp is None and code_upper == "ADMIN" and getattr(settings, "DEBUG", False):
-            if not Employee.objects.filter(role__in=[Employee.Role.SUPER_ADMIN, Employee.Role.ADMIN]).exists():
-                user_match = User.objects.filter(phone="9192436828").first()
-                if not user_match:
-                    user_match = User.objects.create_user(
-                        phone="9192436828",
-                        password="Admin@123",
-                        name="Super Admin",
-                        user_type=User.UserType.EMPLOYEE,
-                        is_staff=True,
-                        is_superuser=True,
-                    )
-                else:
-                    user_match.user_type = User.UserType.EMPLOYEE
-                    user_match.is_staff = True
-                    user_match.is_superuser = True
-                    user_match.save()
-                emp, _ = Employee.objects.get_or_create(
-                    user=user_match,
-                    defaults={
-                        "employee_code": "ADMIN",
-                        "role": Employee.Role.SUPER_ADMIN,
                         "status": Employee.Status.ACTIVE,
                     },
                 )
@@ -209,12 +193,6 @@ class StaffLoginView(ThrottledView):
             ok = False
         else:
             ok = emp.user.check_password(password)
-            if not ok and getattr(settings, "DEBUG", False) and emp.role in (Employee.Role.SUPER_ADMIN, Employee.Role.ADMIN):
-                DEV_PASSWORDS = {"Admin@123", "admin123", "admin", "123456", "Foodie-Dev-2026!"}
-                if password in DEV_PASSWORDS:
-                    emp.user.set_password(password)
-                    emp.user.save(update_fields=["password"])
-                    ok = True
 
         if not ok:
             register_failure(lockout_key)
@@ -295,6 +273,120 @@ class ChangePasswordView(APIView):
         return Response({"detail": "Password updated."})
 
 
+def _resolve_active_staff_employee(identifier):
+    """Find an active Employee by employee_code, phone, email, or exact name."""
+    raw = str(identifier or "").strip()
+    if not raw:
+        return None
+    qs = Employee.objects.select_related("user", "branch").filter(
+        status=Employee.Status.ACTIVE, user__is_active=True
+    )
+    emp = qs.filter(employee_code__iexact=raw).first()
+    if emp:
+        return emp
+    from .phone import normalize_phone
+    try:
+        normalized = normalize_phone(raw)
+        emp = qs.filter(user__phone=normalized).first()
+        if emp:
+            return emp
+    except ValueError:
+        pass
+    emp = qs.filter(user__email__iexact=raw).first()
+    if emp:
+        return emp
+    return qs.filter(user__name__iexact=raw).first()
+
+
+class StaffForgotPasswordSendOTPSerializer(serializers.Serializer):
+    identifier = serializers.CharField(max_length=150)
+
+
+class StaffForgotPasswordResetSerializer(serializers.Serializer):
+    identifier = serializers.CharField(max_length=150)
+    otp = serializers.CharField(max_length=10, trim_whitespace=True)
+    new_password = serializers.CharField(trim_whitespace=False)
+    confirm_password = serializers.CharField(trim_whitespace=False)
+
+    def validate_otp(self, value):
+        code = str(value or "").strip()
+        expected_len = getattr(settings, "OTP_LENGTH", 6)
+        if not code.isascii() or not code.isdigit() or len(code) != expected_len:
+            raise serializers.ValidationError(f"OTP must be a {expected_len}-digit numeric code.")
+        return code
+
+    def validate(self, attrs):
+        if attrs["new_password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError({"confirm_password": "New password and confirmation do not match."})
+        return attrs
+
+
+class StaffForgotPasswordSendOTPView(APIView):
+    """Send a reset OTP to the staff member's registered phone via the configured OTP provider."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [OTPSendIPThrottle, OTPSendPhoneThrottle]
+
+    def post(self, request):
+        s = StaffForgotPasswordSendOTPSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        emp = _resolve_active_staff_employee(s.validated_data["identifier"])
+        if not emp or not emp.user.phone or str(emp.user.phone).startswith("NOPHONE"):
+            return Response(
+                {"detail": "No active staff account with a registered phone number was found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        try:
+            code = otp.send_otp(emp.user.phone, client_ip(request))
+        except otp.OTPError as exc:
+            body = {"detail": str(exc), "code": exc.error_code}
+            if exc.retry_after is not None:
+                body["retry_after"] = exc.retry_after
+            return Response(body, status=exc.status_code)
+        resp = {
+            "detail": "Reset OTP sent.",
+            "expires_in": settings.OTP_TTL_SECONDS,
+        }
+        if dev_otp_visible():
+            resp["dev_otp"] = code
+        return Response(resp)
+
+
+class StaffForgotPasswordResetView(APIView):
+    """Verify reset OTP, update password hash, and revoke all existing tokens."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [OTPVerifyIPThrottle, OTPVerifyPhoneThrottle]
+
+    def post(self, request):
+        s = StaffForgotPasswordResetSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        emp = _resolve_active_staff_employee(s.validated_data["identifier"])
+        if not emp or not emp.user.phone or str(emp.user.phone).startswith("NOPHONE"):
+            return Response(
+                {"detail": "No active staff account with a registered phone number was found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        try:
+            validate_password(s.validated_data["new_password"], emp.user)
+        except DjangoValidationError as exc:
+            return Response({"new_password": list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            otp.verify_otp(emp.user.phone, s.validated_data["otp"])
+        except otp.OTPError as exc:
+            return Response({"detail": str(exc), "code": exc.error_code}, status=exc.status_code)
+        emp.user.set_password(s.validated_data["new_password"])
+        emp.user.save(update_fields=["password"])
+        revoke_user_tokens(emp.user)
+        clear_failures(emp.employee_code)
+        record_audit(emp.user, "auth.password_reset", "User", emp.user.id, emp.branch, {}, client_ip(request))
+        return Response({"detail": "Password has been reset successfully. Please sign in with your new password."})
+
+
 class EmployeeViewSet(BranchScopedMixin, viewsets.ModelViewSet):
     """Admin-level only. DELETE removes the employee and their login; orders keep the staff name snapshot."""
 
@@ -320,6 +412,28 @@ class EmployeeViewSet(BranchScopedMixin, viewsets.ModelViewSet):
         emp = serializer.save()
         record_audit(self.request.user, "employee.create", "Employee", emp.id, emp.branch,
                      {"role": emp.role}, client_ip(self.request))
+        recipient_email = (emp.user.email or "").strip()
+        if recipient_email:
+            if emp.role == Employee.Role.SUPER_ADMIN:
+                account_type = "Super Admin"
+            elif emp.role == Employee.Role.ADMIN:
+                account_type = "Branch Admin" if emp.branch_id else "Admin"
+            else:
+                account_type = "Employee"
+            assigned_role = emp.get_role_display()
+            recipient_name = emp.user.name or emp.employee_code
+            identifier = emp.employee_code
+            branch_name = emp.branch.name if emp.branch else ""
+            transaction.on_commit(
+                lambda: send_account_created_email(
+                    recipient_email=recipient_email,
+                    account_type=account_type,
+                    recipient_name=recipient_name,
+                    identifier=identifier,
+                    branch_name=branch_name,
+                    assigned_role=assigned_role,
+                )
+            )
 
     def perform_update(self, serializer):
         before = serializer.instance

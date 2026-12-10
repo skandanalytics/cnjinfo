@@ -36,6 +36,7 @@ class PlaceOrderSerializer(serializers.Serializer):
     service_tax_enabled = serializers.BooleanField(required=False, default=True)
     customer_phone = serializers.CharField(required=False, allow_blank=True, default="")
     customer_name = serializers.CharField(required=False, allow_blank=True, default="")
+    is_qr_order = serializers.BooleanField(required=False, default=False)
 
 
 def _error(exc):
@@ -85,7 +86,8 @@ class OrderListCreateView(APIView):
                                               parent_order_id=parent_order_id,
                                               customer_phone=ser.validated_data.get("customer_phone", ""),
                                               customer_name=ser.validated_data.get("customer_name", ""),
-                                              guest_token=guest_token)
+                                              guest_token=guest_token,
+                                              is_qr_order=ser.validated_data.get("is_qr_order", False))
         except OrderError as exc:
             return _error(exc)
         if created:
@@ -117,11 +119,12 @@ class OrderListCreateView(APIView):
                 guest_token = request.META.get("HTTP_X_GUEST_TOKEN") or ""
                 if guest_token and len(guest_token) >= 20:
                     from apps.carts.services import hash_token
-                    qs = Order.objects.filter(guest_token=hash_token(guest_token))
+                    gh = hash_token(guest_token)
+                    qs = Order.objects.filter(Q(guest_token=gh) | Q(parent_order__guest_token=gh))
                 else:
                     return Response({"detail": "Authentication credentials or guest session required."}, status=401)
             elif user.user_type == "CUSTOMER":
-                qs = Order.objects.filter(customer=user)
+                qs = Order.objects.filter(Q(customer=user) | Q(parent_order__customer=user))
             else:
                 emp = get_active_employee(user)
                 if emp is None and not getattr(user, "is_superuser", False):
@@ -172,7 +175,27 @@ class OrderListCreateView(APIView):
                 pass
 
         qs = qs.order_by("-id")
-        return Response([serialize_order(o) for o in qs.select_related("placed_by", "table").prefetch_related("items", "status_history")])
+        return Response([
+            serialize_order(o)
+            for o in qs.select_related(
+                "placed_by",
+                "table",
+                "branch",
+                "customer",
+                "parent_order",
+                "parent_order__customer",
+            ).prefetch_related(
+                "items__food",
+                "status_history",
+                "payments",
+                "parent_order__payments",
+                "parent_order__coupon_redemptions__coupon",
+                "coupon_redemptions__coupon",
+                "continuations__items__food",
+                "continuations__payments",
+                "continuations__coupon_redemptions__coupon",
+            )
+        ])
 
     def _ip(self, request):
         return request.META.get("REMOTE_ADDR")

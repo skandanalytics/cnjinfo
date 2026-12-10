@@ -117,8 +117,14 @@ export const EBillModal = ({ isOpen, order, onClose, onProceedToBill }) => {
     || baseOrder.orderType === 'Self Service'
     || String(baseOrder.table || '').toLowerCase() === 'self service'
     || String(baseOrder.table_label || '').toLowerCase() === 'self service';
+  const isTakeawayBase = !isSelfService && (
+    baseOrder.order_type === 'TAKEAWAY'
+    || baseOrder.orderType === 'Takeaway'
+    || String(baseOrder.table || '').toLowerCase() === 'takeaway'
+    || String(baseOrder.table_label || '').toLowerCase() === 'takeaway'
+  );
   const isCompleted = ['COMPLETED', 'DELIVERED', 'DONE', 'SETTLED'].includes(statusText.toUpperCase());
-  const isFinalized = isCompleted || finalizedSuccess || isSelfService;
+  const isFinalized = isCompleted || finalizedSuccess || isSelfService || (isTakeawayBase && ['SERVING', 'SERVED'].includes(statusText.toUpperCase()));
   const isConfirmedPaid = Boolean(
     isSelfService ||
     baseOrder.is_paid ||
@@ -157,16 +163,16 @@ export const EBillModal = ({ isOpen, order, onClose, onProceedToBill }) => {
     ...previewData,
     items: previewData.items || baseOrder.items || [],
     combined_items: previewData.items || baseOrder.combined_items || [],
-    subtotal: previewData.items_subtotal || baseOrder.subtotal || baseOrder.items_subtotal || 0,
-    dish_discount_total: previewData.dish_discount_total || baseOrder.dish_discount_total || 0,
-    coupon_discount_total: previewData.coupon_discount_total || baseOrder.coupon_discount_total || 0,
-    customization_total: previewData.customization_total || baseOrder.customization_total || 0,
-    takeaway_charge: previewData.takeaway_charge || baseOrder.takeaway_charge || 0,
-    gst_amount: previewData.gst_amount || baseOrder.gst_amount || 0,
-    service_charge_amount: previewData.service_charge_amount || baseOrder.service_charge_amount || 0,
-    round_off: previewData.round_off || baseOrder.round_off || 0,
-    total: previewData.total_amount || baseOrder.total || baseOrder.total_amount || 0,
-    total_amount: previewData.total_amount || baseOrder.total_amount || baseOrder.total || 0,
+    subtotal: previewData.items_subtotal ?? baseOrder.subtotal ?? baseOrder.items_subtotal ?? 0,
+    dish_discount_total: previewData.dish_discount_total ?? baseOrder.dish_discount_total ?? 0,
+    coupon_discount_total: previewData.coupon_discount_total ?? baseOrder.coupon_discount_total ?? 0,
+    customization_total: previewData.customization_total ?? baseOrder.customization_total ?? 0,
+    takeaway_charge: previewData.takeaway_charge ?? baseOrder.takeaway_charge ?? 0,
+    gst_amount: previewData.gst_amount ?? baseOrder.gst_amount ?? 0,
+    service_charge_amount: previewData.service_charge_amount ?? baseOrder.service_charge_amount ?? 0,
+    round_off: previewData.round_off ?? baseOrder.round_off ?? 0,
+    total: previewData.total_amount ?? baseOrder.total ?? baseOrder.total_amount ?? 0,
+    total_amount: previewData.total_amount ?? baseOrder.total_amount ?? baseOrder.total ?? 0,
     has_continuations: previewData.has_continuations ?? baseOrder.has_continuations,
     display_order_number: previewData.display_order_number || baseOrder.display_order_number || baseOrder.orderNumber,
   } : baseOrder;

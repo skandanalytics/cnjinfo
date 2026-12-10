@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 import AdminRoute from './AdminRoute';
 import AdminOnlyRoute from './AdminOnlyRoute';
+import FeatureProtectedRoute from './FeatureProtectedRoute';
 
 // Core public auth / landing pages (loaded synchronously for instant First Contentful Paint)
 import Splash from '../pages/auth/Splash';
@@ -38,6 +39,8 @@ const Settings = lazy(() => import('../pages/admin/Settings'));
 const Pos = lazy(() => import('../pages/admin/Pos'));
 const EmployeeDashboard = lazy(() => import('../pages/employee/EmployeeDashboard'));
 const DatabaseConsole = lazy(() => import('../pages/db/Database'));
+const DevAdminLogin = lazy(() => import('../pages/dev-admin/DevAdminLogin'));
+const DevControlCenter = lazy(() => import('../pages/dev-admin/DevControlCenter'));
 
 const RouteLoadingFallback = () => (
   <div className="min-h-[50vh] flex items-center justify-center p-6 text-gray-500 text-sm">
@@ -53,6 +56,11 @@ export const AppRoutes = () => {
     <Suspense fallback={<RouteLoadingFallback />}>
       <Routes>
         {/* Onboarding & Auth */}
+        <Route path="/dev-admin/login" element={<DevAdminLogin />} />
+        <Route path="/dev-admin" element={<DevControlCenter />} />
+        <Route path="/dev-admin/restaurants" element={<DevControlCenter initialTab="details" />} />
+        <Route path="/dev-admin/databases" element={<DevControlCenter initialTab="databases" />} />
+        <Route path="/dev-admin/*" element={<DevControlCenter />} />
         <Route path="/" element={<Splash />} />
         <Route path="/customer/welcome" element={<Welcome />} />
         <Route path="/customer/login" element={<CustomerLogin />} />
@@ -77,100 +85,146 @@ export const AppRoutes = () => {
         {/* Admin/Employee Protected Pages */}
         <Route path="/admin/dashboard" element={
           <AdminOnlyRoute>
-            <Dashboard />
+            <FeatureProtectedRoute featureKey="core.dashboard" featureName="Dashboard">
+              <Dashboard />
+            </FeatureProtectedRoute>
           </AdminOnlyRoute>
         } />
         <Route path="/admin/employee-dashboard" element={
           <AdminRoute>
-            <EmployeeDashboard />
+            <FeatureProtectedRoute featureKey="core.dashboard" featureName="Dashboard">
+              <EmployeeDashboard />
+            </FeatureProtectedRoute>
           </AdminRoute>
         } />
         <Route path="/employee/dashboard" element={
           <AdminRoute>
-            <EmployeeDashboard />
+            <FeatureProtectedRoute featureKey="core.dashboard" featureName="Dashboard">
+              <EmployeeDashboard />
+            </FeatureProtectedRoute>
           </AdminRoute>
         } />
         <Route path="/employee/tables" element={
           <AdminRoute>
-            <Tables />
+            <FeatureProtectedRoute featureKey="core.tables" featureName="Tables">
+              <Tables />
+            </FeatureProtectedRoute>
           </AdminRoute>
         } />
         <Route path="/admin/pos" element={
           <AdminRoute>
-            <Pos />
+            <FeatureProtectedRoute featureKey="core.take_orders" featureName="Take Orders">
+              <Pos />
+            </FeatureProtectedRoute>
           </AdminRoute>
         } />
         <Route path="/employee/pos" element={
           <AdminRoute>
-            <Pos />
+            <FeatureProtectedRoute featureKey="core.take_orders" featureName="Take Orders">
+              <Pos />
+            </FeatureProtectedRoute>
           </AdminRoute>
         } />
         <Route path="/admin/orders" element={
           <AdminRoute>
-            <Orders />
+            <FeatureProtectedRoute featureKey="core.orders" featureName="Orders">
+              <Orders />
+            </FeatureProtectedRoute>
           </AdminRoute>
         } />
         <Route path="/employee/orders" element={
           <AdminRoute>
-            <Orders />
+            <FeatureProtectedRoute featureKey="core.orders" featureName="Orders">
+              <Orders />
+            </FeatureProtectedRoute>
           </AdminRoute>
         } />
         <Route path="/employee/kitchen" element={
           <AdminRoute>
-            <Kitchen />
+            <FeatureProtectedRoute featureKey="kitchen.queue" featureName="Kitchen Queue">
+              <Kitchen />
+            </FeatureProtectedRoute>
           </AdminRoute>
         } />
-        <Route path="/employee/inventory" element={
+        <Route path="/employee/menu-availability" element={
           <AdminRoute>
-            <Inventory />
+            <FeatureProtectedRoute featureKey="core.menu_availability" featureName="Menu Availability">
+              <Inventory />
+            </FeatureProtectedRoute>
           </AdminRoute>
         } />
+        <Route path="/employee/inventory" element={<Navigate to="/employee/menu-availability" replace />} />
         <Route path="/admin/tables" element={
           <AdminRoute>
-            <Tables />
+            <FeatureProtectedRoute featureKey="core.tables" featureName="Tables">
+              <Tables />
+            </FeatureProtectedRoute>
           </AdminRoute>
         } />
         <Route path="/admin/menus" element={
           <AdminOnlyRoute>
-            <MenuEditor />
+            <FeatureProtectedRoute featureKey="core.menu_management" featureName="Menu Management">
+              <MenuEditor />
+            </FeatureProtectedRoute>
           </AdminOnlyRoute>
         } />
         <Route path="/admin/menus/:menuId" element={
           <AdminOnlyRoute>
-            <MenuEditor />
+            <FeatureProtectedRoute featureKey="core.menu_management" featureName="Menu Management">
+              <MenuEditor />
+            </FeatureProtectedRoute>
           </AdminOnlyRoute>
         } />
         <Route path="/admin/kitchen" element={
           <AdminRoute>
-            <Kitchen />
+            <FeatureProtectedRoute featureKey="kitchen.queue" featureName="Kitchen Queue">
+              <Kitchen />
+            </FeatureProtectedRoute>
           </AdminRoute>
         } />
         <Route path="/admin/users" element={
           <AdminOnlyRoute>
-            <Users />
+            <FeatureProtectedRoute featureKey="workforce.employees" featureName="Employee Management">
+              <Users />
+            </FeatureProtectedRoute>
           </AdminOnlyRoute>
         } />
-        <Route path="/admin/inventory" element={
+        <Route path="/admin/menu-availability" element={
           <AdminRoute>
-            <Inventory />
+            <FeatureProtectedRoute featureKey="core.menu_availability" featureName="Menu Availability">
+              <Inventory />
+            </FeatureProtectedRoute>
           </AdminRoute>
         } />
+        <Route path="/admin/inventory" element={<Navigate to="/admin/menu-availability" replace />} />
         <Route path="/admin/branches" element={
           <AdminOnlyRoute>
-            <Branches />
+            <FeatureProtectedRoute featureKey="core.branch_management" featureName="Branch Management">
+              <Branches />
+            </FeatureProtectedRoute>
           </AdminOnlyRoute>
         } />
         <Route path="/admin/offers" element={
           <AdminOnlyRoute>
-            <Offers />
+            <FeatureProtectedRoute featureKey="engage.coupons" featureName="Coupons">
+              <Offers />
+            </FeatureProtectedRoute>
           </AdminOnlyRoute>
         } />
         <Route path="/admin/reports" element={
           <AdminOnlyRoute>
-            <Analytics />
+            <FeatureProtectedRoute featureKey="report.reports" featureName="Reports">
+              <Analytics />
+            </FeatureProtectedRoute>
           </AdminOnlyRoute>
         } />
-        <Route path="/admin/analytics" element={<Navigate to="/admin/reports" replace />} />
+        <Route path="/admin/analytics" element={
+          <AdminOnlyRoute>
+            <FeatureProtectedRoute featureKey="report.analytics" featureName="Analytics">
+              <Analytics />
+            </FeatureProtectedRoute>
+          </AdminOnlyRoute>
+        } />
         <Route path="/admin/settings" element={
           <AdminOnlyRoute>
             <Settings />

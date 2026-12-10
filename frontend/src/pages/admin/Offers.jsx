@@ -13,14 +13,14 @@ import SearchBar from '../../components/common/SearchBar';
 import EditDishModal from '../../components/menu/EditDishModal';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import Toast from '../../components/common/Toast';
-import { FiPlus, FiTrash2, FiEdit2, FiTag, FiGift } from 'react-icons/fi';
+import { FiPlus, FiTrash2, FiEdit2, FiTag, FiGift, FiChevronDown, FiMapPin } from 'react-icons/fi';
 import couponService from '../../services/couponService';
 import { productService } from '../../services/productService';
 import formatCurrency from '../../utils/formatCurrency';
 import { getImageUrl, FOOD_IMAGE_PLACEHOLDER } from '../../utils/imageUtils';
 
 export const Offers = () => {
-  const { hasBranches, branchesLoading, workingBranchId, branches } = useBranch();
+  const { hasBranches, branchesLoading, workingBranchId, selectedBranch, setSelectedBranch, branches } = useBranch();
   const [activeTab, setActiveTab] = useState('dishes'); // 'dishes' | 'coupons'
   const [coupons, setCoupons] = useState([]);
   const [discountedDishes, setDiscountedDishes] = useState([]);
@@ -81,15 +81,18 @@ export const Offers = () => {
 
   const isFetchingRef = React.useRef(false);
   const lastBranchRef = React.useRef(typeof window !== 'undefined' ? (localStorage.getItem('foodie_admin_selected_branch') || '') : '');
+  const workingBranchRef = React.useRef(workingBranchId);
+  workingBranchRef.current = workingBranchId;
 
-  const fetchData = async () => {
+  const fetchData = async (branchOverride = undefined, forceRefresh = false) => {
+    const activeBranch = branchOverride !== undefined ? branchOverride : workingBranchRef.current;
     if (isFetchingRef.current) return;
     isFetchingRef.current = true;
     setLoading(true);
     try {
       const [couponData, dishData] = await Promise.all([
-        couponService.getCoupons(workingBranchId),
-        productService.getProducts(true, workingBranchId)
+        couponService.getCoupons(activeBranch, forceRefresh),
+        productService.getProducts(true, activeBranch)
       ]);
       const loadedCoupons = couponData || [];
       const loadedDishes = dishData || [];
@@ -108,9 +111,10 @@ export const Offers = () => {
     }
   };
 
-  const fetchDataSilently = async () => {
+  const fetchDataSilently = async (branchOverride = undefined) => {
+    const activeBranch = branchOverride !== undefined ? branchOverride : workingBranchRef.current;
     try {
-      const data = await couponService.getCoupons(workingBranchId);
+      const data = await couponService.getCoupons(activeBranch);
       const seenCoupons = new Set();
       const uniqueCoupons = (data || []).filter(c => {
         const key = String(c.id || c.code || '').toUpperCase().trim();
@@ -120,7 +124,7 @@ export const Offers = () => {
       });
       setCoupons(uniqueCoupons);
 
-      const dishes = await productService.getProducts(false, workingBranchId);
+      const dishes = await productService.getProducts(false, activeBranch);
       const seenDishes = new Set();
       const onOffer = (dishes || []).filter(d => {
         if (!d || !d.id) return false;
@@ -140,7 +144,11 @@ export const Offers = () => {
   };
 
   useEffect(() => {
-    fetchData();
+    lastBranchRef.current = String(workingBranchId || '');
+    fetchData(workingBranchId, false);
+  }, [workingBranchId]);
+
+  useEffect(() => {
     const handleSync = () => { fetchDataSilently(); };
     const handleStorage = (event) => {
       if (event.key === 'foodie_data_sync' || event.key === 'foodie_inventory_sync_trigger') handleSync();
@@ -149,7 +157,7 @@ export const Offers = () => {
       const nextBranch = String(e?.detail?.branchId ?? localStorage.getItem('foodie_admin_selected_branch') ?? '');
       if (lastBranchRef.current === nextBranch) return;
       lastBranchRef.current = nextBranch;
-      fetchData();
+      fetchData(nextBranch || workingBranchRef.current, true);
     };
     window.addEventListener('foodie_branch_selected', handleBranchSync);
     window.addEventListener('foodie_offers_updated', handleSync);
@@ -203,6 +211,7 @@ export const Offers = () => {
 
     try {
       const payload = {
+        ...(workingBranchId && workingBranchId !== 'ALL' ? { branch: workingBranchId } : {}),
         code: code.toUpperCase(),
         discount: discountNum,
         minOrderValue: minOrderNum,
@@ -223,7 +232,7 @@ export const Offers = () => {
         setToastInfo({ show: true, message: `Coupon "${code.toUpperCase()}" created successfully.`, type: 'success' });
       }
 
-      const freshCoupons = await couponService.getCoupons();
+      const freshCoupons = await couponService.getCoupons(workingBranchId, true);
       setCoupons(freshCoupons);
       setCode('');
       setDiscount('');
@@ -255,7 +264,7 @@ export const Offers = () => {
 
   const handleToggleStatus = async (id, couponCode, currentStatus) => {
     try {
-      const updated = await couponService.toggleStatus(id, couponCode, currentStatus);
+      const updated = await couponService.toggleStatus(id, couponCode, currentStatus, workingBranchId);
       setCoupons(updated);
     } catch (e) {
       console.error("Error toggling status:", e);
@@ -271,7 +280,7 @@ export const Offers = () => {
     setDeleteCouponLoading(true);
     const { id, code } = deletingCoupon;
     try {
-      const updated = await couponService.deleteCoupon(id, code);
+      const updated = await couponService.deleteCoupon(id, code, workingBranchId);
       if (Array.isArray(updated)) {
         setCoupons(updated);
       } else {
@@ -339,6 +348,9 @@ export const Offers = () => {
   });
 
   const filteredCoupons = coupons.filter((c) => {
+    if (workingBranchId && workingBranchId !== 'ALL' && c.branch && String(c.branch) !== String(workingBranchId)) {
+      return false;
+    }
     const term = search.trim().toLowerCase();
     if (!term) return true;
     return (
@@ -376,7 +388,7 @@ export const Offers = () => {
         title="Offers & Discounts"
         showBackButton
         actions={
-          <div className="d-flex align-items-center gap-2 flex-wrap">
+          <div className="directory-toolbar">
             {((activeTab === 'dishes' && discountedDishes.length > 0) || (activeTab === 'coupons' && coupons.length > 0)) && (
             <SearchBar
               placeholder={activeTab === 'dishes' ? "Search dish offers..." : "Search coupons..."}
@@ -402,7 +414,7 @@ export const Offers = () => {
               onSelectSuggestion={(item) => {
                 if (item?.label) setSearch(item.label);
               }}
-              style={{ width: '220px' }}
+              className="directory-search"
             />
             )}
             {activeTab === 'coupons' && (
@@ -567,6 +579,43 @@ export const Offers = () => {
               </table>
             </div>
           )}
+        </div>
+      ) : selectedBranch === 'ALL' && (branches || []).length > 0 ? (
+        <div className="d-flex flex-column gap-3" data-testid="coupons-branch-accordion">
+          {(branches || []).map((b) => {
+            const branchCoupons = filteredCoupons.filter(
+              (c) => String(c.branch) === String(b.id)
+            );
+            return (
+              <div key={b.id} className="card border-0 shadow-sm rounded-3 bg-white overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof setSelectedBranch === 'function') {
+                      setSelectedBranch(String(b.id));
+                    }
+                  }}
+                  className="btn w-100 d-flex align-items-center justify-content-between p-3.5 border-0 bg-white text-start"
+                >
+                  <div className="d-flex align-items-center gap-2.5 flex-wrap">
+                    <span className="rounded-3 d-inline-flex align-items-center justify-content-center bg-danger-subtle text-danger" style={{ width: '36px', height: '36px' }}>
+                      <FiMapPin size={16} />
+                    </span>
+                    <div>
+                      <div className="fw-bold text-dark" style={{ fontSize: '15px' }}>{b.name}</div>
+                      <div className="text-muted small" style={{ fontSize: '12px' }}>
+                        {branchCoupons.length} {branchCoupons.length === 1 ? 'Promo Code' : 'Promo Codes'}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="badge bg-light text-dark border rounded-pill px-3 py-1.5 d-inline-flex align-items-center gap-1 fw-semibold" style={{ fontSize: '12px' }}>
+                    <span>Expand</span>
+                    <FiChevronDown size={14} />
+                  </span>
+                </button>
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="card border-0 shadow-sm rounded-3 p-4 bg-white">

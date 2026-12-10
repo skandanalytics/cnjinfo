@@ -20,7 +20,7 @@ import { cleanDisplayPhone } from '../../utils/phoneUtils';
 
 export const Orders = () => {
   const { user } = useAuth();
-  const { workingBranchId, selectedBranch, primaryBranch } = useBranch();
+  const { workingBranchId, selectedBranch, setSelectedBranch, primaryBranch } = useBranch();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { orders, setOrders, loading, updateStatus, fetchOrders } = useContext(OrderContext);
@@ -49,32 +49,13 @@ export const Orders = () => {
   const [eBillOrder, setEBillOrder] = useState(null);
   const [toast, setToast] = useState({ show: false, message: '', type: 'add' });
   const [cleaningOrderId, setCleaningOrderId] = useState(null);
-  const [cleanedOrders, setCleanedOrders] = useState(() => {
-    try {
-      return new Set(JSON.parse(localStorage.getItem('foodie_cleaned_order_ids') || '[]').map(String));
-    } catch {
-      return new Set();
-    }
-  });
-
-  useEffect(() => {
-    const handleStorage = (e) => {
-      if (e.key === 'foodie_cleaned_order_ids') {
-        try {
-          setCleanedOrders(new Set(JSON.parse(e.newValue || '[]').map(String)));
-        } catch {}
-      }
-    };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, []);
 
   const getInitialTab = () => {
     const p = (searchParams.get('status') || searchParams.get('tab') || '').toLowerCase();
     if (p.includes('pend')) return 'Pending';
     if (p.includes('prep')) return 'Preparing';
     if (p.includes('ready')) return 'Ready';
-    if (p.includes('serv')) return 'Serving';
+    if (p.includes('serv')) return 'Served';
     if (p.includes('comp')) return 'Completed';
     if (p.includes('canc')) return 'Cancelled';
     return 'All';
@@ -218,15 +199,6 @@ export const Orders = () => {
     try {
       const { tableService } = await import('../../services/tableService');
       await tableService.cleanTable(tableId);
-      const ordIdStr = String(ord.id);
-      setCleanedOrders((prev) => {
-        const next = new Set(prev);
-        next.add(ordIdStr);
-        try {
-          localStorage.setItem('foodie_cleaned_order_ids', JSON.stringify([...next]));
-        } catch {}
-        return next;
-      });
       setToast({ show: true, message: 'Table marked as Cleaned!', type: 'add' });
       window.dispatchEvent(new CustomEvent('foodie_tables_updated'));
       window.dispatchEvent(new CustomEvent('foodie_orders_updated'));
@@ -293,7 +265,7 @@ export const Orders = () => {
       order.table_current_status === 'AVAILABLE' ||
       (typeof order.table === 'object' && order.table?.status === 'AVAILABLE');
 
-    const isCleaned = cleanedOrders.has(String(order.id)) || isTableAvailableInDb;
+    const isCleaned = isTableAvailableInDb;
     const isCleaning = cleaningOrderId === order.id;
 
     if (isCleaned) {
@@ -351,7 +323,7 @@ export const Orders = () => {
     );
   };
 
-  const tabs = ['All', 'Pending', 'Preparing', 'Ready', 'Serving', 'Completed'];
+  const tabs = ['All', 'Pending', 'Preparing', 'Ready', 'Served', 'Completed'];
 
   const handleTabClick = (tab) => {
     setActiveTab(tab);
@@ -623,7 +595,7 @@ export const Orders = () => {
           statusLower === 'in_kitchen';
       } else if (tabLower === 'ready') {
         matchesTab = statusLower === 'ready' || statusLower === 'prepared' || statusLower === 'out_for_delivery';
-      } else if (tabLower === 'serving') {
+      } else if (tabLower === 'serving' || tabLower === 'served') {
         matchesTab = statusLower === 'serving' || statusLower === 'served';
       } else if (tabLower === 'completed') {
         matchesTab =
@@ -658,9 +630,7 @@ export const Orders = () => {
         String(o.table || '').toLowerCase() === 'takeaway'
       );
       const isDineIn = !isSelfService && !isTakeaway;
-      const isQrOrder =
-        String(o.source || o.order_source || '').toUpperCase() === 'CUSTOMER' ||
-        Boolean(o.qr_token || o.qrToken || o.is_qr_order);
+      const isQrOrder = Boolean(o.is_qr_order || o.qr_token || o.qrToken);
 
       if (tFilter === 'QR_ORDER' && !isQrOrder) return false;
       if (tFilter === 'DINE_IN' && !isDineIn) return false;
@@ -731,7 +701,7 @@ export const Orders = () => {
       if (cleanSearchQuery) {
         const parentSerial = parentSerialMap.get(pKey) || formatOrderDisplayNumber(parent, parent.id);
         const subMatchesSearch = suborders.some((sub, sIdx) => {
-          const subSerial = `${parentSerial}-${sub.continuation_index || (sIdx + 1)}`;
+          const subSerial = `${parentSerial}.${sub.continuation_index || (sIdx + 1)}`;
           const subDisplay = String(formatOrderDisplayNumber(sub, sub.id) || '').toLowerCase();
           const cleanSub = subDisplay.replace(/^#/, '');
           return (
@@ -763,7 +733,9 @@ export const Orders = () => {
   const handleContinueOrder = (ord) => {
     setSelectedOrder(null);
     const targetUrl = user?.role === 'employee' ? '/employee/pos' : '/admin/pos';
-    const targetTableId = ord?.table_id || ord?.tableId || (typeof ord?.table === 'object' ? ord?.table?.id : ord?.table);
+    const rawTableVal = ord?.table_id || ord?.tableId || (typeof ord?.table === 'object' ? ord?.table?.id : ord?.table);
+    const isTakeawayOrd = String(ord?.order_type || ord?.orderType || '').toUpperCase() === 'TAKEAWAY';
+    const targetTableId = (!isTakeawayOrd && rawTableVal && !['Takeaway', 'Self Service'].includes(String(rawTableVal))) ? rawTableVal : null;
     const targetOrderId = ord?.parent_order_id || ord?.parent_order || ord?.id;
     const targetBranchId = ord?.branch_id || ord?.branchId || (typeof ord?.branch === 'object' ? ord?.branch?.id : ord?.branch);
     const rawPhone = ord?.customer_phone || ord?.customerPhone || ord?.customer?.phone || '';
@@ -991,6 +963,33 @@ export const Orders = () => {
         </div>
       </div>
 
+      {/* Branch Accordions in All Branches Mode */}
+      {effectiveBranch === 'ALL' && restaurants.length > 1 && (
+        <div className="d-flex flex-column gap-2 mb-3">
+          {restaurants.map((b) => {
+            const count = filteredParentOrders.filter((o) => {
+              const ob = o.branch?.id ?? o.branch_id ?? o.branchId ?? o.branch;
+              return String(ob) === String(b.id);
+            }).length;
+            return (
+              <div
+                key={b.id}
+                className="card rounded-3 border shadow-2xs px-3 py-2 d-flex flex-row align-items-center justify-content-between"
+                style={{ cursor: 'pointer', backgroundColor: '#FFFFFF' }}
+                onClick={() => setSelectedBranch && setSelectedBranch(String(b.id))}
+              >
+                <div className="d-flex align-items-center gap-2">
+                  <FiChevronRight size={16} className="text-secondary" />
+                  <span className="fw-bold text-dark small">{b.name}</span>
+                  <span className="badge bg-light text-secondary border">{count} orders</span>
+                </div>
+                <span className="small text-secondary fw-semibold">Expand ▼</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* Order List / Table */}
       {loading ? (
         <Loader />
@@ -1062,7 +1061,7 @@ export const Orders = () => {
                     stLabel = 'Ready';
                   } else if (['serving', 'served'].includes(st)) {
                     stColor = '#EA580C';
-                    stLabel = 'Serving';
+                    stLabel = 'Served';
                   } else if (['completed', 'delivered', 'done', 'settled'].includes(st)) {
                     stColor = '#16A34A';
                     stLabel = 'Completed';
@@ -1110,12 +1109,12 @@ export const Orders = () => {
                                 <span style={{ width: '22px', display: 'inline-block' }} />
                               )}
                               <span>#{displayNo}</span>
-                              {(String(order.source || order.order_source || '').toUpperCase() === 'CUSTOMER' || Boolean(order.qr_token || order.qrToken || order.is_qr_order)) && (
+                              {Boolean(order.is_qr_order || order.qr_token || order.qrToken) && (
                                 <span
                                   className="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-2 py-0.5 fw-semibold ms-1"
                                   style={{ fontSize: '10px' }}
                                 >
-                                  QR Order
+                                  QR Orders
                                 </span>
                               )}
                               {hasSuborders && (
@@ -1142,7 +1141,7 @@ export const Orders = () => {
                         </td>
                         <td className="py-3" style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
                           {(() => {
-                            const isQrOrder = String(order.source || order.order_source || '').toUpperCase() === 'CUSTOMER' || Boolean(order.qr_token || order.qrToken || order.is_qr_order);
+                            const isQrOrder = Boolean(order.is_qr_order || order.qr_token || order.qrToken);
                             return (
                               <span
                                 className="fw-semibold"
@@ -1151,7 +1150,7 @@ export const Orders = () => {
                                   color: isSelfService ? '#059669' : isTakeaway ? '#2563EB' : isQrOrder ? '#0284C7' : 'var(--primary-color)'
                                 }}
                               >
-                                {isSelfService ? 'Self Service' : isTakeaway ? 'Takeaway' : isQrOrder ? 'QR Order' : 'Table Order'}
+                                {isSelfService ? 'Self Service' : isTakeaway ? 'Takeaway' : isQrOrder ? 'QR Orders' : 'Table Order'}
                               </span>
                             );
                           })()}
@@ -1227,7 +1226,7 @@ export const Orders = () => {
                         const isLastSub = sIdx === suborders.length - 1;
                         const subAdj = adjustOrderForServiceTax(sub);
                         const subContinuationIndex = sub.continuation_index || (sIdx + 1);
-                        const subDisplayNo = `${parentSerial}-${subContinuationIndex}`;
+                        const subDisplayNo = `${parentSerial}.${subContinuationIndex}`;
                         const subIsCounterPaid = isSelfService || String(sub.paymentStatus || sub.payment_status || '').toUpperCase() === 'COUNTER_PAID';
                         const subIsPaid = subIsCounterPaid || String(sub.paymentStatus || sub.payment_status || '').toUpperCase() === 'PAID' || Boolean(sub.is_paid || sub.isPaid);
                         const subCustomer = sub.customerName || sub.customer_name || customerDisplay;
@@ -1248,7 +1247,7 @@ export const Orders = () => {
                           subStLabel = 'Ready';
                         } else if (['serving', 'served'].includes(subSt)) {
                           subStColor = '#EA580C';
-                          subStLabel = 'Serving';
+                          subStLabel = 'Served';
                         } else if (['completed', 'delivered', 'done', 'settled'].includes(subSt)) {
                           subStColor = '#16A34A';
                           subStLabel = 'Completed';
@@ -1280,7 +1279,15 @@ export const Orders = () => {
                               {displayTable}
                             </td>
                             <td className="py-2.5 text-muted small" style={{ fontSize: '12px' }}>
-                              <span className="text-secondary">Continuation</span>
+                              <span className="text-secondary">
+                                {(() => {
+                                  const rawT = String(sub.order_type || sub.orderType || '').toUpperCase();
+                                  if (rawT === 'TAKEAWAY') return 'Takeaway';
+                                  if (rawT === 'DELIVERY') return 'Delivery';
+                                  if (rawT === 'SELF_SERVICE') return 'Self Service';
+                                  return 'Dine In';
+                                })()}
+                              </span>
                             </td>
                             <td className="py-2.5 text-muted small text-truncate" style={{ fontSize: '12px', maxWidth: '140px' }}>
                               {subTime ? `${subTime}` : subCustomer}

@@ -126,26 +126,31 @@ record_test(
 )
 
 # -------------------------------------------------------------
-# TEST 4: Guest -> Coupon hidden, shows Unlock Coupons banner
+# TEST 4: Guest -> Coupon hidden, shows Unlock Coupons prompt
 # -------------------------------------------------------------
-has_unlock_banner = "Unlock Exclusive Coupons" in cart_src and "coupon-unlock-banner" in cart_src
-has_login_now_btn = "Login Now" in cart_src and "coupon-login-now-btn" in cart_src
+has_unlock_banner = "!hasCustomerPhone" in cart_src and "Unlock Coupons" in cart_src and "coupon-login-prompt" in cart_src
+has_login_now_btn = "Add Phone Number" in cart_src and "cart-signin-register-btn" in cart_src
 record_test(
     "TEST 4",
     "Guest -> Coupon hidden, shows Unlock Coupons banner",
     has_unlock_banner and has_login_now_btn,
-    "Guest must see Unlock Exclusive Coupons banner with Login Now button"
+    "Guest must see Unlock Coupons prompt with Add Phone Number action"
 )
 
 # -------------------------------------------------------------
-# TEST 5: Guest Add items -> Login -> Cart preserved, coupon unlocked
+# TEST 5: Guest Add items -> Inline OTP Login -> Cart preserved, coupon unlocked
 # -------------------------------------------------------------
-cart_preserved_on_login = "preserveCart: true" in cart_src and "destination" in login_src
+cart_preserved_on_login = (
+    "sendOTP(" in cart_src and
+    "verifyOTP(" in cart_src and
+    "hasCustomerPhone" in cart_src and
+    "setShowInlineOtp(false)" in cart_src
+)
 record_test(
     "TEST 5",
     "Guest Add items -> Login -> Cart preserved, coupon unlocked",
     cart_preserved_on_login,
-    "Login returns to /customer/cart preserving cart, table, and unlocks coupons"
+    "Inline OTP verification in Cart preserves cart and unlocks coupons via hasCustomerPhone"
 )
 
 # -------------------------------------------------------------
@@ -182,7 +187,7 @@ bill_data = preview_bill(order)
 # -------------------------------------------------------------
 whatsapp_fn_exists = "generateWhatsAppBillText" in invoice_engine_src and "shareBillViaWhatsApp" in invoice_engine_src
 whatsapp_template_valid = (
-    "TAX INVOICE" in invoice_engine_src and
+    "Tax Invoice" in invoice_engine_src and
     "Subtotal:" in invoice_engine_src and
     "GST (" in invoice_engine_src and
     "Grand Total:" in invoice_engine_src and

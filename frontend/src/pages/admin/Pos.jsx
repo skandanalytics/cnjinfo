@@ -64,6 +64,7 @@ export const Pos = () => {
   const [tablesLoading, setTablesLoading] = useState(false);
   const [tablesError, setTablesError] = useState(null);
   const [dishes, setDishes] = useState([]);
+  const [dishesError, setDishesError] = useState(null);
   const [categories, setCategories] = useState([]);
   const [coupons, setCoupons] = useState([]);
 
@@ -88,15 +89,15 @@ export const Pos = () => {
     let empId = user?.id;
     if (!empId) {
       try {
-        const authData = localStorage.getItem('foodie_auth_admin') || sessionStorage.getItem('foodie_auth_admin');
+        const authData = sessionStorage.getItem('foodie_auth_admin');
         if (authData) empId = JSON.parse(authData)?.user?.id;
       } catch (e) { }
     }
     if (!empId) return null;
-    const bId = selectedBranchId || globalBranch || (typeof window !== 'undefined' ? localStorage.getItem('foodie_admin_selected_branch') : null) || 'ALL';
+    const bId = selectedBranchId || globalBranch || (typeof window !== 'undefined' ? sessionStorage.getItem('foodie_admin_selected_branch') : null) || 'ALL';
     const key = `foodie_pos_draft_${empId}_${bId}`;
     try {
-      const raw = localStorage.getItem(key) || sessionStorage.getItem(key);
+      const raw = sessionStorage.getItem(key);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (String(parsed?.employeeId) === String(empId)) {
@@ -148,7 +149,7 @@ export const Pos = () => {
     let empId = user?.id;
     if (!empId) {
       try {
-        const authData = localStorage.getItem('foodie_auth_admin') || sessionStorage.getItem('foodie_auth_admin');
+        const authData = sessionStorage.getItem('foodie_auth_admin');
         if (authData) empId = JSON.parse(authData)?.user?.id;
       } catch (e) { }
     }
@@ -171,11 +172,9 @@ export const Pos = () => {
           customerName,
           timestamp: Date.now(),
         };
-        localStorage.setItem(key, JSON.stringify(payload));
         sessionStorage.setItem(key, JSON.stringify(payload));
         setHasSavedCart(true);
       } else {
-        localStorage.removeItem(key);
         sessionStorage.removeItem(key);
         setHasSavedCart(false);
       }
@@ -189,7 +188,7 @@ export const Pos = () => {
     let empId = user?.id;
     if (!empId) {
       try {
-        const authData = localStorage.getItem('foodie_auth_admin') || sessionStorage.getItem('foodie_auth_admin');
+        const authData = sessionStorage.getItem('foodie_auth_admin');
         if (authData) empId = JSON.parse(authData)?.user?.id;
       } catch (e) { }
     }
@@ -197,7 +196,6 @@ export const Pos = () => {
     if (empId) {
       const key = `foodie_pos_draft_${empId}_${currentBranch}`;
       try {
-        localStorage.removeItem(key);
         sessionStorage.removeItem(key);
       } catch (e) { }
     }
@@ -313,7 +311,9 @@ export const Pos = () => {
     let isMounted = true;
     const initBranches = async () => {
       try {
-        const branchList = await branchService.getBranches().catch(() => []);
+        const branchList = (Array.isArray(contextBranches) && contextBranches.length > 0)
+          ? contextBranches
+          : await branchService.getBranches().catch(() => []);
         if (!isMounted) return;
         setBranches(Array.isArray(branchList) ? branchList : []);
 
@@ -325,7 +325,7 @@ export const Pos = () => {
         } else if (isContinueUrl && urlBranch && urlBranch !== 'ALL') {
           branchId = Number(urlBranch);
         } else {
-          const currentGlobal = globalBranch || (typeof window !== 'undefined' ? localStorage.getItem('foodie_admin_selected_branch') : null) || 'ALL';
+          const currentGlobal = globalBranch || (typeof window !== 'undefined' ? sessionStorage.getItem('foodie_admin_selected_branch') : null) || 'ALL';
           branchId = currentGlobal === 'ALL' ? 'ALL' : Number(currentGlobal);
         }
         setSelectedBranchId(prev => (prev === null || prev === undefined ? branchId : prev));
@@ -488,8 +488,14 @@ export const Pos = () => {
       is_active: true,
     };
 
-    setSelectedTable(table);
-    setOrderType('DINE_IN');
+    const isTakeawayParent = String(ord?.order_type || ord?.orderType || '').toUpperCase() === 'TAKEAWAY';
+    if (isTakeawayParent) {
+      setSelectedTable(null);
+      setOrderType('TAKEAWAY');
+    } else {
+      setSelectedTable(table);
+      setOrderType('DINE_IN');
+    }
 
     let rawPhone =
       ord?.customerPhone ||
@@ -568,26 +574,32 @@ export const Pos = () => {
     const reqSeq = ++posLoadSeqRef.current;
     if (!isSilent) setLoading(true);
     setOrderError('');
+    setDishesError(null);
     setTablesLoading(true);
     setTablesError(null);
 
     try {
-      let tableList = [];
-      try {
-        tableList = await tableService.getTables(branchId);
-      } catch (tblErr) {
-        console.error('Error fetching tables in loadPosData:', tblErr);
-        setTablesError(tblErr.message || 'Failed to load tables for this branch.');
-      }
-
-      const [dishList, catList, couponList] = await Promise.all([
-        productService.getProducts(true, branchId).catch(() => []),
+      const [tableResult, dishResult, catList, couponList] = await Promise.all([
+        tableService.getTables(branchId)
+          .then(data => ({ ok: true, data }))
+          .catch(err => ({ ok: false, error: err })),
+        productService.getProducts(true, branchId)
+          .then(data => ({ ok: true, data }))
+          .catch(err => ({ ok: false, error: err })),
         menuService.getMenus(branchId).catch(() => []),
         couponService.getCoupons(branchId).catch(() => [])
       ]);
 
       // Discard stale responses if another branch switch or reload started while in-flight
       if (reqSeq !== posLoadSeqRef.current) return;
+
+      let tableList = [];
+      if (tableResult.ok) {
+        tableList = tableResult.data;
+      } else {
+        console.error('Error fetching tables in loadPosData:', tableResult.error);
+        setTablesError(tableResult.error?.message || 'Failed to load tables for this branch.');
+      }
 
       const filteredTables = Array.isArray(tableList)
         ? tableList.filter(t => {
@@ -597,42 +609,63 @@ export const Pos = () => {
         : [];
       setTables(filteredTables);
 
+      if (parentOrder && selectedTable) {
+        const refreshedTable = filteredTables.find(t => String(t.id) === String(selectedTable.id));
+        const isReleased = refreshedTable && String(refreshedTable.status || '').toUpperCase() === 'AVAILABLE' && !refreshedTable.active_order_id;
+        if (isReleased) {
+          setParentOrder(null);
+          setSelectedTable(null);
+          previouslySelectedTableRef.current = null;
+          previousParentOrderRef.current = null;
+          setCustomerPhone('');
+          setCustomerName('');
+          purgeDraft();
+        }
+      }
+
       // Auto-select table from URL query param only (removed stale foodie_pos_cart fallback)
       try {
         sessionStorage.removeItem('foodie_pos_cart');
         localStorage.removeItem('foodie_pos_cart');
       } catch (e) { }
-      const rawDishes = Array.isArray(dishList) ? dishList : [];
-      const seenDishIds = new Set();
-      const dedupedDishes = [];
-      for (const d of rawDishes) {
-        if (!seenDishIds.has(String(d.id))) {
-          seenDishIds.add(String(d.id));
-          dedupedDishes.push(d);
-        }
-      }
-      setDishes(dedupedDishes);
 
-      // Extract unique categories from orderable dishes & active menus (hide unavailable-window categories)
-      const rawCategories = Array.isArray(catList) ? catList : [];
-      const unavailableCatNames = new Set(
-        rawCategories
-          .filter(c => c && c.is_available_now === false)
-          .map(c => String(c.name || '').trim().toLowerCase())
-      );
-      const orderableDishes = rawDishes.filter(d => d.category_is_available_now !== false);
-      const catNames = new Set(orderableDishes.map(d => d.category).filter(Boolean));
-      rawCategories.forEach(c => {
-        if (c?.name && c.is_available_now !== false && !unavailableCatNames.has(String(c.name).trim().toLowerCase())) {
-          catNames.add(c.name);
+      if (!dishResult.ok) {
+        console.error('Error fetching dishes in loadPosData:', dishResult.error);
+        setDishesError(dishResult.error?.message || 'Failed to load menu dishes for this branch.');
+      } else {
+        const rawDishes = Array.isArray(dishResult.data) ? dishResult.data : [];
+        const seenDishIds = new Set();
+        const dedupedDishes = [];
+        for (const d of rawDishes) {
+          if (!seenDishIds.has(String(d.id))) {
+            seenDishIds.add(String(d.id));
+            dedupedDishes.push(d);
+          }
         }
-      });
-      setCategories(['ALL', ...Array.from(catNames)]);
+        setDishes(dedupedDishes);
+
+        // Extract unique categories from orderable dishes & active menus (hide unavailable-window categories)
+        const rawCategories = Array.isArray(catList) ? catList : [];
+        const unavailableCatNames = new Set(
+          rawCategories
+            .filter(c => c && c.is_available_now === false)
+            .map(c => String(c.name || '').trim().toLowerCase())
+        );
+        const orderableDishes = rawDishes.filter(d => d.is_orderable !== false && !d.is_sold_out && !d.isSoldOut);
+        const catNames = new Set(orderableDishes.map(d => d.category).filter(Boolean));
+        rawCategories.forEach(c => {
+          if (c?.name && c.is_available_now !== false && !unavailableCatNames.has(String(c.name).trim().toLowerCase())) {
+            catNames.add(c.name);
+          }
+        });
+        setCategories(['ALL', ...Array.from(catNames)]);
+      }
 
       setCoupons(Array.isArray(couponList) ? couponList : []);
 
       // Auto-select table from URL query param if present (strict table.id === table.id)
-      const queryTableId = searchParams.get('table');
+      const rawQueryTable = searchParams.get('table');
+    const queryTableId = (rawQueryTable && !['Takeaway', 'Self Service', 'null', 'undefined'].includes(rawQueryTable)) ? rawQueryTable : null;
       if (queryTableId) {
         const found = filteredTables.find(t => String(t.id) === String(queryTableId));
         if (found) {
@@ -686,9 +719,14 @@ export const Pos = () => {
       }
     } catch (e) {
       console.error('Error loading POS data:', e);
+      if (reqSeq === posLoadSeqRef.current) {
+        setDishesError(e?.message || 'Failed to load POS data.');
+      }
     } finally {
-      setTablesLoading(false);
-      if (!isSilent) setLoading(false);
+      if (reqSeq === posLoadSeqRef.current) {
+        setTablesLoading(false);
+        if (!isSilent) setLoading(false);
+      }
     }
   };
 
@@ -703,6 +741,20 @@ export const Pos = () => {
         ? tableList.filter(t => !t.branch || Number(t.branch) === Number(targetBranch))
         : [];
       setTables(filteredTables);
+
+      if (parentOrder && selectedTable) {
+        const refreshedTable = filteredTables.find(t => String(t.id) === String(selectedTable.id));
+        const isReleased = refreshedTable && String(refreshedTable.status || '').toUpperCase() === 'AVAILABLE' && !refreshedTable.active_order_id;
+        if (isReleased) {
+          setParentOrder(null);
+          setSelectedTable(null);
+          previouslySelectedTableRef.current = null;
+          previousParentOrderRef.current = null;
+          setCustomerPhone('');
+          setCustomerName('');
+          purgeDraft();
+        }
+      }
       setTablesError(null);
     } catch (err) {
       console.error('Error reloading tables:', err);
@@ -712,20 +764,67 @@ export const Pos = () => {
     }
   };
 
+  const prevPosBranchRef = useRef(null);
   useEffect(() => {
-    if (selectedBranchId) {
-      loadPosData(selectedBranchId, false);
+    const prevBranch = prevPosBranchRef.current;
+    prevPosBranchRef.current = selectedBranchId;
+    if (!selectedBranchId) return;
+
+    const isContinue = searchParams.get('continue') === '1' || searchParams.get('track') === '1';
+    const switchedToSpecificBranch =
+      prevBranch !== null &&
+      String(prevBranch) !== String(selectedBranchId) &&
+      String(selectedBranchId) !== 'ALL';
+
+    if (switchedToSpecificBranch && !isContinue) {
+      setTables([]);
+      setSelectedTable((prevTbl) => {
+        if (!prevTbl) return null;
+        const tblBranch = prevTbl.branch?.id ?? prevTbl.branch_id ?? prevTbl.branch;
+        return tblBranch && String(tblBranch) === String(selectedBranchId) ? prevTbl : null;
+      });
+      if (orderType === 'DINE_IN') {
+        setShowTablePicker(true);
+      }
     }
+
+    loadPosData(selectedBranchId, false);
   }, [selectedBranchId]);
 
   // React to URL navigation with table / continue / track params
   useEffect(() => {
     const isContinue = searchParams.get('continue') === '1';
     const isTrack = searchParams.get('track') === '1';
-    const queryTableId = searchParams.get('table');
+    const rawQueryTable = searchParams.get('table');
+    const queryTableId = (rawQueryTable && !['Takeaway', 'Self Service', 'null', 'undefined'].includes(rawQueryTable)) ? rawQueryTable : null;
     const queryOrderId = searchParams.get('order');
 
-    if (!tables || tables.length === 0 || (!isContinue && !isTrack)) return;
+    if (!isContinue && !isTrack) return;
+
+    if (isContinue && queryOrderId && !queryTableId) {
+      staffJson(`/orders/${queryOrderId}/`).then(async (ord) => {
+        if (ord) {
+          const isPaid = ord.payment_status === 'PAID' || ord.paymentStatus === 'PAID' || ord.is_paid;
+          const rawStatus = String(ord.status || '').toUpperCase();
+          if (rawStatus === 'COMPLETED' || rawStatus === 'CANCELLED' || isPaid) {
+            window.alert('This order has proceeded to bill or is paid and cannot be continued.');
+            setParentOrder(null);
+            return;
+          }
+          await handleContinueOrderFromModal({
+            ...ord,
+            customer_phone: ord.customer_phone || ord.customerPhone || ord.customer?.phone || searchParams.get('phone') || '',
+            customer_name: ord.customer_name || ord.customerName || ord.customer?.name || searchParams.get('name') || '',
+          }, tables);
+          setSearchParams({ type: 'takeaway' }, { replace: true });
+        }
+      }).catch((err) => {
+        console.warn('Could not load Takeaway order for continuation:', err);
+      });
+      return;
+    }
+
+    if (!tables || tables.length === 0) return;
 
     if (queryTableId) {
       const found = tables.find(t => String(t.id) === String(queryTableId));
@@ -811,13 +910,19 @@ export const Pos = () => {
         previousParentOrderRef.current = parentOrder;
       }
       setSelectedTable(null);
-      setParentOrder(null);
+      // Dine-In -> Takeaway sub-order preserves parentOrder; Self Service cannot be a continuation
+      if (type === 'SELF_SERVICE') {
+        setParentOrder(null);
+      }
     } else if (orderType !== 'DINE_IN' && type === 'DINE_IN') {
       if (previouslySelectedTableRef.current) {
         setSelectedTable(previouslySelectedTableRef.current);
       }
-      if (previousParentOrderRef.current) {
-        setParentOrder(previousParentOrderRef.current);
+      const restoredParent = previousParentOrderRef.current || parentOrder;
+      if (restoredParent && String(restoredParent.order_type || restoredParent.orderType || 'DINE_IN').toUpperCase() !== 'TAKEAWAY') {
+        setParentOrder(restoredParent);
+      } else if (restoredParent && String(restoredParent.order_type || restoredParent.orderType || '').toUpperCase() === 'TAKEAWAY') {
+        setParentOrder(null);
       }
     }
 
@@ -960,8 +1065,8 @@ export const Pos = () => {
   // Filtered Dishes
   const filteredDishes = useMemo(() => {
     return dishes.filter(dish => {
-      // Take Order hides dishes from inactive/outside-window categories (Wave 4 Bug 3)
-      if (dish.category_is_available_now === false) return false;
+      // Take Order hides unavailable dishes while respecting dish-level manual override (is_orderable)
+      if (dish.is_orderable === false || dish.isOrderable === false) return false;
       // Search filter
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase().trim();
@@ -998,9 +1103,9 @@ export const Pos = () => {
         return false;
       }
 
-      // Availability filter
-      const isOut = dish.status === 'Out of Stock' || dish.status === 'OUT_OF_STOCK' || Number(dish.stock) <= 0 || dish.is_orderable === false || dish.isOrderable === false;
-      const isLow = !isOut && Number(dish.stock) > 0 && Number(dish.stock) <= 5;
+      // Availability filter (Foodie uses unlimited dish stock)
+      const isOut = dish.is_sold_out === true || dish.isSoldOut === true || dish.is_orderable === false || dish.isOrderable === false;
+      const isLow = false;
 
       if (availabilityFilter === 'IN_STOCK') {
         if (isOut || isLow) return false;
@@ -1024,9 +1129,17 @@ export const Pos = () => {
   const [branchSelectedCategory, setBranchSelectedCategory] = useState({});
 
   const toggleBranchAccordion = (bId) => {
-    setExpandedBranches(prev => ({
-      [String(bId)]: !prev[String(bId)]
-    }));
+    const isOpening = !expandedBranches[String(bId)];
+    setExpandedBranches({ [String(bId)]: isOpening });
+    if (isOpening) {
+      setSelectedBranchId(bId);
+      if (typeof setGlobalBranch === 'function') {
+        setGlobalBranch(String(bId));
+      }
+      if (orderType === 'DINE_IN' && !selectedTable) {
+        setShowTablePicker(true);
+      }
+    }
   };
 
   const isBranchExpanded = (bId) => {
@@ -1913,6 +2026,23 @@ export const Pos = () => {
               </>
             ) : (
               <>
+                {hasToppings && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCustomizationModal(dish)}
+                    className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs flex-shrink-0"
+                    style={{
+                      fontSize: '11.5px',
+                      borderColor: '#F20D2D',
+                      color: '#F20D2D',
+                      backgroundColor: '#FFFFFF',
+                      whiteSpace: 'nowrap'
+                    }}
+                    disabled={isOutOfStock}
+                  >
+                    Customize
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => handleAddDish(dish)}
@@ -1931,23 +2061,6 @@ export const Pos = () => {
                 >
                   <FiPlus size={13} /> Add
                 </button>
-                {hasToppings && (
-                  <button
-                    type="button"
-                    onClick={() => handleOpenCustomizationModal(dish)}
-                    className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs flex-shrink-0"
-                    style={{
-                      fontSize: '11.5px',
-                      borderColor: '#F20D2D',
-                      color: '#F20D2D',
-                      backgroundColor: '#FFFFFF',
-                      whiteSpace: 'nowrap'
-                    }}
-                    disabled={isOutOfStock}
-                  >
-                    Customize
-                  </button>
-                )}
               </>
             )}
           </div>
@@ -2391,8 +2504,7 @@ export const Pos = () => {
             {/* 3. Filter Toolbar Row: Food Type (Hidden when no dishes per Bug 4) */}
             {!isAllBranchesMode && dishes.length > 0 && (
               <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-                <div className="d-flex align-items-center gap-2 flex-wrap">
-                  <span className="small fw-bold text-secondary me-1" style={{ fontSize: '12px' }}>Food Type:</span>
+                <div className="d-flex align-items-center justify-content-end gap-2 flex-wrap ms-auto">
 
                   {/* Food Type Buttons (Icon Only, Checkbox Toggle) */}
                   <div className="d-inline-flex align-items-center gap-1.5 p-1 bg-white rounded-pill border border-light-subtle shadow-xs">
@@ -2486,7 +2598,34 @@ export const Pos = () => {
                 <div className="min-vh-50 d-flex align-items-center justify-content-center py-5">
                   <Loader />
                 </div>
+              ) : dishesError ? (
+                <div className="p-5 text-center bg-white rounded-4 border border-danger-subtle shadow-xs my-3">
+                  <div className="text-danger opacity-75 mb-2">
+                    <FiAlertCircle size={36} />
+                  </div>
+                  <h6 className="fw-bold text-dark mb-1">Unable to Load Menu</h6>
+                  <p className="text-muted small mb-3">{dishesError}</p>
+                  <button
+                    type="button"
+                    onClick={() => loadPosData(selectedBranchId, false)}
+                    className="btn btn-danger rounded-pill px-4 py-2 fw-bold shadow-xs d-inline-flex align-items-center gap-2"
+                    style={{ backgroundColor: '#F20D2D', borderColor: '#F20D2D', fontSize: '13px' }}
+                  >
+                    <FiRefreshCw size={14} /> Retry
+                  </button>
+                </div>
               ) : isAllBranchesMode ? (
+                branchAccordionData.length === 0 ? (
+                  <div className="p-5 text-center bg-white rounded-4 border border-light-subtle shadow-xs my-3">
+                    <div className="text-secondary opacity-50 mb-2">
+                      <FiSearch size={36} />
+                    </div>
+                    <h6 className="fw-bold text-dark mb-1">No Dishes Available</h6>
+                    <p className="text-muted small mb-0">
+                      There are currently no dishes available across branches.
+                    </p>
+                  </div>
+                ) : (
                 /* ALL BRANCHES ACCORDION VIEW */
                 <div className="d-flex flex-column gap-3 pb-4">
                   {branchAccordionData.map((group) => {
@@ -2660,7 +2799,7 @@ export const Pos = () => {
                                 });
 
                                 return (
-                                  <div className="d-flex align-items-center gap-2 flex-wrap">
+                                  <div className="d-flex align-items-center justify-content-end gap-2 flex-wrap ms-auto">
                                     <div className="d-flex align-items-center gap-1.5">
                                       <span className="small text-secondary fw-semibold me-1" style={{ fontSize: '12px' }}>Food type</span>
                                       <div className="d-inline-flex align-items-center gap-2.5 px-2 py-1 bg-white rounded-pill border border-light-subtle shadow-xs">
@@ -2846,6 +2985,7 @@ export const Pos = () => {
                     );
                   })}
                 </div>
+                )
               ) : filteredDishes.length === 0 ? (
                 <div className="p-5 text-center bg-white rounded-4 border border-light-subtle shadow-xs my-3">
                   <div className="text-secondary opacity-50 mb-2">
@@ -3100,6 +3240,10 @@ export const Pos = () => {
 
                 {/* Customer Mobile (required for order record if new order) */}
                 <div className="col-12 mt-1">
+                  {(() => {
+                    const parentPhoneVal = String(parentOrder?.customer_phone || parentOrder?.customerPhone || '').trim();
+                    const isPhoneLockedByParent = Boolean(parentOrder && parentPhoneVal && !parentPhoneVal.toUpperCase().startsWith('NOPHONE'));
+                    return (
                   <div className="input-group input-group-sm">
                     <span className="input-group-text bg-light border-light-subtle text-muted px-2.5" style={{ height: '38px', borderRadius: '10px 0 0 10px' }}>
                       <FiPhone size={14} />
@@ -3111,18 +3255,20 @@ export const Pos = () => {
                         height: '38px',
                         borderRadius: '0 10px 10px 0',
                         fontSize: '12.5px',
-                        backgroundColor: parentOrder ? '#F1F5F9' : '#FFFFFF',
-                        cursor: parentOrder ? 'not-allowed' : 'text'
+                        backgroundColor: isPhoneLockedByParent ? '#F1F5F9' : '#FFFFFF',
+                        cursor: isPhoneLockedByParent ? 'not-allowed' : 'text'
                       }}
                       placeholder="Customer Mobile (Optional)"
                       value={customerPhone}
-                      disabled={Boolean(parentOrder)}
+                      disabled={isPhoneLockedByParent}
                       onChange={(e) => {
                         setCustomerPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
                         if (orderError && orderError.toLowerCase().includes('mobile')) setOrderError('');
                       }}
                     />
                   </div>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -3665,7 +3811,7 @@ export const Pos = () => {
                   <div className="alert alert-info py-2 px-3 small d-flex align-items-center gap-2 mb-3 rounded-3" role="alert">
                     <FiLayers className="flex-shrink-0 text-info" size={16} />
                     <div>
-                      Showing tables for: <strong>{(branches || []).find(b => String(b.id) === String(targetBranchId))?.name || `Branch ${targetBranchId}`}</strong> {cartBranch ? '(Cart active branch)' : '(Expanded branch)'}
+                      Showing tables for: <strong>{(branches || []).find(b => String(b.id) === String(targetBranchId))?.name || `Branch ${targetBranchId}`}</strong> {cartBranch ? '(Cart active branch)' : (isAllBranchesMode ? '(Expanded branch)' : '(Selected branch)')}
                     </div>
                   </div>
                 )}
@@ -4048,7 +4194,7 @@ export const Pos = () => {
                   className="btn btn-sm btn-danger text-white rounded-pill px-4 py-1.5 fw-bold"
                   style={{ backgroundColor: 'var(--primary-color, #dc3545)', borderColor: 'var(--primary-color, #dc3545)' }}
                 >
-                  Continue Ordering
+                  Start New Order
                 </button>
                 <button
                   type="button"

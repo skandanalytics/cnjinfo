@@ -39,13 +39,32 @@ def inventory_of(food):
 
 
 def stock_status(food):
-    inv = inventory_of(food)
-    return inv.status if inv else None
+    """Foodie uses unlimited dish stock; never mark dishes out of stock due to quantity."""
+    return "IN_STOCK"
 
 
-def is_orderable(food):
-    """Visible, not manually sold out, and (if stock is tracked) in stock."""
+def _override_cache_key(food_id):
+    return f"dish_manual_override:{food_id}"
+
+
+def is_dish_manually_overridden(food):
+    from django.core.cache import cache
+    return bool(cache.get(_override_cache_key(food.id), False))
+
+
+def set_dish_manual_override(food, enabled: bool):
+    from django.core.cache import cache
+    if enabled:
+        cache.set(_override_cache_key(food.id), True, timeout=86400)
+    else:
+        cache.delete(_override_cache_key(food.id))
+
+
+def is_orderable(food, now=None):
+    """Visible, dish availability ON (with unlimited stock), and either category is open OR dish has manual override."""
     if not food.is_active or food.is_sold_out:
         return False
-    inv = inventory_of(food)
-    return inv is None or inv.quantity > 0
+    cat_avail = food.category.is_available_now(now) if getattr(food, "category_id", None) and food.category else True
+    if cat_avail:
+        return True
+    return is_dish_manually_overridden(food)

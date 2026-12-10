@@ -466,8 +466,10 @@ export const Checkout = () => {
                   </div>
                 ) : (
                   <div className="d-flex flex-column gap-3">
-                    {items.map((item) => (
-                      <div key={item.item_id} className="d-flex align-items-start justify-content-between pb-3 border-bottom border-light-subtle gap-2">
+                    {items.map((item, idx) => {
+                      const hasNext = idx < items.length - 1;
+                      return (
+                      <div key={item.item_id} className={`d-flex align-items-start justify-content-between gap-2 ${hasNext ? 'pb-3 border-bottom border-light-subtle' : ''}`}>
                         <div style={{ wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0, flex: 1, paddingRight: '8px' }}>
                           <h6 className="fw-bold text-dark mb-0.5" style={{ wordBreak: 'break-word', overflowWrap: 'anywhere', whiteSpace: 'normal', lineHeight: '1.3' }}>
                             {item.name} <span className="text-secondary small">x{item.quantity}</span>
@@ -481,7 +483,8 @@ export const Checkout = () => {
                         </div>
                         <span className="fw-bold text-dark">{item.line_total ? formatCurrency(Number(item.line_total)) : '—'}</span>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

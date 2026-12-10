@@ -102,7 +102,7 @@ export const EditDishModal = ({
         if (unique.length === 0) {
           setCategories([{ value: '', label: 'No categories available', disabled: true }]);
         } else {
-          setCategories([{ value: '', label: 'Select a category' }, ...unique]);
+          setCategories(unique);
         }
       } catch (e) {
         if (cancelled) return;

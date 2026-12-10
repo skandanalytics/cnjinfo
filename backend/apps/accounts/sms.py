@@ -13,16 +13,20 @@ from django.core.exceptions import ImproperlyConfigured
 logger = logging.getLogger(__name__)
 
 
+class SmsDeliveryError(RuntimeError):
+    """Raised when an OTP delivery provider is misconfigured or fails to deliver."""
+
+
 class SmsProvider:
     def send_otp(self, phone, code):  # pragma: no cover - interface
         raise NotImplementedError
 
 
 class ConsoleProvider(SmsProvider):
-    """Development only: writes the OTP to the server log. Refused when DEBUG is off."""
+    """Development only: logs OTP dispatch without exposing the plaintext code."""
 
     def send_otp(self, phone, code):
-        logger.warning("DEV OTP for %s is %s", phone, code)
+        logger.warning("DEV OTP dispatched for %s (code redacted)", phone)
 
 
 class GreenApiGroupProvider(SmsProvider):
@@ -39,21 +43,18 @@ class GreenApiGroupProvider(SmsProvider):
         group_id = getattr(settings, "GREEN_API_GROUP_ID", "")
         host = (getattr(settings, "GREEN_API_BASE_URL", None) or getattr(settings, "GREEN_API_HOST", "https://7107.api.greenapi.com")).rstrip("/")
 
-        # Always log for authorized staff monitoring
+        # Log dispatch metadata without exposing plaintext OTP
         logger.info(
-            "SKAND OTP requested for customer phone: %s (OTP: %s) -> Target Group: %s",
-            phone, code, group_id or "NOT_CONFIGURED"
+            "SKAND OTP requested for customer phone: %s -> Target Group: %s",
+            phone, group_id or "NOT_CONFIGURED"
         )
 
         if not instance_id or not token or not group_id:
-            logger.warning(
-                "Green API credentials or GREEN_API_GROUP_ID not fully configured in environment. "
-                "OTP generated and logged for staff: phone=%s, code=%s",
-                phone, code
+            logger.error(
+                "Green API credentials or GREEN_API_GROUP_ID not configured; cannot deliver OTP for phone=%s",
+                phone,
             )
-            # If credentials are not yet set in environment, do not crash; the request succeeds
-            # and staff can view server logs until Green API credentials are added to .env
-            return
+            raise SmsDeliveryError("WhatsApp OTP provider is not configured. Please contact support.")
 
         # Green API SendMessage endpoint:
         # POST {{host}}/waInstance{{idInstance}}/sendMessage/{{apiTokenInstance}}
@@ -84,13 +85,26 @@ class GreenApiGroupProvider(SmsProvider):
 
         try:
             with urllib.request.urlopen(req, timeout=10) as resp:
+                status_code = getattr(resp, "status", 200)
                 resp_data = resp.read().decode("utf-8")
-                logger.info("Green API group message response: %s", resp_data)
+                logger.info("Green API group message status=%s response=%s", status_code, resp_data)
+                if status_code < 200 or status_code >= 300:
+                    raise SmsDeliveryError(f"WhatsApp OTP delivery returned HTTP {status_code}.")
+                try:
+                    parsed = json.loads(resp_data) if resp_data else {}
+                except ValueError as exc:
+                    raise SmsDeliveryError("Invalid response from WhatsApp OTP provider.") from exc
+                if not isinstance(parsed, dict) or not parsed.get("idMessage"):
+                    raise SmsDeliveryError("WhatsApp OTP delivery was not confirmed by provider.")
+        except SmsDeliveryError:
+            raise
         except urllib.error.HTTPError as exc:
             err_body = exc.read().decode("utf-8") if exc.fp else ""
             logger.error("Green API HTTPError %s: %s", exc.code, err_body)
+            raise SmsDeliveryError("Failed to deliver OTP via WhatsApp. Please try again.") from exc
         except Exception as exc:
             logger.error("Green API connection error: %s", exc)
+            raise SmsDeliveryError("Failed to connect to WhatsApp OTP provider. Please try again.") from exc
 
 
 PROVIDERS = {

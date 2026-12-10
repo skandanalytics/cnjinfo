@@ -87,7 +87,7 @@ export function cleanBranchParam(val) {
 
 export function getSelectedAdminBranch(options = {}) {
   try {
-    const rawUser = sessionStorage.getItem('foodie_auth_admin') || localStorage.getItem('foodie_auth_admin');
+    const rawUser = sessionStorage.getItem('foodie_auth_admin');
     const u = rawUser ? JSON.parse(rawUser)?.user : null;
     const isSuperAdmin = Boolean(
       u?.backendRole === 'SUPER_ADMIN' ||
@@ -98,7 +98,7 @@ export function getSelectedAdminBranch(options = {}) {
     if (!isSuperAdmin) {
       return u?.branchId ? cleanBranchParam(u.branchId) : null;
     }
-    const stored = localStorage.getItem('foodie_admin_selected_branch') || sessionStorage.getItem('foodie_admin_selected_branch') || 'ALL';
+    const stored = sessionStorage.getItem('foodie_admin_selected_branch') || 'ALL';
     if (stored === 'ALL') {
       return options?.allowAll ? 'ALL' : null;
     }
@@ -265,7 +265,7 @@ export async function syncStaffProfile(options = {}) {
 }
 
 export async function staffLogout() {
-  const refresh = sessionStorage.getItem('foodie_staff_refresh') || localStorage.getItem('foodie_staff_refresh');
+  const refresh = sessionStorage.getItem('foodie_staff_refresh');
   if (refresh) {
     try {
       await staffJson('/auth/logout/', { method: 'POST', body: JSON.stringify({ refresh }) });
@@ -591,8 +591,8 @@ function mapCategory(c) {
 }
 
 export async function listCategories(branchId = null) {
-  let targetBranch = cleanBranchParam(branchId);
-  if (!targetBranch) {
+  let targetBranch = branchId === 'ALL' ? null : cleanBranchParam(branchId);
+  if (!targetBranch && branchId !== 'ALL') {
     targetBranch = getSelectedAdminBranch();
   }
   const query = targetBranch ? `?branch=${encodeURIComponent(targetBranch)}` : '';
@@ -972,7 +972,7 @@ export async function listInventory(branchId = null) {
 
 function staffIsAdmin() {
   try {
-    const raw = sessionStorage.getItem('foodie_auth_admin') || localStorage.getItem('foodie_auth_admin');
+    const raw = sessionStorage.getItem('foodie_auth_admin');
     const user = JSON.parse(raw || '{}').user;
     return user?.role === 'admin';
   } catch {
@@ -1160,7 +1160,7 @@ export async function setCouponAutoApply(id, autoApply) {
   return mapCoupon(updated);
 }
 
-export async function toggleCoupon(id, currentStatus) {
+export async function toggleCoupon(id, currentStatus, branchId = null) {
   invalidateCouponsCache();
   const updated = await staffJson(`/coupons/${id}/`, {
     method: 'PATCH',
@@ -1168,15 +1168,15 @@ export async function toggleCoupon(id, currentStatus) {
   });
   invalidateCouponsCache();
   publishCatalogChange({ resource: 'coupon', action: 'updated' });
-  return listCoupons().then((rows) => rows.map((row) => (row.id === updated.id ? mapCoupon(updated) : row)));
+  return listCoupons(branchId, { force: true }).then((rows) => rows.map((row) => (row.id === updated.id ? mapCoupon(updated) : row)));
 }
 
-export async function deleteCoupon(id) {
+export async function deleteCoupon(id, branchId = null) {
   invalidateCouponsCache();
   await staffJson(`/coupons/${id}/`, { method: 'DELETE' });
   invalidateCouponsCache();
   publishCatalogChange({ resource: 'coupon', action: 'deleted' });
-  return listCoupons();
+  return listCoupons(branchId, { force: true });
 }
 
 function mapEmployee(e) {
@@ -1326,6 +1326,8 @@ export function mapOrder(o) {
     displayOrderNumber: displayNo,
     parent_order_id: o.parent_order_id || (typeof o.parent_order === 'object' ? o.parent_order?.id : o.parent_order) || null,
     continuation_index: Number(o.continuation_index || 0),
+    source: o.source || o.order_source || '',
+    is_qr_order: Boolean(o.is_qr_order),
     has_continuations: Boolean(o.has_continuations),
     continuations: Array.isArray(o.continuations) ? o.continuations : [],
     combined_items: (o.combined_items || []).map(normalizeOrderItem),
@@ -1335,6 +1337,8 @@ export function mapOrder(o) {
     combined_taxable_amount: o.combined_taxable_amount !== undefined ? Number(o.combined_taxable_amount) : Number(o.taxable_amount || 0),
     combined_gst_amount: o.combined_gst_amount !== undefined ? Number(o.combined_gst_amount) : Number(o.gst_amount || 0),
     combined_service_charge_amount: o.combined_service_charge_amount !== undefined ? Number(o.combined_service_charge_amount) : Number(o.service_charge_amount || 0),
+    combined_takeaway_charge: o.combined_takeaway_charge !== undefined ? Number(o.combined_takeaway_charge) : Number(o.takeaway_charge || 0),
+    combined_coupon_discount_total: o.combined_coupon_discount_total !== undefined ? Number(o.combined_coupon_discount_total) : Number(o.coupon_discount_total || 0),
     coupon_code: o.coupon_code || o.coupon || o.voucher || o.voucherCode || '',
     coupon_codes: Array.isArray(o.coupon_codes) ? o.coupon_codes : (o.coupon_code ? String(o.coupon_code).split(',').map(s => s.trim()).filter(Boolean) : []),
     applied_coupons: Array.isArray(o.applied_coupons) ? o.applied_coupons : [],
@@ -1418,7 +1422,7 @@ export async function listOrdersForUi(options = {}) {
   let isMine = Boolean(options?.mine);
   let loggedInUser = null;
   try {
-    const raw = sessionStorage.getItem('foodie_auth_admin') || localStorage.getItem('foodie_auth_admin');
+    const raw = sessionStorage.getItem('foodie_auth_admin');
     if (raw) {
       const parsed = JSON.parse(raw);
       loggedInUser = parsed?.user || parsed;

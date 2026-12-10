@@ -82,12 +82,27 @@ export const RenameCategoryModal = ({
     }
   };
 
+  const isTimingInvalid = Boolean(timingEnabled && (!availableFrom || !availableTo || availableFrom === availableTo));
+
   const footerActions = (
     <div className="d-flex align-items-center justify-content-end gap-2 w-100">
-      <Button variant="outline" onClick={onClose} disabled={loading} className="rounded-pill px-4">
+      <Button
+        variant="outline"
+        onClick={onClose}
+        disabled={loading}
+        className="rounded-pill px-4 d-inline-flex align-items-center justify-content-center"
+        style={{ minWidth: '132px', height: '38px' }}
+      >
         Cancel
       </Button>
-      <Button variant="primary" onClick={handleSubmit} loading={loading} className="rounded-pill px-4">
+      <Button
+        variant="primary"
+        onClick={handleSubmit}
+        loading={loading}
+        disabled={isTimingInvalid}
+        className="rounded-pill px-4 d-inline-flex align-items-center justify-content-center"
+        style={{ minWidth: '132px', height: '38px' }}
+      >
         Save Changes
       </Button>
     </div>
@@ -133,22 +148,22 @@ export const RenameCategoryModal = ({
           {timingEnabled && (
             <div className="row g-2 mt-2">
               <div className="col-6">
-                <label className="form-label small fw-semibold text-secondary mb-1">Available From</label>
+                <label className="form-label small fw-semibold text-secondary mb-1">Available From *</label>
                 <input
                   type="time"
                   className="form-control form-control-sm rounded-3"
                   value={availableFrom}
-                  onChange={(e) => setAvailableFrom(e.target.value)}
+                  onChange={(e) => { setAvailableFrom(e.target.value); setErrorMsg(''); }}
                   required
                 />
               </div>
               <div className="col-6">
-                <label className="form-label small fw-semibold text-secondary mb-1">Available To</label>
+                <label className="form-label small fw-semibold text-secondary mb-1">Available To *</label>
                 <input
                   type="time"
                   className="form-control form-control-sm rounded-3"
                   value={availableTo}
-                  onChange={(e) => setAvailableTo(e.target.value)}
+                  onChange={(e) => { setAvailableTo(e.target.value); setErrorMsg(''); }}
                   required
                 />
               </div>

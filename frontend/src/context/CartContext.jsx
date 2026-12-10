@@ -134,6 +134,9 @@ export const CartProvider = ({ children }) => {
   });
 
   const [cartLoading, setCartLoading] = useState(true);
+  const [cartInitialized, setCartInitialized] = useState(false);
+  const [cartError, setCartError] = useState(null);
+  const [cartReloadNonce, setCartReloadNonce] = useState(0);
   const [cartItems, setCartItems] = useState(() => {
     if (typeof window === 'undefined') return [];
     try {
@@ -216,12 +219,9 @@ export const CartProvider = ({ children }) => {
   const saveCartToStorage = (items, targetUser = user) => {
     const key = getCartStorageKey(targetUser);
     sessionStorage.setItem(key, JSON.stringify(items));
-    localStorage.setItem(key, JSON.stringify(items));
     if (!targetUser) {
       sessionStorage.setItem('foodie_guest_cart_temp', JSON.stringify(items));
       sessionStorage.setItem('foodie_guest_cart', JSON.stringify(items));
-      localStorage.setItem('foodie_guest_cart', JSON.stringify(items));
-      localStorage.setItem('foodie_guest_cart_temp', JSON.stringify(items));
     } else {
       // Ensure guest keys don't linger for an authenticated user
       sessionStorage.removeItem('foodie_guest_cart');
@@ -347,6 +347,7 @@ export const CartProvider = ({ children }) => {
       }
 
       setCartLoading(true);
+      setCartError(null);
       try {
       if (!isStaffScreen() && (usesServerCart(user) || (!user && !isStaffOrdering()))) {
         try {
@@ -492,21 +493,27 @@ export const CartProvider = ({ children }) => {
           setCartItems([]);
         }
       }
+      } catch (outerErr) {
+        if (currentFetchId === fetchIdRef.current) {
+          setCartError(outerErr?.message || 'Failed to load cart.');
+        }
       } finally {
         if (currentFetchId === fetchIdRef.current) {
           setCartLoading(false);
+          setCartInitialized(true);
         }
       }
     };
 
     loadBackendCart();
-  }, [user, tableContext?.tableId]);
+  }, [user, tableContext?.tableId, cartReloadNonce]);
+
+  const reloadCart = () => setCartReloadNonce((n) => n + 1);
 
   const setTable = (tableInfo) => {
     setTableContext(tableInfo);
     if (tableInfo) {
       sessionStorage.setItem('foodie_table', JSON.stringify(tableInfo));
-      localStorage.setItem('foodie_table', JSON.stringify(tableInfo));
       const tNum = String(tableInfo.tableNumber || tableInfo.number || '').toLowerCase();
       if (tNum === 'takeaway' || tableInfo.isTakeaway) {
         setOrderType('TAKEAWAY');
@@ -523,7 +530,6 @@ export const CartProvider = ({ children }) => {
           const displayNum = String(tableInfo.tableNumber || tableInfo.table_number);
           try {
             sessionStorage.setItem('foodie_table_number', displayNum);
-            localStorage.setItem('foodie_table_number', displayNum);
           } catch {}
         }
       }
@@ -1196,12 +1202,8 @@ export const CartProvider = ({ children }) => {
     const branch = getActiveBranchId();
     if (branch) {
       const q = code ? `?branch=${branch}&code=${encodeURIComponent(code)}` : `?branch=${branch}`;
-      try {
-        const res = await api.delete(`/cart/coupon/${q}`);
-        serverData = res?.data || null;
-      } catch (err) {
-        console.error("Error removing coupon from server:", err);
-      }
+      const res = await api.delete(`/cart/coupon/${q}`);
+      serverData = res?.data || null;
     }
     if (code && coupon?.appliedList && coupon.appliedList.length > 1) {
       const remaining = coupon.appliedList.filter(c => c.code.toUpperCase() !== String(code).toUpperCase());
@@ -1413,6 +1415,9 @@ export const CartProvider = ({ children }) => {
       coupon,
       orderLogs,
       cartLoading,
+      cartInitialized,
+      cartError,
+      reloadCart,
       addToCart,
       removeFromCart,
       increaseQuantity,

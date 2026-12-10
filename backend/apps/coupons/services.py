@@ -226,7 +226,6 @@ def apply_coupons(branch, qualifying_amount, customer, codes=None, now=None, all
     - Returning customers: At most 1 coupon per order.
     """
     now = now or timezone.now()
-    ensure_welcome100_coupon(branch)
     first = is_first_time(customer)
     out = CouponOutcome(first_time=first)
     remaining = qualifying_amount

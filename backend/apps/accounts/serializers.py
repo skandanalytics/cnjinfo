@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from rest_framework import serializers
@@ -32,8 +33,15 @@ class SendOTPSerializer(serializers.Serializer):
 
 class VerifyOTPSerializer(serializers.Serializer):
     phone = PhoneField()
-    otp = serializers.CharField(max_length=10)
+    otp = serializers.CharField(max_length=10, trim_whitespace=True)
     guest_token = serializers.CharField(max_length=200, required=False, allow_blank=True)  # merge guest cart
+
+    def validate_otp(self, value):
+        code = str(value or "").strip()
+        expected_len = getattr(settings, "OTP_LENGTH", 6)
+        if not code.isascii() or not code.isdigit() or len(code) != expected_len:
+            raise serializers.ValidationError(f"OTP must be a {expected_len}-digit numeric code.")
+        return code
 
 
 class StaffLoginSerializer(serializers.Serializer):
@@ -165,6 +173,8 @@ class EmployeeSerializer(serializers.ModelSerializer):
             if qs.exists():
                 raise serializers.ValidationError({"phone": "This phone number is already registered."})
         email = user_data.get("email")
+        if role == Employee.Role.SUPER_ADMIN and not email:
+            raise serializers.ValidationError({"email": "Email is required for Super Admin accounts."})
         if email:
             qs = User.objects.filter(email__iexact=email)
             if inst:
@@ -203,7 +213,9 @@ class EmployeeSerializer(serializers.ModelSerializer):
             email=user_data.get("email") or None, user_type=User.UserType.EMPLOYEE)
         status = validated.get("status", Employee.Status.ACTIVE)
         user.is_active = status == Employee.Status.ACTIVE
-        user.save(update_fields=["is_active"])
+        user.is_staff = True
+        user.is_superuser = validated.get("role") == Employee.Role.SUPER_ADMIN
+        user.save(update_fields=["is_active", "is_staff", "is_superuser"])
         emp = Employee.objects.create(user=user, employee_code=f"TMP{user.id}", **validated)
         emp.employee_code = f"EMP{user.id:04d}"
         emp.save(update_fields=["employee_code"])
@@ -225,6 +237,8 @@ class EmployeeSerializer(serializers.ModelSerializer):
         for field, value in validated.items():
             setattr(inst, field, value)
         user.is_active = inst.status == Employee.Status.ACTIVE
+        user.is_staff = True
+        user.is_superuser = inst.role == Employee.Role.SUPER_ADMIN
         user.save()
         inst.save()
         return inst

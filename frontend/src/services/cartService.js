@@ -107,10 +107,8 @@ export function usesServerCart(user) {
 }
 
 export async function ensureGuestToken() {
-  const existing = sessionStorage.getItem('foodie_guest_token') || localStorage.getItem('foodie_guest_token');
+  const existing = sessionStorage.getItem('foodie_guest_token');
   if (existing) {
-    sessionStorage.setItem('foodie_guest_token', existing);
-    localStorage.setItem('foodie_guest_token', existing);
     return existing;
   }
   try {
@@ -118,13 +116,11 @@ export async function ensureGuestToken() {
     const token = issued.data?.guest_token;
     if (token) {
       sessionStorage.setItem('foodie_guest_token', token);
-      localStorage.setItem('foodie_guest_token', token);
       return token;
     }
   } catch {}
   const fallback = 'gst_' + Date.now() + '_' + Math.random().toString(36).substring(2) + Math.random().toString(36).substring(2);
   sessionStorage.setItem('foodie_guest_token', fallback);
-  localStorage.setItem('foodie_guest_token', fallback);
   return fallback;
 }
 
@@ -314,8 +310,9 @@ export const cartService = {
   },
 
   addItemToCart: async (cartId, foodId, quantity, price, extraOptions = {}) => {
-    const branch = customerBranchId();
-    if (!branch) throw new Error('Choose a restaurant before adding items.');
+    const rawBranch = customerBranchId();
+    const branch = Number(rawBranch);
+    if (!Number.isFinite(branch) || branch <= 0) throw new Error('Choose a restaurant before adding items.');
     if (!_isValidNumericId(foodId)) throw new Error('This dish is not available.');
     try {
       invalidateCartCache();

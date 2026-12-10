@@ -185,7 +185,7 @@ export const Kitchen = () => {
   const userAssignedBranch = user?.branchId || user?.restaurant || user?.restaurant_id || null;
   const isBranchRestricted = Boolean(user?.role === 'employee' && userAssignedBranch);
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin' || user?.role === 'owner';
-  const { selectedBranch } = useBranch();
+  const { selectedBranch, setSelectedBranch } = useBranch();
 
   const isBranchUnderConstruction = (b) => {
     if (!b) return false;
@@ -392,9 +392,14 @@ export const Kitchen = () => {
     return s === 'ready' || s === 'out_for_delivery' || s === 'prepared' || s === 'ready_for_pickup';
   };
 
+  const isServing = (st) => {
+    const s = String(st || '').toLowerCase().trim();
+    return s === 'serving' || s === 'served' || s === 'delivered';
+  };
+
   const isCompleted = (st) => {
     const s = String(st || '').toLowerCase().trim();
-    return s === 'completed' || s === 'serving' || s === 'served' || s === 'delivered' || s === 'done' || s === 'settled';
+    return s === 'completed' || s === 'done' || s === 'settled';
   };
 
   const formatTableBadge = (table) => {
@@ -478,6 +483,7 @@ export const Kitchen = () => {
     if (!ord || (!ord.id && !ord.order_id)) return false;
     const st = String(ord.status || '').toLowerCase().trim();
     if (st === 'cancelled' || st === 'canceled' || st === 'rejected') return false;
+    if (isCompleted(st)) return false;
     if (getTicketItems(ord).length === 0) return false;
     return true;
   });
@@ -513,16 +519,67 @@ export const Kitchen = () => {
     return true;
   });
 
-  const pendingOrders = sortNewTickets(activeBranchFilteredOrders.filter((o) => isPending(o.status) && !isPreparing(o.status) && !isReady(o.status) && !isCompleted(o.status)));
-  const preparingOrders = sortPreparingQueue(activeBranchFilteredOrders.filter((o) => isPreparing(o.status)));
-  const readyOrders = sortReadyQueue(activeBranchFilteredOrders.filter((o) => isReady(o.status)));
-  const completedOrders = sortCompletedQueue(activeBranchFilteredOrders.filter((o) => isCompleted(o.status)));
+  const getLocalBusinessDateKey = (ord) => {
+    const raw = ord?.created_at || ord?.createdAt || ord?.placedAt || ord?.rawCreatedAt;
+    if (!raw) return null;
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return null;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
 
-  const hasAnyActiveTickets = (pendingOrders.length + preparingOrders.length + readyOrders.length + completedOrders.length) > 0;
+  const todayDateKey = (() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  })();
+
+  const overdueOrders = sortNewTickets(
+    activeBranchFilteredOrders.filter((o) => {
+      const k = getLocalBusinessDateKey(o);
+      return Boolean(k && k < todayDateKey);
+    })
+  );
+
+  const todaysOrders = activeBranchFilteredOrders.filter((o) => {
+    const k = getLocalBusinessDateKey(o);
+    return !k || k >= todayDateKey;
+  });
+
+  const pendingOrders = sortNewTickets(todaysOrders.filter((o) => isPending(o.status) && !isPreparing(o.status) && !isReady(o.status) && !isServing(o.status)));
+  const preparingOrders = sortPreparingQueue(todaysOrders.filter((o) => isPreparing(o.status)));
+  const readyOrders = sortReadyQueue(todaysOrders.filter((o) => isReady(o.status)));
+  const completedOrders = sortCompletedQueue(todaysOrders.filter((o) => isServing(o.status)));
+
+  const hasAnyActiveTickets = (overdueOrders.length + pendingOrders.length + preparingOrders.length + readyOrders.length + completedOrders.length) > 0;
 
   return (
     <AdminLayout>
       <div className="kitchen-queue-page pb-4" style={{ overflow: "visible" }}>
+        {/* Branch Accordions in All Branches Mode */}
+        {String(selectedBranch || 'ALL') === 'ALL' && branches.length > 1 && (
+          <div className="d-flex flex-column gap-2 mb-3">
+            {branches.map((b) => {
+              const count = activeBranchFilteredOrders.filter((o) => {
+                const ob = o.branch?.id ?? o.branch_id ?? o.branchId ?? o.branch;
+                return String(ob) === String(b.id);
+              }).length;
+              return (
+                <div
+                  key={b.id}
+                  className="card rounded-3 border shadow-2xs px-3 py-2 d-flex flex-row align-items-center justify-content-between"
+                  style={{ cursor: 'pointer', backgroundColor: '#FFFFFF' }}
+                  onClick={() => setSelectedBranch && setSelectedBranch(String(b.id))}
+                >
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="fw-bold text-dark small">{b.name}</span>
+                    <span className="badge bg-light text-secondary border">{count} tickets</span>
+                  </div>
+                  <span className="small text-secondary fw-semibold">Expand ▼</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {/* Header with Back Arrow and larger font */}
         <div className="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-3" ref={headerRef}>
           <div className="d-flex align-items-center gap-3">
@@ -590,6 +647,45 @@ export const Kitchen = () => {
           </div>
         ) : (
           <>
+            {/* Sticky Status Summary Cards (Desktop, Tablet, Mobile) */}
+            <div
+              className="kitchen-sticky-status-bar mb-3 py-2 px-1"
+              style={{
+                position: 'sticky',
+                top: 0,
+                zIndex: 20,
+                backgroundColor: 'var(--background-color, #F8FAFC)',
+              }}
+            >
+              <div className="row g-2">
+                {[
+                  { key: 'NEW', label: 'New Tickets', count: pendingOrders.length, bg: '#EF4444', color: '#FFFFFF' },
+                  { key: 'PREPARING', label: 'Preparing', count: preparingOrders.length, bg: '#F59E0B', color: '#1E293B' },
+                  { key: 'READY', label: 'Ready / Serving', count: readyOrders.length, bg: '#0EA5E9', color: '#FFFFFF' },
+                  { key: 'COMPLETED', label: 'Completed', count: completedOrders.length, bg: '#16A34A', color: '#FFFFFF' },
+                ].map((card) => (
+                  <div key={card.key} className="col-6 col-md-3">
+                    <button
+                      type="button"
+                      onClick={() => setActiveStageTab((prev) => (prev === card.key ? 'ALL' : card.key))}
+                      className="w-100 border-0 rounded-3 px-2 px-sm-3 py-2 d-flex align-items-center justify-content-between gap-1 fw-bold shadow-xs"
+                      style={{
+                        backgroundColor: card.bg,
+                        color: card.color,
+                        fontSize: '12px',
+                        outline: activeStageTab === card.key ? '2px solid #0F172A' : 'none',
+                      }}
+                    >
+                      <span className="text-truncate">{card.label}</span>
+                      <span className="badge bg-white bg-opacity-25 flex-shrink-0" style={{ color: card.color }}>
+                        {card.count}
+                      </span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             {/* Mobile Stage Selector Tabs (Visible only on < 768px) */}
             <div className="d-flex d-md-none gap-3 mb-3 overflow-x-auto pb-1.5" style={{ WebkitOverflowScrolling: 'touch' }}>
               <button
@@ -640,25 +736,79 @@ export const Kitchen = () => {
                 }`}
                 style={{ fontSize: '12px' }}
               >
-                Completed ({completedOrders.length})
+                Serving ({completedOrders.length})
               </button>
+            </div>
+
+            {overdueOrders.length > 0 && (
+              <div className="card border-warning rounded-4 shadow-xs bg-white mb-4 overflow-hidden" style={{ borderColor: '#F59E0B' }} data-testid="kitchen-overdue-section">
+                <div className="px-3 py-2.5 d-flex align-items-center justify-content-between flex-wrap gap-2 text-dark fw-bold" style={{ backgroundColor: '#FEF3C7', borderBottom: '1px solid #FDE68A' }}>
+                  <div className="d-flex align-items-center gap-2">
+                    <i className="bi bi-exclamation-triangle-fill text-warning"></i>
+                    <span style={{ fontSize: '14px' }}>Overdue Orders ({overdueOrders.length})</span>
+                  </div>
+                  <span className="badge rounded-pill bg-warning text-dark fw-bold" style={{ fontSize: '11px' }}>
+                    Previous-Day Unfinished Orders
+                  </span>
+                </div>
+                <div className="p-3 row g-3">
+                  {overdueOrders.map((ord) => {
+                    const itemsList = getTicketItems(ord);
+                    const isSelfService = isSelfServiceOrder(ord);
+                    const isTakeaway = isTakeawayOrder(ord);
+                    const nextTarget = isPending(ord.status) ? 'Preparing' : isPreparing(ord.status) ? 'Ready' : isReady(ord.status) ? 'Serving' : 'Completed';
+                    const nextLabel = isPending(ord.status) ? 'Accept & Cook' : isPreparing(ord.status) ? 'Mark Ready' : isReady(ord.status) ? 'Serve' : 'Complete';
+                    return (
+                      <div key={`overdue-${ord.id}`} className="col-12 col-md-6 col-xl-4">
+                        <div className="card border rounded-3 p-3 bg-white shadow-2xs h-100 text-start" style={{ borderColor: '#FCD34D' }}>
+                          <div className="d-flex align-items-start justify-content-between mb-2">
+                            <div>
+                              <span className="fw-bold text-dark fs-6">#{formatOrderDisplayNumber(ord, ord.id)}</span>
+                              <div className="text-muted small" style={{ fontSize: '11px' }}>
+                                Branch: {getBranchLabel(ord)} · {getLocalBusinessDateKey(ord)}
+                              </div>
+                            </div>
+                            <span className="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning fw-semibold" style={{ fontSize: '10.5px' }}>
+                              Overdue · {ord.status}
+                            </span>
+                          </div>
+                          <div className="mb-2">
+                            <span className="badge rounded-pill bg-light text-dark border fw-semibold" style={{ fontSize: '11px' }}>
+                              {isSelfService ? 'Self Service' : isTakeaway ? 'Takeaway' : `Dine-in · Table ${formatTableBadge(ord.table)}`}
+                            </span>
+                          </div>
+                          <div className="small text-secondary mb-3" style={{ fontSize: '12px' }}>
+                            {itemsList.map((it, idx) => (
+                              <div key={idx}>{it.quantity || 1}x {it.name || it.food_name || it.title || 'Dish'}</div>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            disabled={updatingId === ord.id}
+                            onClick={() => updateStatus(ord.id, nextTarget)}
+                            className="btn btn-sm btn-warning rounded-pill fw-bold mt-auto w-100"
+                            style={{ fontSize: '12px' }}
+                          >
+                            {updatingId === ord.id ? 'Updating...' : nextLabel}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="d-flex align-items-center justify-content-between mb-2">
+              <h6 className="fw-bold text-dark mb-0" style={{ fontSize: '14px' }}>Today's Orders</h6>
             </div>
 
             <div className="row g-3 align-items-stretch">
               {/* Column 1: New Tickets */}
-              <div className={`col-12 col-md-6 col-xl-3 flex-column ${activeStageTab === 'ALL' || activeStageTab === 'NEW' ? 'd-flex' : 'd-none d-md-flex'}`}>
+              <div className={`col-12 col-md-6 col-xl-3 flex-column ${activeStageTab === 'ALL' || activeStageTab === 'NEW' ? 'd-flex' : 'd-none'}`}>
               <div className="card border-0 rounded-0 shadow-xs overflow-hidden d-flex flex-column h-100 w-100" style={{ backgroundColor: '#F8FAFC', minHeight: '460px', height: '100%' }}>
-                {/* Solid Red Header Banner */}
-                <div 
-                  className="px-3 py-2.5 d-flex align-items-center justify-content-between text-white fw-bold shadow-2xs rounded-0"
-                  style={{ backgroundColor: '#EF4444' }}
-                >
-                  <div className="d-flex align-items-center gap-2">
-                    <i className="bi bi-receipt"></i>
-                    <span style={{ fontSize: '14px' }}>New Tickets ({pendingOrders.length})</span>
-                  </div>
-                  
-                </div>
+                {/* Color Accent Bar (Single heading set is in sticky status bar above) */}
+                <div style={{ height: '4px', backgroundColor: '#EF4444' }} />
 
                 <div className="p-2.5 d-flex flex-column gap-3 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
                   {pendingOrders.length === 0 ? (
@@ -775,19 +925,10 @@ export const Kitchen = () => {
             </div>
 
             {/* Column 2: Preparing */}
-            <div className={`col-12 col-md-6 col-xl-3 flex-column ${activeStageTab === 'ALL' || activeStageTab === 'PREPARING' ? 'd-flex' : 'd-none d-md-flex'}`}>
+            <div className={`col-12 col-md-6 col-xl-3 flex-column ${activeStageTab === 'ALL' || activeStageTab === 'PREPARING' ? 'd-flex' : 'd-none'}`}>
               <div className="card border-0 rounded-0 shadow-xs overflow-hidden d-flex flex-column h-100 w-100" style={{ backgroundColor: '#F8FAFC', minHeight: '460px', height: '100%' }}>
-                {/* Solid Orange Header Banner */}
-                <div 
-                  className="px-3 py-2.5 d-flex align-items-center justify-content-between text-white fw-bold shadow-2xs rounded-0"
-                  style={{ backgroundColor: '#F59E0B' }}
-                >
-                  <div className="d-flex align-items-center gap-2">
-                    <i className="bi bi-fire"></i>
-                    <span style={{ fontSize: '14px' }}>Preparing ({preparingOrders.length})</span>
-                  </div>
-                  
-                </div>
+                {/* Color Accent Bar (Single heading set is in sticky status bar above) */}
+                <div style={{ height: '4px', backgroundColor: '#F59E0B' }} />
 
                 <div className="p-2.5 d-flex flex-column gap-3 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
                   {preparingOrders.length === 0 ? (
@@ -903,19 +1044,10 @@ export const Kitchen = () => {
             </div>
 
             {/* Column 3: Ready / Serving */}
-            <div className={`col-12 col-md-6 col-xl-3 flex-column ${activeStageTab === 'ALL' || activeStageTab === 'READY' ? 'd-flex' : 'd-none d-md-flex'}`}>
+            <div className={`col-12 col-md-6 col-xl-3 flex-column ${activeStageTab === 'ALL' || activeStageTab === 'READY' ? 'd-flex' : 'd-none'}`}>
               <div className="card border-0 rounded-0 shadow-xs overflow-hidden d-flex flex-column h-100 w-100" style={{ backgroundColor: '#F8FAFC', minHeight: '460px', height: '100%' }}>
-                {/* Solid Cyan / Blue Header Banner */}
-                <div 
-                  className="px-3 py-2.5 d-flex align-items-center justify-content-between text-white fw-bold shadow-2xs rounded-0"
-                  style={{ backgroundColor: '#0284C7' }}
-                >
-                  <div className="d-flex align-items-center gap-2">
-                    <i className="bi bi-box-seam"></i>
-                    <span style={{ fontSize: '14px' }}>Ready / Serving ({readyOrders.length})</span>
-                  </div>
-                  
-                </div>
+                {/* Color Accent Bar (Single heading set is in sticky status bar above) */}
+                <div style={{ height: '4px', backgroundColor: '#0284C7' }} />
 
                 <div className="p-2.5 d-flex flex-column gap-3 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
                   {readyOrders.length === 0 ? (
@@ -1031,19 +1163,10 @@ export const Kitchen = () => {
             </div>
 
             {/* Column 4: Completed */}
-            <div className={`col-12 col-md-6 col-xl-3 flex-column ${activeStageTab === 'ALL' || activeStageTab === 'COMPLETED' ? 'd-flex' : 'd-none d-md-flex'}`}>
+            <div className={`col-12 col-md-6 col-xl-3 flex-column ${activeStageTab === 'ALL' || activeStageTab === 'COMPLETED' ? 'd-flex' : 'd-none'}`}>
               <div className="card border-0 rounded-0 shadow-xs overflow-hidden d-flex flex-column h-100 w-100" style={{ backgroundColor: '#F8FAFC', minHeight: '460px', height: '100%' }}>
-                {/* Solid Green Header Banner */}
-                <div 
-                  className="px-3 py-2.5 d-flex align-items-center justify-content-between text-white fw-bold shadow-2xs rounded-0"
-                  style={{ backgroundColor: '#16A34A' }}
-                >
-                  <div className="d-flex align-items-center gap-2">
-                    <i className="bi bi-check-circle"></i>
-                    <span style={{ fontSize: '14px' }}>Completed ({completedOrders.length})</span>
-                  </div>
-                  
-                </div>
+                {/* Color Accent Bar (Single heading set is in sticky status bar above) */}
+                <div style={{ height: '4px', backgroundColor: '#16A34A' }} />
 
                 <div className="p-2.5 d-flex flex-column gap-3 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
                   {completedOrders.length === 0 ? (
@@ -1070,7 +1193,7 @@ export const Kitchen = () => {
                               </div>
                             </div>
                             <span className="badge rounded-pill px-2.5 py-0.5 fw-semibold" style={{ backgroundColor: '#DCFCE7', color: '#16A34A', fontSize: '10.5px' }}>
-                              Completed
+                              Serving
                             </span>
                           </div>
 

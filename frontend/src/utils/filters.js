@@ -14,19 +14,10 @@ export const isDishOutOfStock = (dish) => {
   if (!dish) return false;
   if (dish.is_sold_out === true || dish.isSoldOut === true) return true;
   if (dish.is_orderable === false || dish.is_available === false) return true;
-  const status = String(dish.status || dish.stock_status || '');
-  if (status === 'Out of Stock' || status === 'OUT_OF_STOCK') return true;
-  if (dish.stock === undefined || dish.stock === null || dish.stock === '') return false;
-  const n = Number(dish.stock);
-  return Number.isFinite(n) && n <= 0;
+  return false;
 };
 
-export const dishStockLimit = (dish) => {
-  if (dish && typeof dish.stock === 'number' && Number.isFinite(dish.stock) && dish.stock >= 0) {
-    return dish.stock;
-  }
-  return 99;
-};
+export const dishStockLimit = () => 99;
 
 
 // Helper to calculate effective discount percentage

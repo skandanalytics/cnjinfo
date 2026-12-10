@@ -207,14 +207,19 @@ export const Users = () => {
       return;
     }
 
+    if (formData.role === 'SUPER_ADMIN' && !formData.email?.trim()) {
+      setFormError('Email is required for Super Admin accounts.');
+      return;
+    }
+
     const rawPhone = String(formData.phone || '').trim();
     let cleanPhone = '';
     if (rawPhone) {
-      cleanPhone = rawPhone.replace(/\D/g, '').slice(-10);
-      if (cleanPhone.length !== 10) {
-        setFormError('Enter a valid 10-digit phone number or leave blank.');
+      if (!/^[6-9]\d{9}$/.test(rawPhone)) {
+        setFormError('Enter a valid 10-digit Indian mobile number starting with 6-9, or leave blank.');
         return;
       }
+      cleanPhone = rawPhone;
     }
     if (formData.role === 'CASHIER' && !(formData.billAccess || '').split(',').filter(Boolean).length) {
       setFormError('Select at least one bill option for a cashier.');
@@ -341,7 +346,7 @@ export const Users = () => {
         backUrl="/admin/dashboard"
         actions={
           employees.length > 0 ? (
-            <div className="d-flex align-items-center gap-3 flex-wrap">
+            <div className="directory-toolbar">
               <SearchBar
                 placeholder="Search staff, ID, role..."
                 value={search}
@@ -357,15 +362,15 @@ export const Users = () => {
                   const row = branchEmployees.find((person) => String(person.id) === String(item?.id));
                   if (row) handleViewEmployee(row);
                 }}
-                style={{ width: '280px', height: '38px' }}
+                className="directory-search"
               />
 
-              {!actorBranchId && branches && branches.length > 0 && (
+              {!actorBranchId && branches && branches.length > 1 && (
                 <select
                   id="employee-branch-filter"
                   aria-label="Filter staff by branch"
-                  className="form-select form-select-sm rounded-pill fw-semibold border-light-subtle shadow-xs bg-light text-dark"
-                  style={{ width: 'auto', minWidth: '180px', height: '38px', paddingLeft: '16px', paddingRight: '28px', fontSize: '13px', cursor: 'pointer' }}
+                  className="form-select form-select-sm rounded-pill fw-semibold border-light-subtle shadow-xs bg-light text-dark directory-filter"
+                  style={{ paddingLeft: '16px', paddingRight: '28px', fontSize: '13px', cursor: 'pointer' }}
                   value={selectedBranch}
                   onChange={(e) => {
                     setSelectedBranch(e.target.value);
@@ -383,8 +388,8 @@ export const Users = () => {
               {!isSelectedBranchReadOnly && (
                 <button
                   id="add-employee-btn"
-                  className="btn btn-danger btn-sm rounded-pill px-3.5 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 shadow-sm text-nowrap"
-                  style={{ height: '38px', fontSize: '13px', backgroundColor: 'var(--primary-color, #C8102E)', borderColor: 'var(--primary-color, #C8102E)', color: '#FFFFFF' }}
+                  className="btn btn-danger btn-sm rounded-pill px-3.5 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 shadow-sm text-nowrap directory-action-btn"
+                  style={{ fontSize: '13px', backgroundColor: 'var(--primary-color, #C8102E)', borderColor: 'var(--primary-color, #C8102E)', color: '#FFFFFF' }}
                   onClick={handleOpenAddModal}
                 >
                   <FiPlus size={16} />
@@ -458,8 +463,9 @@ export const Users = () => {
                 icon="bi-people"
               />
             ) : (
-              <div className="table-responsive">
-                <table className="table table-hover align-middle mb-0">
+              <>
+                <div className="d-none d-lg-block table-responsive">
+                  <table className="table table-hover align-middle mb-0">
                   <thead>
                     <tr className="text-secondary small border-bottom" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
                       <th className="py-3">STAFF MEMBER</th>
@@ -577,7 +583,52 @@ export const Users = () => {
                     })}
                   </tbody>
                 </table>
-              </div>
+                </div>
+
+                <div className="d-lg-none d-flex flex-column gap-3">
+                  {filteredEmployees.map((u) => {
+                    const empId = u.employeeId || `EMP-${u.id}`;
+                    const initials = u.name ? u.name.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase() : 'E';
+                    const isInactive = u.status === 'INACTIVE' || u.status === 'SUSPENDED';
+                    return (
+                      <div key={`card-${u.id}`} className={`border rounded-3 p-3 bg-white shadow-2xs ${isInactive ? 'opacity-75' : ''}`}>
+                        <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                          <div className="d-flex align-items-center gap-2.5 min-w-0">
+                            <div
+                              className="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white flex-shrink-0"
+                              style={{ width: '36px', height: '36px', backgroundColor: u.role === 'admin' ? '#dc2626' : '#d97706', fontSize: '13px' }}
+                            >
+                              {initials}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="fw-bold text-dark text-truncate">{u.name}</div>
+                              <div className="text-muted small" style={{ fontSize: '11px' }}>{empId} · {displayJobTitle(u.designation) || 'Staff Member'}</div>
+                            </div>
+                          </div>
+                          {u.role === 'admin' && (
+                            <span className="badge bg-danger text-white rounded-pill px-2 py-0.5 fw-bold flex-shrink-0" style={{ fontSize: '10px' }}>
+                              Admin
+                            </span>
+                          )}
+                        </div>
+                        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
+                          <div className="small text-secondary" style={{ fontSize: '12px' }}>
+                            <div>{u.branch_name || 'All branches'} · {u.department || 'General'}</div>
+                            <div>{u.phone && !String(u.phone).startsWith('NOPHONE') ? u.phone : u.email || '—'}</div>
+                          </div>
+                          <div className="d-flex align-items-center gap-2">
+                            <button onClick={() => handleViewEmployee(u)} className="btn btn-sm btn-light rounded-circle text-primary p-0 d-inline-flex align-items-center justify-content-center border" style={{ width: '32px', height: '32px' }} title="View Full Details"><FiEye size={14} /></button>
+                            <button onClick={() => handleEditEmployee(u)} className="btn btn-sm btn-light rounded-circle text-dark p-0 d-inline-flex align-items-center justify-content-center border" style={{ width: '32px', height: '32px' }} title="Edit Staff Info"><FiEdit2 size={13} /></button>
+                            {u.role !== 'super_admin' && u.backendRole !== 'SUPER_ADMIN' && u.employeeId !== 'SKAND' && (u.role !== 'admin' || String(u.employeeId) !== String(currentUser?.employeeCode)) && (
+                              <button onClick={() => { setDeleteError(''); setPendingDelete(u); }} className="btn btn-sm btn-light rounded-circle text-danger p-0 d-inline-flex align-items-center justify-content-center border" style={{ width: '32px', height: '32px', backgroundColor: '#fef2f2' }} title="Delete / Remove"><FiTrash2 size={13} /></button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </div>
         </>

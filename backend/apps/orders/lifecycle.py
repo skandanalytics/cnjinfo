@@ -117,7 +117,17 @@ def _invoice_contact(order):
             pass
     elif not method:
         try:
-            if hasattr(order, "continuations") and order.continuations.exists():
+            prefetched = getattr(order, "_prefetched_objects_cache", {})
+            if "continuations" in prefetched:
+                conts = list(order.continuations.all())
+                sub_payments = []
+                for c in conts:
+                    sub_payments.extend(c.payments.all())
+                s_succ = [p for p in sub_payments if p.status == "SUCCESS"]
+                s_chosen = s_succ or sub_payments
+                if s_chosen:
+                    method = max(s_chosen, key=lambda p: p.id).get_method_display()
+            elif hasattr(order, "continuations") and order.continuations.exists():
                 from apps.payments.models import Payment
                 sub_payments = list(Payment.objects.filter(order__in=order.continuations.all()))
                 s_succ = [p for p in sub_payments if p.status == "SUCCESS"]
@@ -248,13 +258,24 @@ def serialize_order(order):
     combined_taxable_amount = order.taxable_amount
     combined_gst_amount = order.gst_amount
     combined_service_charge_amount = order.service_charge_amount
+    combined_takeaway_charge = order.takeaway_charge
+    combined_coupon_discount = order.coupon_discount_total
     has_continuations = False
 
+    session_orders = [order]
     if order.parent_order_id is None:
         try:
-            continuations_qs = order.continuations.exclude(status=Order.Status.CANCELLED).order_by("continuation_index", "id").prefetch_related("items")
+            prefetched = getattr(order, "_prefetched_objects_cache", {})
+            if "continuations" in prefetched:
+                continuations_qs = sorted(
+                    (c for c in order.continuations.all() if c.status != Order.Status.CANCELLED),
+                    key=lambda c: (c.continuation_index, c.id),
+                )
+            else:
+                continuations_qs = list(order.continuations.exclude(status=Order.Status.CANCELLED).order_by("continuation_index", "id").prefetch_related("items"))
             for cont in continuations_qs:
                 has_continuations = True
+                session_orders.append(cont)
                 c_items = []
                 for i in cont.items.all():
                     food_obj = safe_rel(i, "food")
@@ -276,6 +297,8 @@ def serialize_order(order):
                 combined_taxable_amount += cont.taxable_amount
                 combined_gst_amount += cont.gst_amount
                 combined_service_charge_amount += cont.service_charge_amount
+                combined_takeaway_charge += cont.takeaway_charge
+                combined_coupon_discount += cont.coupon_discount_total
                 continuations_data.append({
                     "id": cont.id,
                     "order_number": cont.order_number,
@@ -283,7 +306,7 @@ def serialize_order(order):
                     "status": cont.status,
                     "payment_status": cont.payment_status,
                     "total_amount": str(cont.total_amount),
-                    "items_count": cont.items.count(),
+                    "items_count": len(cont.items.all()),
                     "created_at": cont.created_at,
                 })
         except Exception:
@@ -291,9 +314,29 @@ def serialize_order(order):
 
     redemptions = []
     try:
-        redemptions = list(order.coupon_redemptions.select_related("coupon").all())
-        if not redemptions and safe_parent:
-            redemptions = list(safe_parent.coupon_redemptions.select_related("coupon").all())
+        from apps.coupons.models import CouponRedemption
+        if order.parent_order_id is None and len(session_orders) > 1:
+            if all("coupon_redemptions" in getattr(o, "_prefetched_objects_cache", {}) for o in session_orders):
+                redemptions = sorted(
+                    (r for o in session_orders for r in o.coupon_redemptions.all()),
+                    key=lambda r: (r.created_at, r.id),
+                )
+            else:
+                redemptions = list(
+                    CouponRedemption.objects.filter(order__in=session_orders)
+                    .select_related("coupon")
+                    .order_by("created_at", "id")
+                )
+        else:
+            if "coupon_redemptions" in getattr(order, "_prefetched_objects_cache", {}):
+                redemptions = list(order.coupon_redemptions.all())
+            else:
+                redemptions = list(order.coupon_redemptions.select_related("coupon").all())
+            if not redemptions and safe_parent:
+                if "coupon_redemptions" in getattr(safe_parent, "_prefetched_objects_cache", {}):
+                    redemptions = list(safe_parent.coupon_redemptions.all())
+                else:
+                    redemptions = list(safe_parent.coupon_redemptions.select_related("coupon").all())
     except Exception:
         redemptions = []
 
@@ -343,6 +386,8 @@ def serialize_order(order):
         "combined_taxable_amount": str(combined_taxable_amount),
         "combined_gst_amount": str(combined_gst_amount),
         "combined_service_charge_amount": str(combined_service_charge_amount),
+        "combined_takeaway_charge": str(combined_takeaway_charge),
+        "combined_coupon_discount_total": str(combined_coupon_discount),
         "coupon_code": applied_coupon_code,
         "coupon_codes": applied_coupon_codes,
         "applied_coupons": applied_coupons_data,
@@ -368,6 +413,8 @@ def serialize_order(order):
         "customer_phone": contact_data.get("customer_phone", ""),
         "customer_name": contact_data.get("customer_name", ""),
         "is_guest_order": bool(getattr(order, "guest_token", None) and not order.customer_id),
+        "source": order.source,
+        "is_qr_order": bool(getattr(order, "is_qr_order", False)),
         "placed_by": order.placed_by_id or (getattr(safe_placed_by, "id", None) if safe_placed_by else None),
         "placed_by_name": order.placed_by_name or (getattr(safe_placed_by, "name", None) if safe_placed_by else None),
         "items": items, "history": history,
@@ -424,8 +471,8 @@ def is_continuation_eligible(order):
         if not root or not root.pk:
             return False
 
-        # 1. Order type must be DINE_IN
-        if root.order_type != Order.Type.DINE_IN or order.order_type != Order.Type.DINE_IN:
+        # 1. Order type must be DINE_IN or TAKEAWAY
+        if root.order_type not in (Order.Type.DINE_IN, Order.Type.TAKEAWAY) or order.order_type not in (Order.Type.DINE_IN, Order.Type.TAKEAWAY):
             return False
 
         # 2. Session Active (not CANCELLED, not COMPLETED)
@@ -470,7 +517,7 @@ def is_continuation_eligible(order):
 
 
 @transaction.atomic
-def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_enabled=True, parent_order_id=None, customer_phone="", customer_name="", guest_token=None):
+def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_enabled=True, parent_order_id=None, customer_phone="", customer_name="", guest_token=None, is_qr_order=False):
     # pyrefly: ignore[missing-import]
     from apps.accounts.permissions import get_active_employee
     # pyrefly: ignore[missing-import]
@@ -516,26 +563,35 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
                     raise OrderError("This dining session has ended and cannot be continued.", "continuation_closed", 400)
                 parent_order = None
                 continuation_idx = 0
-            elif parent_order.branch_id != branch.id or parent_order.order_type != Order.Type.DINE_IN:
+            elif parent_order.branch_id != branch.id or parent_order.order_type not in (Order.Type.DINE_IN, Order.Type.TAKEAWAY):
                 parent_order = None
                 continuation_idx = 0
             else:
                 parent_order = root
                 last_idx = Order.objects.filter(parent_order=parent_order).aggregate(models.Max('continuation_index'))['continuation_index__max'] or 0
                 continuation_idx = last_idx + 1
-                if parent_order.table_id and cart.table_id != parent_order.table_id:
+                if cart.order_type == Order.Type.DINE_IN and parent_order.table_id and cart.table_id != parent_order.table_id:
                     cart.table = parent_order.table
                     cart.save(update_fields=['table'])
 
-    if cart.order_type in (Order.Type.TAKEAWAY, "SELF_SERVICE", getattr(Order.Type, "SELF_SERVICE", "SELF_SERVICE")):
+    if cart.order_type in ("SELF_SERVICE", getattr(Order.Type, "SELF_SERVICE", "SELF_SERVICE")):
         if parent_order:
-            raise OrderError("Continuation orders must be Dine-In.", "invalid_order_type", 400)
+            raise OrderError("Self Service orders cannot be continuations.", "invalid_order_type", 400)
         # pyrefly: ignore[missing-import]
         from apps.carts.services import _branch_has_orderable_food
         if not _branch_has_orderable_food(branch):
             raise OrderError("Ordering is unavailable because no dishes are currently available.",
                              "no_dishes", 409)
+    elif cart.order_type == Order.Type.TAKEAWAY:
+        if parent_order and parent_order.order_type not in (Order.Type.DINE_IN, Order.Type.TAKEAWAY):
+            raise OrderError("Only Dine-In or Takeaway orders can be continued as Takeaway.", "invalid_order_type", 400)
+        from apps.carts.services import _branch_has_orderable_food
+        if not _branch_has_orderable_food(branch):
+            raise OrderError("Ordering is unavailable because no dishes are currently available.",
+                             "no_dishes", 409)
     elif cart.order_type == Order.Type.DINE_IN:
+        if parent_order and parent_order.order_type != Order.Type.DINE_IN:
+            raise OrderError("A Takeaway order can only be continued as Takeaway.", "invalid_order_type", 400)
         if cart.table_id is None and parent_order and parent_order.table_id:
             cart.table = parent_order.table
             cart.save(update_fields=['table'])
@@ -609,18 +665,30 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
     elif not assisted and parent_order and parent_order.guest_token:
         order_guest_hash = parent_order.guest_token
 
+    resolved_table = None if cart.order_type != Order.Type.DINE_IN else (cart.table or (parent_order.table if parent_order else None))
+    resolved_table_label = (
+        f"{resolved_table.table_number}" if resolved_table else
+        ("Self Service" if cart.order_type == "SELF_SERVICE" else "Takeaway")
+    )
+
+    if not parent_order:
+        from apps.branches.models import Branch
+        # Acquire X-lock on Branch row BEFORE inserting into orders to avoid InnoDB FK S->X deadlock.
+        Branch.objects.select_for_update().get(pk=branch.pk)
+
     order = Order(
         order_number=f"TMP{uuid4().hex[:12]}",
         branch=branch, branch_name=branch.name,
         customer=order_customer, customer_phone=order_customer_phone,
         guest_token=order_guest_hash,
-        table=cart.table or (parent_order.table if parent_order else None),
-        table_label=(f"{cart.table.table_number}" if cart.table_id else ("Self Service" if cart.order_type == "SELF_SERVICE" else (parent_order.table_label if parent_order else "Takeaway"))),
+        table=resolved_table,
+        table_label=resolved_table_label,
         order_type=cart.order_type,
         parent_order=parent_order,
         continuation_index=continuation_idx,
-        display_order_number=f"{parent_order.display_number}-{continuation_idx}" if parent_order else "",
+        display_order_number=f"{parent_order.display_number}.{continuation_idx}" if parent_order else "",
         source=Order.Source.EMPLOYEE if assisted else Order.Source.CUSTOMER,
+        is_qr_order=(bool(parent_order.is_qr_order) if parent_order else (False if assisted else bool(is_qr_order))),
         placed_by=user if assisted else None, placed_by_name=(user.name or user.phone) if assisted else "",
         status=Order.Status.PENDING,
         # COUNTER/CASH stays UNPAID until staff records it. Online stays PENDING here; the Payment row is
@@ -651,6 +719,7 @@ def create_from_cart(user, branch, idempotency_key, payment_method, service_tax_
         today_end = today_start + timedelta(days=1)
         last_root = (
             Order.objects.filter(
+                branch=branch,
                 parent_order__isnull=True,
                 created_at__gte=today_start,
                 created_at__lt=today_end,
@@ -760,14 +829,16 @@ def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=
                     raise OrderError("This dining session has ended and cannot be continued.", "continuation_closed", 400)
                 parent_order = None
                 continuation_idx = 0
-            elif table_id and parent_order.table_id and parent_order.table_id != table_id:
+            elif order_type == Order.Type.DINE_IN and table_id and parent_order.table_id and parent_order.table_id != table_id:
                 parent_order = None
                 continuation_idx = 0
+            elif parent_order.order_type == Order.Type.TAKEAWAY and order_type == Order.Type.DINE_IN:
+                raise OrderError("A Takeaway order can only be continued as Takeaway.", "invalid_order_type", 400)
             else:
                 parent_order = root
                 last_idx = Order.objects.filter(parent_order=parent_order).aggregate(models.Max('continuation_index'))['continuation_index__max'] or 0
                 continuation_idx = last_idx + 1
-                if not table_id and parent_order.table_id:
+                if order_type == Order.Type.DINE_IN and not table_id and parent_order.table_id:
                     table_id = parent_order.table_id
 
     table = None
@@ -807,7 +878,7 @@ def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=
     elif order_type in (Order.Type.SELF_SERVICE, "SELF_SERVICE", getattr(Order.Type, "SELF_SERVICE", "SELF_SERVICE")):
         order_type = "SELF_SERVICE"
         if parent_order:
-            raise OrderError("Continuation orders must be Dine-In.", "invalid_order_type", 400)
+            raise OrderError("Self Service orders cannot be continuations.", "invalid_order_type", 400)
         resolved_branch_id = branch_id or (emp.branch_id if emp else None)
         if not resolved_branch_id:
             first_b = Branch.objects.filter(is_active=True).first()
@@ -818,14 +889,19 @@ def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=
     else:
         order_type = Order.Type.TAKEAWAY
         if parent_order:
-            raise OrderError("Continuation orders must be Dine-In.", "invalid_order_type", 400)
-        resolved_branch_id = branch_id or (emp.branch_id if emp else None)
-        if not resolved_branch_id:
-            first_b = Branch.objects.filter(is_active=True).first()
-            resolved_branch_id = first_b.id if first_b else None
-        branch = Branch.objects.filter(pk=resolved_branch_id, is_active=True).first()
-        if branch is None or not can_access_branch(staff_user, branch.id):
-            raise OrderError("Branch not found or unauthorized.", "not_found", 404)
+            if parent_order.order_type not in (Order.Type.DINE_IN, Order.Type.TAKEAWAY):
+                raise OrderError("Only Dine-In or Takeaway orders can be continued as Takeaway.", "invalid_order_type", 400)
+            branch = parent_order.branch
+            if branch is None or not can_access_branch(staff_user, branch.id):
+                raise OrderError("Branch not found or unauthorized.", "not_found", 404)
+        else:
+            resolved_branch_id = branch_id or (emp.branch_id if emp else None)
+            if not resolved_branch_id:
+                first_b = Branch.objects.filter(is_active=True).first()
+                resolved_branch_id = first_b.id if first_b else None
+            branch = Branch.objects.filter(pk=resolved_branch_id, is_active=True).first()
+            if branch is None or not can_access_branch(staff_user, branch.id):
+                raise OrderError("Branch not found or unauthorized.", "not_found", 404)
 
     # Customer lookup/association
     if parent_order:
@@ -914,6 +990,21 @@ def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=
     except PricingError as exc:
         raise OrderError("; ".join(e["detail"] for e in exc.errors), "cart_invalid", 409)
 
+    if parent_order and effective_cust_phone:
+        existing_parent_phone = str(parent_order.customer_phone or "").strip()
+        if not existing_parent_phone or existing_parent_phone.upper().startswith("NOPHONE"):
+            parent_updates = ["customer_phone"]
+            parent_order.customer_phone = effective_cust_phone
+            if parent_order.customer_id is None and customer is not None:
+                parent_order.customer = customer
+                parent_updates.append("customer")
+            parent_order.save(update_fields=parent_updates)
+
+    if not parent_order:
+        from apps.branches.models import Branch
+        # Acquire X-lock on Branch row BEFORE inserting into orders to avoid InnoDB FK S->X deadlock.
+        Branch.objects.select_for_update().get(pk=branch.pk)
+
     order = Order(
         order_number=f"TMP{uuid4().hex[:12]}",
         branch=branch,
@@ -925,8 +1016,9 @@ def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=
         order_type=order_type,
         parent_order=parent_order,
         continuation_index=continuation_idx,
-        display_order_number=f"{parent_order.display_number}-{continuation_idx}" if parent_order else "",
+        display_order_number=f"{parent_order.display_number}.{continuation_idx}" if parent_order else "",
         source=Order.Source.EMPLOYEE,
+        is_qr_order=False,
         placed_by=staff_user,
         placed_by_name=staff_user.name or staff_user.phone,
         status=Order.Status.PENDING,
@@ -951,6 +1043,7 @@ def create_assisted(staff_user, table_id, item_rows, idempotency_key, branch_id=
         today_end = today_start + timedelta(days=1)
         last_root = (
             Order.objects.filter(
+                branch=branch,
                 parent_order__isnull=True,
                 created_at__gte=today_start,
                 created_at__lt=today_end,
@@ -1153,7 +1246,11 @@ def change_status(order_id, new_status, actor, reason=""):
     if new_status == Order.Status.CANCELLED:
         order.cancel_reason = reason.strip()
         restore_for_order(order)
-    if new_status == Order.Status.COMPLETED or (order.order_type == Order.Type.TAKEAWAY and new_status == Order.Status.SERVED):
+    is_session_completion = (
+        new_status == Order.Status.COMPLETED
+        or (order.parent_order_id is None and order.order_type == Order.Type.TAKEAWAY and new_status == Order.Status.SERVED)
+    )
+    if is_session_completion:
         # Check if any continuation suborder is still in progress (PENDING or PREPARING)
         root = order.parent_order if order.parent_order_id else order
         active_suborders = root.continuations.filter(status__in=[Order.Status.PENDING, Order.Status.PREPARING]).exclude(pk=order.pk)

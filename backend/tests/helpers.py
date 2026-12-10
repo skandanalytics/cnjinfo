@@ -26,8 +26,8 @@ def client_for(code, password=PW):
     c = APIClient()
     emp = Employee.objects.filter(employee_code=code).first()
     if emp and emp.user:
-        from rest_framework_simplejwt.tokens import RefreshToken
-        token = str(RefreshToken.for_user(emp.user).access_token)
+        from apps.accounts.services import issue_tokens
+        token = issue_tokens(emp.user)["access"]
         c.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         return c
     r = c.post("/api/auth/staff/login/", {"employee_code": code, "password": password}, format="json")

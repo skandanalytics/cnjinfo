@@ -31,8 +31,8 @@ export function formatOrderDisplayNumber(order, fallbackId = '') {
     fallbackId ||
     '';
   let str = stripFdPrefix(displayNo);
-  if (str.includes('.') && (order.parent_order_id || Number(order.continuation_index) > 0 || order.isSubOrder)) {
-    str = str.replace('.', '-');
+  if (str.includes('-') && (order.parent_order_id || Number(order.continuation_index) > 0 || order.isSubOrder)) {
+    str = str.replace('-', '.');
   }
   return str;
 }
@@ -236,6 +236,57 @@ export function consolidateCustomerOrders(rawList) {
   });
 
   return result;
+}
+
+/**
+ * Returns customer orders (both parents and child sub-orders) without duplicate parent entries,
+ * ordered chronologically by session (newest session first, with each parent followed by its sub-orders 3, 3.1, 3.2).
+ */
+export function sortCustomerOrdersWithSuborders(rawList) {
+  if (!Array.isArray(rawList) || rawList.length === 0) return [];
+
+  const seenIds = new Set();
+  const deduped = [];
+  for (const ord of rawList) {
+    if (!ord || ord.id == null) continue;
+    const key = String(ord.id);
+    if (seenIds.has(key)) continue;
+    seenIds.add(key);
+    deduped.push(ord);
+  }
+
+  const rootOrderMap = new Map();
+  for (const ord of deduped) {
+    const isChild = Boolean(ord.parent_order_id || ord.parent_order);
+    if (!isChild) {
+      rootOrderMap.set(String(ord.id), ord);
+    }
+  }
+
+  const rootKeyOf = (ord) => String(
+    ord.parent_order_id ||
+    (typeof ord.parent_order === 'object' ? ord.parent_order?.id : ord.parent_order) ||
+    ord.id
+  );
+
+  deduped.sort((a, b) => {
+    const rootKeyA = rootKeyOf(a);
+    const rootKeyB = rootKeyOf(b);
+    if (rootKeyA !== rootKeyB) {
+      const rootA = rootOrderMap.get(rootKeyA) || a;
+      const rootB = rootOrderMap.get(rootKeyB) || b;
+      const timeA = Number(rootA.placedAt || rootA.rawCreatedAt) || (rootA.created_at ? new Date(rootA.created_at).getTime() : 0) || 0;
+      const timeB = Number(rootB.placedAt || rootB.rawCreatedAt) || (rootB.created_at ? new Date(rootB.created_at).getTime() : 0) || 0;
+      if (timeA && timeB && timeA !== timeB) return timeB - timeA;
+      return (Number(rootB.id) || 0) - (Number(rootA.id) || 0);
+    }
+    const idxA = Number(a.continuation_index || 0);
+    const idxB = Number(b.continuation_index || 0);
+    if (idxA !== idxB) return idxA - idxB;
+    return (Number(a.id) || 0) - (Number(b.id) || 0);
+  });
+
+  return deduped;
 }
 
 export default formatOrderDisplayNumber;

@@ -11,7 +11,7 @@ from rest_framework import status
 from rest_framework.exceptions import APIException
 
 from .models import OTPRequest
-from .sms import get_provider
+from .sms import SmsDeliveryError, get_provider
 
 
 class OTPError(APIException):
@@ -53,9 +53,17 @@ def send_otp(phone, ip=None):
 
     provider = get_provider()  # raises ImproperlyConfigured if misconfigured (never silently bypasses)
     code = "".join(str(secrets.randbelow(10)) for _ in range(settings.OTP_LENGTH))
-    OTPRequest.objects.create(phone=phone, code_hash=_hash(phone, code), ip_address=ip,
-                              expires_at=now + timedelta(seconds=settings.OTP_TTL_SECONDS))
-    provider.send_otp(phone, code)
+    otp_req = OTPRequest.objects.create(
+        phone=phone,
+        code_hash=_hash(phone, code),
+        ip_address=ip,
+        expires_at=now + timedelta(seconds=settings.OTP_TTL_SECONDS),
+    )
+    try:
+        provider.send_otp(phone, code)
+    except SmsDeliveryError as exc:
+        otp_req.delete()
+        raise OTPError(str(exc), "otp_delivery_failed", status.HTTP_503_SERVICE_UNAVAILABLE) from exc
     return code
 
 

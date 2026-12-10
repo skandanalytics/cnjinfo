@@ -32,9 +32,7 @@ export const FoodCard = ({ food }) => {
 
   const discountLabel = calculatedPct > 0 ? `${calculatedPct}% OFF` : `OFFER AVAILABLE`;
 
-  const isOutOfStock = food.is_orderable === false || food.is_available === false
-    || food.status === 'Out of Stock' || food.status === 'OUT_OF_STOCK'
-    || (food.stock !== undefined && food.stock !== null && food.stock !== '' && Number(food.stock) <= 0);
+  const isOutOfStock = food.is_orderable === false || food.is_available === false || food.is_sold_out === true;
 
   const handleCardClick = () => {
     navigate(`/food/${food.id}`);
@@ -70,14 +68,14 @@ export const FoodCard = ({ food }) => {
           }}
         />
 
-        {/* OUT OF STOCK Badge Overlay */}
+        {/* NOT AVAILABLE Badge Overlay */}
         {isOutOfStock && (
           <div className="position-absolute top-50 start-50 translate-middle text-center w-100 px-2 z-3">
             <span className="badge bg-dark text-white fw-bold px-3 py-1.5 shadow-sm rounded-pill border border-secondary d-inline-block mb-1" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>
-              OUT OF STOCK
+              NOT AVAILABLE
             </span>
             <div className="small text-white fw-semibold" style={{ fontSize: '10.5px', textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}>
-              Will be available soon
+              {food.category_available_from_display ? `Available from: ${food.category_available_from_display}` : 'Currently unavailable'}
             </div>
           </div>
         )}
@@ -128,7 +126,7 @@ export const FoodCard = ({ food }) => {
                 className="btn btn-secondary btn-sm rounded-pill px-3 fw-bold opacity-75"
                 style={{ cursor: 'not-allowed', fontSize: '11px' }}
               >
-                Out of Stock
+                NOT AVAILABLE
               </button>
               <div className="text-muted small mt-0.5" style={{ fontSize: '9px' }}>
                 Will be available soon

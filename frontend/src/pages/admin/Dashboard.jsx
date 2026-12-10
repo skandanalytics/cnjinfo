@@ -12,12 +12,14 @@ import { analyticsService } from '../../services/analyticsService';
 import { dashboardService } from '../../services/dashboardService';
 import { restaurantService } from '../../services/restaurantService';
 import { useBranch } from '../../context/BranchContext';
+import { useEntitlements } from '../../context/TenantEntitlementContext';
 import { FiTrendingUp, FiShoppingBag, FiLayers, FiAlertCircle, FiCalendar } from 'react-icons/fi';
 import formatCurrency from '../../utils/formatCurrency';
 
 export const Dashboard = () => {
   const navigate = useNavigate();
   const { selectedBranch, setSelectedBranch, isSuperAdmin } = useBranch();
+  const { isFeatureEnabled } = useEntitlements();
   const [summary, setSummary] = useState(null);
   const [revenue, setRevenue] = useState([]);
   const [activities, setActivities] = useState([]);
@@ -320,36 +322,42 @@ export const Dashboard = () => {
             value={formatCurrency(summary?.totalRevenue ?? revenueDetails?.revenueAmount ?? 0)}
             icon={FiTrendingUp}
             color="success"
-            onClick={() => navigate('/admin/orders')}
+            onClick={() => isFeatureEnabled('core.orders') && navigate('/admin/orders')}
           />
         </div>
-        <div className="col-12 col-sm-6 col-lg-3">
-          <StatCard
-            title="Pending Orders"
-            value={summary?.pendingOrders ?? 0}
-            icon={FiAlertCircle}
-            color="danger"
-            onClick={() => navigate('/admin/orders?status=Pending')}
-          />
-        </div>
-        <div className="col-12 col-sm-6 col-lg-3">
-          <StatCard
-            title="Orders Preparing"
-            value={summary?.preparingOrders ?? 0}
-            icon={FiShoppingBag}
-            color="warning"
-            onClick={() => navigate('/admin/orders?status=Preparing')}
-          />
-        </div>
-        <div className="col-12 col-sm-6 col-lg-3">
-          <StatCard
-            title="Available Tables"
-            value={summary?.availableTables ?? 0}
-            icon={FiLayers}
-            color="info"
-            onClick={() => navigate('/admin/tables')}
-          />
-        </div>
+        {isFeatureEnabled('core.orders') && (
+          <>
+            <div className="col-12 col-sm-6 col-lg-3">
+              <StatCard
+                title="Pending Orders"
+                value={summary?.pendingOrders ?? 0}
+                icon={FiAlertCircle}
+                color="danger"
+                onClick={() => navigate('/admin/orders?status=Pending')}
+              />
+            </div>
+            <div className="col-12 col-sm-6 col-lg-3">
+              <StatCard
+                title="Orders Preparing"
+                value={summary?.preparingOrders ?? 0}
+                icon={FiShoppingBag}
+                color="warning"
+                onClick={() => navigate('/admin/orders?status=Preparing')}
+              />
+            </div>
+          </>
+        )}
+        {isFeatureEnabled('core.tables') && (
+          <div className="col-12 col-sm-6 col-lg-3">
+            <StatCard
+              title="Available Tables"
+              value={summary?.availableTables ?? 0}
+              icon={FiLayers}
+              color="info"
+              onClick={() => navigate('/admin/tables')}
+            />
+          </div>
+        )}
       </div>
 
       {/* Row 2: Recent Operations & Top Selling Items */}
@@ -364,17 +372,19 @@ export const Dashboard = () => {
 
       {/* Row 3: Revenue Graph & Business Details (Graph positioned below Recent Activities) */}
       <div className="row g-4 mb-4">
-        <div className="col-12 col-lg-8">
-          <RevenueChart
-            data={revenue}
-            period={selectedPeriod}
-            onPeriodChange={setSelectedPeriod}
-            totalRevenue={revenueDetails?.revenueAmount}
-            percentageChange={revenueDetails?.percentageChange}
-            comparison={revenueDetails?.comparison}
-          />
-        </div>
-        <div className="col-12 col-lg-4">
+        {isFeatureEnabled('report.analytics') && (
+          <div className="col-12 col-lg-8">
+            <RevenueChart
+              data={revenue}
+              period={selectedPeriod}
+              onPeriodChange={setSelectedPeriod}
+              totalRevenue={revenueDetails?.revenueAmount}
+              percentageChange={revenueDetails?.percentageChange}
+              comparison={revenueDetails?.comparison}
+            />
+          </div>
+        )}
+        <div className={isFeatureEnabled('report.analytics') ? 'col-12 col-lg-4' : 'col-12'}>
           <BusinessData data={businessStats} />
         </div>
       </div>

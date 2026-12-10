@@ -96,23 +96,6 @@ export const mockCoupons = [
     description: "Flat ₹50 OFF on orders above ₹500"
   },
   {
-    id: 2,
-    code: "WELCOME100",
-    discount: 100,
-    discount_value: 100,
-    type: "fixed",
-    discount_type: "FIXED",
-    minOrderValue: 500,
-    minimum_order_amount: 500,
-    expiryDate: "2035-12-31",
-    status: "Active",
-    autoApply: true,
-    auto_apply: true,
-    isFirstTimeOffer: true,
-    is_first_time_auto: true,
-    description: "Flat ₹100 OFF on orders above ₹500 for first-time customers"
-  },
-  {
     id: 3,
     code: "SUPER20",
     discount: 20,
@@ -159,7 +142,7 @@ let couponInFlight = null;
 export const couponService = {
   getCoupons: async (branchIdOverride = null, forceRefresh = false) => {
     const { isStaffScreen, listCoupons } = await import('./adminApi');
-    if (isStaffScreen()) return listCoupons(branchIdOverride);
+    if (isStaffScreen()) return listCoupons(branchIdOverride, { force: forceRefresh });
     const { resolveAuthoritativeBranch } = await import('./branchResolution');
     const branchId = branchIdOverride || await resolveAuthoritativeBranch();
     if (!branchId) return [];
@@ -344,10 +327,10 @@ export const couponService = {
     }
   },
 
-  toggleStatus: async (id, code, currentStatus) => {
+  toggleStatus: async (id, code, currentStatus, branchIdOverride = null) => {
     const { isStaffScreen, toggleCoupon, explain } = await import('./adminApi');
     if (isStaffScreen()) {
-      try { return await toggleCoupon(id, currentStatus); } catch (err) { throw new Error(explain(err)); }
+      try { return await toggleCoupon(id, currentStatus, branchIdOverride); } catch (err) { throw new Error(explain(err)); }
     }
     const newStatus = currentStatus === 'Active' ? 'Inactive' : 'Active';
     try {
@@ -372,17 +355,17 @@ export const couponService = {
     return updated;
   },
 
-  deleteCoupon: async (id, code) => {
+  deleteCoupon: async (id, code, branchIdOverride = null) => {
     const { isStaffScreen, deleteCoupon, listCoupons, explain } = await import('./adminApi');
     if (isStaffScreen()) {
       try {
         let targetId = id;
         if (!targetId || isNaN(Number(targetId))) {
-          const allCoupons = await listCoupons();
+          const allCoupons = await listCoupons(branchIdOverride);
           const found = allCoupons.find(c => String(c.code).toUpperCase() === String(code).toUpperCase());
           if (found && found.id) targetId = found.id;
         }
-        return await deleteCoupon(targetId);
+        return await deleteCoupon(targetId, branchIdOverride);
       } catch (err) {
         throw new Error(explain(err));
       }

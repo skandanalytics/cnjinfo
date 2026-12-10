@@ -4,6 +4,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { AppContext } from '../../context/AppContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useBranch } from '../../context/BranchContext';
+import { useEntitlements } from '../../context/TenantEntitlementContext';
 import { 
   FiGrid, FiShoppingBag, FiLayers, FiSliders, FiUsers, FiCpu, FiTag, FiBookOpen, FiMapPin, FiMonitor, FiX, FiLogOut
 } from 'react-icons/fi';
@@ -11,21 +12,12 @@ import {
 export const Sidebar = () => {
   const { sidebarCollapsed, mobileDrawerOpen, closeMobileDrawer } = useContext(AppContext);
   const { user, logout } = useAuth();
-  const { selectedBranch, branches, isSuperAdmin, primaryBranch } = useBranch();
+  const { selectedBranch, branches, isSuperAdmin, primaryBranch, workingBranchName } = useBranch();
+  const { isFeatureEnabled } = useEntitlements();
   const navigate = useNavigate();
   const isEmployee = user?.role === 'employee';
 
-  const activeBranchName = useMemo(() => {
-    if (!isSuperAdmin && user?.branchId) {
-      const match = (branches || []).find(b => String(b.id) === String(user.branchId));
-      return user.branchName || match?.name || 'Assigned Branch';
-    }
-    if (!selectedBranch || selectedBranch === 'ALL') {
-      return 'All Branches';
-    }
-    const match = (branches || []).find(b => String(b.id) === String(selectedBranch));
-    return match?.name || primaryBranch?.name || `Branch #${selectedBranch}`;
-  }, [selectedBranch, branches, isSuperAdmin, user?.branchId, user?.branchName, primaryBranch]);
+  const activeBranchName = workingBranchName;
 
   const [isMobile, setIsMobile] = React.useState(() => typeof window !== 'undefined' ? window.innerWidth < 992 : false);
   React.useEffect(() => {
@@ -147,37 +139,47 @@ export const Sidebar = () => {
 
         {/* Nav List */}
         <ul className="list-unstyled flex-grow-1 py-3 px-2 mb-0 d-flex flex-column gap-1 overflow-auto">
-          <li>
-            <NavLink to={isEmployee ? "/employee/dashboard" : "/admin/dashboard"} end className="sidebar-link" onClick={handleLinkClick}>
-              <FiGrid size={18} className="flex-shrink-0" />
-              {(!sidebarCollapsed || mobileDrawerOpen) && <span>Dashboard</span>}
-            </NavLink>
-          </li>
-          <li>
-            <NavLink to={isEmployee ? "/employee/pos" : "/admin/pos"} className="sidebar-link" onClick={handleLinkClick}>
-              <TakeOrderIcon size={18} className="flex-shrink-0" />
-              {(!sidebarCollapsed || mobileDrawerOpen) && <span>Take Order</span>}
-            </NavLink>
-          </li>
-          <li>
-            <NavLink to={isEmployee ? "/employee/orders" : "/admin/orders"} className="sidebar-link" onClick={handleLinkClick}>
-              <FiShoppingBag size={18} className="flex-shrink-0" />
-              {(!sidebarCollapsed || mobileDrawerOpen) && <span>Orders</span>}
-            </NavLink>
-          </li>
-          <li>
-            <NavLink to={isEmployee ? "/employee/tables" : "/admin/tables"} className="sidebar-link" onClick={handleLinkClick}>
-              <FiLayers size={18} className="flex-shrink-0" />
-              {(!sidebarCollapsed || mobileDrawerOpen) && <span>Tables</span>}
-            </NavLink>
-          </li>
-          <li>
-            <NavLink to={isEmployee ? "/employee/kitchen" : "/admin/kitchen"} className="sidebar-link" onClick={handleLinkClick}>
-              <FiCpu size={18} className="flex-shrink-0" />
-              {(!sidebarCollapsed || mobileDrawerOpen) && <span>Kitchen Queue</span>}
-            </NavLink>
-          </li>
-          {!isEmployee && (
+          {isFeatureEnabled('core.dashboard') && (
+            <li>
+              <NavLink to={isEmployee ? "/employee/dashboard" : "/admin/dashboard"} end className="sidebar-link" onClick={handleLinkClick}>
+                <FiGrid size={18} className="flex-shrink-0" />
+                {(!sidebarCollapsed || mobileDrawerOpen) && <span>Dashboard</span>}
+              </NavLink>
+            </li>
+          )}
+          {isFeatureEnabled('core.take_orders') && (
+            <li>
+              <NavLink to={isEmployee ? "/employee/pos" : "/admin/pos"} className="sidebar-link" onClick={handleLinkClick}>
+                <TakeOrderIcon size={18} className="flex-shrink-0" />
+                {(!sidebarCollapsed || mobileDrawerOpen) && <span>Take Order</span>}
+              </NavLink>
+            </li>
+          )}
+          {isFeatureEnabled('core.orders') && (
+            <li>
+              <NavLink to={isEmployee ? "/employee/orders" : "/admin/orders"} className="sidebar-link" onClick={handleLinkClick}>
+                <FiShoppingBag size={18} className="flex-shrink-0" />
+                {(!sidebarCollapsed || mobileDrawerOpen) && <span>Orders</span>}
+              </NavLink>
+            </li>
+          )}
+          {isFeatureEnabled('core.tables') && (
+            <li>
+              <NavLink to={isEmployee ? "/employee/tables" : "/admin/tables"} className="sidebar-link" onClick={handleLinkClick}>
+                <FiLayers size={18} className="flex-shrink-0" />
+                {(!sidebarCollapsed || mobileDrawerOpen) && <span>Tables</span>}
+              </NavLink>
+            </li>
+          )}
+          {isFeatureEnabled('kitchen.queue') && (
+            <li>
+              <NavLink to={isEmployee ? "/employee/kitchen" : "/admin/kitchen"} className="sidebar-link" onClick={handleLinkClick}>
+                <FiCpu size={18} className="flex-shrink-0" />
+                {(!sidebarCollapsed || mobileDrawerOpen) && <span>Kitchen Queue</span>}
+              </NavLink>
+            </li>
+          )}
+          {!isEmployee && isFeatureEnabled('core.menu_management') && (
             <li>
               <NavLink to="/admin/menus" className="sidebar-link" onClick={handleLinkClick}>
                 <FiBookOpen size={18} className="flex-shrink-0" />
@@ -185,32 +187,40 @@ export const Sidebar = () => {
               </NavLink>
             </li>
           )}
-          <li>
-            <NavLink to={isEmployee ? "/employee/inventory" : "/admin/inventory"} className="sidebar-link" onClick={handleLinkClick}>
-              <FiSliders size={18} className="flex-shrink-0" />
-              {(!sidebarCollapsed || mobileDrawerOpen) && <span>Menu Availability</span>}
-            </NavLink>
-          </li>
+          {isFeatureEnabled('core.menu_availability') && (
+            <li>
+              <NavLink to={isEmployee ? "/employee/menu-availability" : "/admin/menu-availability"} className="sidebar-link" onClick={handleLinkClick}>
+                <FiSliders size={18} className="flex-shrink-0" />
+                {(!sidebarCollapsed || mobileDrawerOpen) && <span>Menu Availability</span>}
+              </NavLink>
+            </li>
+          )}
           {!isEmployee && (
             <>
-              <li>
-                <NavLink to="/admin/branches" className="sidebar-link" onClick={handleLinkClick}>
-                  <FiMapPin size={18} className="flex-shrink-0" />
-                  {(!sidebarCollapsed || mobileDrawerOpen) && <span>Branches</span>}
-                </NavLink>
-              </li>
-              <li>
-                <NavLink to="/admin/users" className="sidebar-link" onClick={handleLinkClick}>
-                  <FiUsers size={18} className="flex-shrink-0" />
-                  {(!sidebarCollapsed || mobileDrawerOpen) && <span>Employees</span>}
-                </NavLink>
-              </li>
-              <li>
-                <NavLink to="/admin/offers" className="sidebar-link" onClick={handleLinkClick}>
-                  <FiTag size={18} className="flex-shrink-0" />
-                  {(!sidebarCollapsed || mobileDrawerOpen) && <span>Coupons</span>}
-                </NavLink>
-              </li>
+              {isFeatureEnabled('core.branch_management') && (
+                <li>
+                  <NavLink to="/admin/branches" className="sidebar-link" onClick={handleLinkClick}>
+                    <FiMapPin size={18} className="flex-shrink-0" />
+                    {(!sidebarCollapsed || mobileDrawerOpen) && <span>Branches</span>}
+                  </NavLink>
+                </li>
+              )}
+              {isFeatureEnabled('workforce.employees') && (
+                <li>
+                  <NavLink to="/admin/users" className="sidebar-link" onClick={handleLinkClick}>
+                    <FiUsers size={18} className="flex-shrink-0" />
+                    {(!sidebarCollapsed || mobileDrawerOpen) && <span>Employees</span>}
+                  </NavLink>
+                </li>
+              )}
+              {isFeatureEnabled('engage.coupons') && (
+                <li>
+                  <NavLink to="/admin/offers" className="sidebar-link" onClick={handleLinkClick}>
+                    <FiTag size={18} className="flex-shrink-0" />
+                    {(!sidebarCollapsed || mobileDrawerOpen) && <span>Coupons</span>}
+                  </NavLink>
+                </li>
+              )}
               <li>
                 <NavLink to="/admin/settings" className="sidebar-link" onClick={handleLinkClick}>
                   <FiSliders size={18} className="flex-shrink-0" />

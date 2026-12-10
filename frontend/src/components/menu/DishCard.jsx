@@ -40,21 +40,12 @@ export const DishCard = ({
 
   const isConfirmedOutOfStock =
     dish.is_sold_out === true ||
-    dish.is_orderable === false ||
-    dish.status === 'Out of Stock' ||
-    dish.status === 'OUT_OF_STOCK' ||
-    dish.stock_status === 'OUT_OF_STOCK' ||
-    (dish.stock !== undefined && dish.stock !== null && dish.stock !== '' && Number.isFinite(Number(dish.stock)) && Number(dish.stock) <= 0);
+    dish.is_orderable === false;
 
   const isOutOfStock = isConfirmedOutOfStock;
-  const currentStock = dish.stock !== undefined && dish.stock !== null && dish.stock !== '' ? Number(dish.stock) : 10;
-  const isLowStock = !isOutOfStock && currentStock > 0 && currentStock <= 5;
+  const isLowStock = false;
 
-  const stockLabel = isOutOfStock
-    ? 'Out of Stock'
-    : isLowStock
-      ? 'Low Stock'
-      : 'In Stock';
+  const stockLabel = isOutOfStock ? 'Not Available' : 'Available';
 
   const stockBadgeStyle = isOutOfStock
     ? { backgroundColor: '#1E293B', color: '#FFFFFF', border: '1px solid #334155' }
@@ -90,10 +81,10 @@ export const DishCard = ({
           }}
         />
 
-        {/* Veg/Non-Veg Indicator (Top Left) */}
+        {/* Veg/Non-Veg Indicator (Top Right) */}
         <div 
           className="position-absolute shadow-2xs d-flex align-items-center justify-content-center bg-white p-1 rounded-2"
-          style={{ top: '10px', left: '10px', width: '22px', height: '22px', border: '1px solid rgba(226, 232, 240, 0.8)' }}
+          style={{ top: '10px', right: '10px', width: '22px', height: '22px', border: '1px solid rgba(226, 232, 240, 0.8)' }}
           title={foodType}
         >
           {foodType.includes('non') ? (
@@ -191,7 +182,7 @@ export const DishCard = ({
               }}
               data-testid={`dish-stock-toggle-${dish.id}`}
             >
-              {togglingStock ? 'Updating...' : isOutOfStock ? 'Restock' : 'Out of stock'}
+              {togglingStock ? 'Updating...' : isOutOfStock ? 'Make Available' : 'Not Available'}
             </button>
           )}
 

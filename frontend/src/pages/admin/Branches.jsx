@@ -89,7 +89,7 @@ export const Branches = () => {
   // Form State
   const [formData, setFormData] = useState({
     name: '',
-    restaurantName: 'Foodie Restaurant',
+    restaurantName: '',
     code: '',
     city: '',
     address: '',
@@ -109,7 +109,7 @@ export const Branches = () => {
     setEditingBranch(null);
     setFormData({
       name: '',
-      restaurantName: 'Foodie Restaurant',
+      restaurantName: '',
       code: '',
       city: '',
       address: '',
@@ -176,6 +176,10 @@ export const Branches = () => {
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
+    if (!editingBranch && !formData.restaurantName?.trim()) {
+      setErrorMessage('Restaurant is required.');
+      return;
+    }
     if (!formData.name?.trim()) {
       setErrorMessage('Branch name is required.');
       return;
@@ -381,7 +385,7 @@ export const Branches = () => {
           fontSize: '14px'
         }}
       >
-        {saveLoading ? 'Saving...' : editingBranch ? 'Update Branch' : 'Create Branch'}
+        {saveLoading ? 'Saving...' : editingBranch ? 'Update Branch' : 'Add Branch'}
       </button>
     </div>
   );
@@ -403,55 +407,89 @@ export const Branches = () => {
           )}
 
           <div className="row g-3">
-            {/* Row 1: Branch Name * | Branch Code / Restaurant * */}
-            <div className="col-12 col-md-6">
-              <label className="form-label text-dark fw-normal small mb-1" style={{ fontSize: '13px' }}>
-                Branch Name <span className="text-danger">*</span>
-              </label>
-              <input
-                type="text"
-                name="name"
-                maxLength={30}
-                className="form-control rounded-3"
-                style={{ height: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
-                placeholder="Branch Name"
-                value={formData.name}
-                onChange={handleFormChange}
-                required
-              />
-              <span className="text-muted" style={{ fontSize: '11px' }}>Maximum 30 characters</span>
-            </div>
+            {/* Row 1: Restaurant * (LEFT) | Branch Name * (RIGHT) when creating */}
+            {!editingBranch ? (
+              <>
+                <div className="col-12 col-md-6">
+                  <label className="form-label text-dark fw-normal small mb-1" style={{ fontSize: '13px' }}>
+                    Restaurant <span className="text-danger">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="restaurantName"
+                    list="restaurant-name-options"
+                    className="form-control rounded-3 text-dark fw-medium"
+                    style={{ height: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
+                    placeholder="Select or enter restaurant"
+                    value={formData.restaurantName}
+                    onChange={handleFormChange}
+                    required
+                  />
+                  <datalist id="restaurant-name-options">
+                    {Array.from(
+                      new Set(
+                        (branches || [])
+                          .map((b) => String(b.restaurantName || b.restaurant_name || '').trim())
+                          .filter(Boolean)
+                      )
+                    ).map((rName) => (
+                      <option key={rName} value={rName} />
+                    ))}
+                  </datalist>
+                </div>
 
-            {editingBranch ? (
-              <div className="col-12 col-md-6">
-                <label className="form-label text-dark fw-normal small mb-1" style={{ fontSize: '13px' }}>
-                  Branch Code (System Generated)
-                </label>
-                <input
-                  type="text"
-                  className="form-control bg-light rounded-3"
-                  value={formData.code}
-                  disabled
-                  readOnly
-                  style={{ height: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
-                />
-              </div>
+                <div className="col-12 col-md-6">
+                  <label className="form-label text-dark fw-normal small mb-1" style={{ fontSize: '13px' }}>
+                    Branch Name <span className="text-danger">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="name"
+                    maxLength={30}
+                    className="form-control rounded-3"
+                    style={{ height: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
+                    placeholder="Branch Name"
+                    value={formData.name}
+                    onChange={handleFormChange}
+                    required
+                  />
+                  <span className="text-muted" style={{ fontSize: '11px' }}>Maximum 30 characters</span>
+                </div>
+              </>
             ) : (
-              <div className="col-12 col-md-6">
-                <label className="form-label text-dark fw-normal small mb-1" style={{ fontSize: '13px' }}>
-                  Restaurant <span className="text-danger">*</span>
-                </label>
-                <input
-                  type="text"
-                  name="restaurantName"
-                  className="form-control rounded-3 text-dark fw-medium"
-                  style={{ height: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
-                  placeholder="Restaurant Name"
-                  value={formData.restaurantName}
-                  onChange={handleFormChange}
-                  required
-                />
-              </div>
+              <>
+                <div className="col-12 col-md-6">
+                  <label className="form-label text-dark fw-normal small mb-1" style={{ fontSize: '13px' }}>
+                    Branch Name <span className="text-danger">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="name"
+                    maxLength={30}
+                    className="form-control rounded-3"
+                    style={{ height: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
+                    placeholder="Branch Name"
+                    value={formData.name}
+                    onChange={handleFormChange}
+                    required
+                  />
+                  <span className="text-muted" style={{ fontSize: '11px' }}>Maximum 30 characters</span>
+                </div>
+
+                <div className="col-12 col-md-6">
+                  <label className="form-label text-dark fw-normal small mb-1" style={{ fontSize: '13px' }}>
+                    Branch Code (System Generated)
+                  </label>
+                  <input
+                    type="text"
+                    className="form-control bg-light rounded-3"
+                    value={formData.code}
+                    disabled
+                    readOnly
+                    style={{ height: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
+                  />
+                </div>
+              </>
             )}
 
             {/* Row 2: Location * | Status * */}
@@ -714,8 +752,8 @@ export const Branches = () => {
         showBackButton
         backUrl="/admin/dashboard"
         actions={
-          <div className="d-flex align-items-center gap-3 flex-wrap">
-            {branches.length > 0 && (
+          <div className="directory-toolbar">
+            {branches.length > 1 && (
               <>
                 <SearchBar
                   placeholder="Search branch name, code, city..."
@@ -735,7 +773,7 @@ export const Branches = () => {
                     subtitle: [branch.code, branch.city || branch.status].filter(Boolean).join(' · '),
                     searchText: [branch.name, branch.code, branch.city, branch.status, branch.address].filter(Boolean).join(' '),
                   }))}
-                  style={{ width: '360px', height: '38px' }}
+                  className="directory-search"
                 />
               </>
             )}

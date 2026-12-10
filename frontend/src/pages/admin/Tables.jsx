@@ -18,7 +18,7 @@ import { useBranch } from '../../context/BranchContext';
 import { productService } from '../../services/productService';
 import { menuService } from '../../services/menuService';
 import { useAuth } from '../../hooks/useAuth';
-import { FiPlus, FiShoppingCart, FiAlertTriangle, FiSearch } from 'react-icons/fi';
+import { FiPlus, FiShoppingCart, FiAlertTriangle, FiSearch, FiChevronDown, FiChevronRight } from 'react-icons/fi';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCart } from '../../hooks/useCart';
 import { OrderContext } from '../../context/OrderContext';
@@ -587,6 +587,24 @@ export const Tables = () => {
     return groups;
   }, new Map());
   const showBranchHeadings = isAllBranchesMode || selectedBranch === 'ALL' || branchGroups.size > 1 || Boolean(searchQuery.trim());
+  const [expandedTableBranches, setExpandedTableBranches] = useState({});
+
+  useEffect(() => {
+    if (!showBranchHeadings || branchGroups.size === 0) return;
+    const keys = Array.from(branchGroups.keys());
+    setExpandedTableBranches((prev) => {
+      const hasValidExpanded = keys.some((k) => Boolean(prev[k]));
+      if (hasValidExpanded) return prev;
+      return { [keys[0]]: true };
+    });
+  }, [showBranchHeadings, branchGroups.size, selectedBranch]);
+
+  const toggleTableBranchAccordion = (branchKey) => {
+    setExpandedTableBranches((prev) => ({
+      ...prev,
+      [branchKey]: !prev[branchKey],
+    }));
+  };
 
   if ((loading || branchesLoading) && (!tables || tables.length === 0)) {
     return (
@@ -769,9 +787,9 @@ export const Tables = () => {
             icon="bi-border-all"
           />
         ) : (
-          Array.from(branchGroups.entries()).map(([branchKey, group]) => (
-            <div key={branchKey} style={{ marginBottom: '32px' }}>
-              {showBranchHeadings && <h6 className="fw-bold text-dark" style={{ marginBottom: '16px' }}>{group.name}</h6>}
+          Array.from(branchGroups.entries()).map(([branchKey, group]) => {
+            const isBranchExpanded = !showBranchHeadings || Boolean(expandedTableBranches[branchKey]);
+            const renderTablesGrid = () => (
               <div className="tables-grid">
                 {group.tables.map((table) => {
                   const activeOrderForTable = getActiveOrderForTable(table);
@@ -799,8 +817,51 @@ export const Tables = () => {
                   );
                 })}
               </div>
-            </div>
-          ))
+            );
+
+            if (!showBranchHeadings) {
+              return (
+                <div key={branchKey} style={{ marginBottom: '24px' }}>
+                  {renderTablesGrid()}
+                </div>
+              );
+            }
+
+            return (
+              <div
+                key={branchKey}
+                className="card rounded-4 border shadow-xs overflow-hidden bg-white mb-3"
+                style={{ borderColor: '#E2E8F0' }}
+                data-testid={`tables-branch-accordion-${branchKey}`}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleTableBranchAccordion(branchKey)}
+                  aria-expanded={isBranchExpanded}
+                  className="btn w-100 card-header bg-light d-flex align-items-center justify-content-between p-3 border-0 text-start user-select-none"
+                  style={{ cursor: 'pointer', backgroundColor: '#F8FAFC' }}
+                >
+                  <div className="d-flex align-items-center gap-2.5">
+                    <span className="text-secondary d-inline-flex align-items-center">
+                      {isBranchExpanded ? <FiChevronDown size={18} /> : <FiChevronRight size={18} />}
+                    </span>
+                    <h6 className="fw-bold mb-0 text-dark">{group.name}</h6>
+                    <span className="badge rounded-pill bg-white text-secondary border px-2.5 py-1 fw-semibold" style={{ fontSize: '11.5px' }}>
+                      {group.tables.length} {group.tables.length === 1 ? 'Table' : 'Tables'}
+                    </span>
+                  </div>
+                  <span className="small text-muted fw-semibold">
+                    {isBranchExpanded ? 'Collapse' : 'Expand'}
+                  </span>
+                </button>
+                {isBranchExpanded && (
+                  <div className="card-body p-3">
+                    {renderTablesGrid()}
+                  </div>
+                )}
+              </div>
+            );
+          })
         )}
 
         {/* Modals */}

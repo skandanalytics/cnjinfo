@@ -202,35 +202,52 @@ export const QRDisplayModal = ({
   const isActive = qrRecord ? qrRecord.is_active !== false : null;
 
   const footerActions = (
-    <div className="d-flex align-items-center justify-content-between w-100 gap-2 flex-wrap">
+    <div className="d-flex align-items-center justify-content-end w-100 gap-2 flex-wrap">
       {qrRecord && (
         <Button
           variant="outline"
-          size="sm"
           onClick={handleToggleStatus}
           disabled={updating || isActive === null}
-          className="d-inline-flex align-items-center gap-2 rounded-pill px-2.5 py-1 fw-semibold"
-          style={{ fontSize: '12px' }}
+          className="rounded-pill px-3 fw-semibold"
+          style={{ height: '38px', fontSize: '13px', padding: '0 16px' }}
         >
-          {updating ? (
-            <span className="spinner-border spinner-border-sm text-primary me-1" role="status" aria-hidden="true" style={{ width: '12px', height: '12px', borderWidth: '2px' }} />
-          ) : isActive ? (
-            <FiToggleRight className="text-success" size={16} />
-          ) : (
-            <FiToggleLeft className="text-secondary" size={16} />
-          )}
-          <span>{updating ? (isActive ? 'Disabling QR...' : 'Enabling QR...') : (isActive ? 'Disable QR' : 'Enable QR')}</span>
+          <span className="d-inline-flex align-items-center justify-content-center gap-2">
+            {updating ? (
+              <span className="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true" style={{ width: '12px', height: '12px', borderWidth: '2px' }} />
+            ) : isActive ? (
+              <FiToggleRight className="text-success" size={16} />
+            ) : (
+              <FiToggleLeft className="text-secondary" size={16} />
+            )}
+            <span>{updating ? (isActive ? 'Disabling QR...' : 'Enabling QR...') : (isActive ? 'Disable QR' : 'Enable QR')}</span>
+          </span>
         </Button>
       )}
       {isActive && qrCode && (
-        <div className="d-flex align-items-center gap-2 ms-auto">
-          <Button variant="outline" onClick={handleDownload} className="d-flex align-items-center gap-1.5 rounded-pill px-3">
-            <FiDownload /> Download QR
+        <>
+          <Button
+            variant="outline"
+            onClick={handleDownload}
+            className="rounded-pill px-3 fw-semibold"
+            style={{ height: '38px', fontSize: '13px', padding: '0 16px' }}
+          >
+            <span className="d-inline-flex align-items-center justify-content-center gap-2">
+              <FiDownload size={15} />
+              <span>Download QR</span>
+            </span>
           </Button>
-          <Button variant="primary" onClick={handlePrint} className="d-flex align-items-center gap-1.5 rounded-pill px-4">
-            <FiPrinter /> Print Card
+          <Button
+            variant="primary"
+            onClick={handlePrint}
+            className="rounded-pill px-3 fw-semibold"
+            style={{ height: '38px', fontSize: '13px', padding: '0 16px' }}
+          >
+            <span className="d-inline-flex align-items-center justify-content-center gap-2">
+              <FiPrinter size={15} />
+              <span>Print Card</span>
+            </span>
           </Button>
-        </div>
+        </>
       )}
     </div>
   );
@@ -262,7 +279,7 @@ export const QRDisplayModal = ({
               <div>
                 <strong>Localhost Warning:</strong> You are accessing Foodie via <code>localhost</code>. Mobile phones scanning this QR code cannot reach localhost!
                 <div className="mt-1">
-                  To allow phone scanning, access Foodie via your computer's Wi-Fi IP (e.g. <code>http://192.168.x.x:5173</code>) or set your network host below.
+                  To allow phone scanning, access Foodie via your computer's Wi-Fi IP (e.g. <code>http://192.168.x.x:5173</code>).
                 </div>
               </div>
             </div>
@@ -284,53 +301,6 @@ export const QRDisplayModal = ({
                   className="img-fluid rounded-3"
                   style={{ width: '220px', height: '220px', objectFit: 'contain' }}
                 />
-              </div>
-
-              {/* Network Host & URL Inspector */}
-              <div className="p-2.5 rounded-3 bg-light border border-light-subtle text-start small mt-2">
-                <div className="d-flex justify-content-between align-items-center mb-1">
-                  <span className="text-muted fw-semibold d-flex align-items-center gap-1">
-                    <FiGlobe className="text-primary" /> Target Network Host:
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-link btn-sm p-0 text-decoration-none fw-semibold"
-                    style={{ fontSize: '12px' }}
-                    onClick={() => {
-                      setIsEditingHost(!isEditingHost);
-                      setTempHost(customHost);
-                    }}
-                  >
-                    {isEditingHost ? 'Cancel' : 'Change Host'}
-                  </button>
-                </div>
-
-                {isEditingHost ? (
-                  <form onSubmit={handleSaveHost} className="d-flex gap-1.5 mt-2">
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={tempHost}
-                      onChange={(e) => setTempHost(e.target.value)}
-                      placeholder="e.g. http://192.168.68.104:5173"
-                    />
-                    <button type="submit" className="btn btn-primary btn-sm px-2.5">
-                      Save
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline-secondary btn-sm px-2"
-                      onClick={handleResetHost}
-                      title="Reset to current browser origin"
-                    >
-                      Reset
-                    </button>
-                  </form>
-                ) : (
-                  <div className="text-truncate text-secondary font-monospace" style={{ fontSize: '11px' }} title={targetUrl}>
-                    {targetUrl || 'Generating URL...'}
-                  </div>
-                )}
               </div>
             </>
           ) : (

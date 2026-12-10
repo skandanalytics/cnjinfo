@@ -194,30 +194,8 @@ def _apply_capture(payment, razorpay_payment_id, signature, event_id, event_type
     order.payment_status = Order.PaymentStatus.PAID
     order.save(update_fields=["payment_status", "updated_at"])
 
-    # If this order has continuations or is part of a continuation group, mark related orders as PAID as well
-    root = order.parent_order if order.parent_order_id else order
-    related_orders = [root] + list(root.continuations.exclude(pk=order.pk))
-    for rel in related_orders:
-        if rel.pk != order.pk and rel.payment_status != Order.PaymentStatus.PAID:
-            rel.payment_status = Order.PaymentStatus.PAID
-            rel.save(update_fields=["payment_status", "updated_at"])
-            Payment.objects.get_or_create(
-                order=rel,
-                defaults={
-                    "method": payment.method,
-                    "amount": rel.total_amount,
-                    "status": Payment.Status.SUCCESS,
-                    "recorded_by": payment.recorded_by,
-                    "paid_at": timezone.now(),
-                    "razorpay_order_id": payment.razorpay_order_id,
-                    "razorpay_payment_id": payment.razorpay_payment_id,
-                }
-            )
-            try:
-                from apps.realtime.publish import publish_order_event
-                publish_order_event(rel)
-            except Exception:
-                pass
+    # If this order has continuations or is part of a continuation group, mark non-cancelled related orders as PAID as well
+    _settle_related_orders(order, payment.method, payment.recorded_by, paid_at=payment.paid_at)
 
     try:
         from apps.realtime.publish import publish_order_event
@@ -249,6 +227,37 @@ def _apply_failure(payment, reason, event_id, event_type, payload):
         restore_for_order(order)
     _remember(event_id, event_type, payload, payment)
     return payment
+
+
+def _settle_related_orders(order, method, recorded_by, paid_at=None):
+    """Settle non-cancelled parent/continuation orders when one order in the session is paid."""
+    root = order.parent_order if order.parent_order_id else order
+    related_orders = []
+    if root.pk != order.pk and root.status != Order.Status.CANCELLED:
+        related_orders.append(root)
+    related_orders.extend(
+        root.continuations.exclude(pk=order.pk).exclude(status=Order.Status.CANCELLED)
+    )
+    ts = paid_at or timezone.now()
+    for rel in related_orders:
+        if rel.payment_status != Order.PaymentStatus.PAID:
+            rel.payment_status = Order.PaymentStatus.PAID
+            rel.save(update_fields=["payment_status", "updated_at"])
+            Payment.objects.get_or_create(
+                order=rel,
+                status=Payment.Status.SUCCESS,
+                defaults={
+                    "method": method,
+                    "amount": rel.total_amount,
+                    "recorded_by": recorded_by,
+                    "paid_at": ts,
+                },
+            )
+            try:
+                from apps.realtime.publish import publish_order_event
+                publish_order_event(rel)
+            except Exception:
+                pass
 
 
 def _remember(event_id, event_type, payload, payment):
@@ -300,28 +309,8 @@ def record_counter(staff_user, order_id, amount=None, method=None):
     order.payment_status = Order.PaymentStatus.PAID
     order.save(update_fields=["payment_status", "updated_at"])
 
-    # If this order has continuations or is part of a continuation group, mark related orders as PAID as well
-    root = order.parent_order if order.parent_order_id else order
-    related_orders = [root] + list(root.continuations.exclude(pk=order.pk))
-    for rel in related_orders:
-        if rel.pk != order.pk and rel.payment_status != Order.PaymentStatus.PAID:
-            rel.payment_status = Order.PaymentStatus.PAID
-            rel.save(update_fields=["payment_status", "updated_at"])
-            Payment.objects.get_or_create(
-                order=rel,
-                defaults={
-                    "method": cash_method,
-                    "amount": rel.total_amount,
-                    "status": Payment.Status.SUCCESS,
-                    "recorded_by": staff_user,
-                    "paid_at": timezone.now(),
-                }
-            )
-            try:
-                from apps.realtime.publish import publish_order_event
-                publish_order_event(rel)
-            except Exception:
-                pass
+    # If this order has continuations or is part of a continuation group, mark non-cancelled related orders as PAID as well
+    _settle_related_orders(order, cash_method, staff_user, paid_at=payment.paid_at)
 
     try:
         from apps.realtime.publish import publish_order_event

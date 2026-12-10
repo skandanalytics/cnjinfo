@@ -14,8 +14,8 @@ export const AddCategoryModal = ({
   const [description, setDescription] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [timingEnabled, setTimingEnabled] = useState(false);
-  const [availableFrom, setAvailableFrom] = useState('06:00');
-  const [availableTo, setAvailableTo] = useState('11:00');
+  const [availableFrom, setAvailableFrom] = useState('');
+  const [availableTo, setAvailableTo] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -61,6 +61,8 @@ export const AddCategoryModal = ({
       setDescription('');
       setIsActive(true);
       setTimingEnabled(false);
+      setAvailableFrom('');
+      setAvailableTo('');
       onClose();
     } catch (err) {
       console.error('Error creating category:', err);
@@ -76,12 +78,27 @@ export const AddCategoryModal = ({
     }
   };
 
+  const isTimingInvalid = Boolean(timingEnabled && (!availableFrom || !availableTo || availableFrom === availableTo));
+
   const footerActions = (
     <div className="d-flex align-items-center justify-content-end gap-2 w-100">
-      <Button variant="outline" onClick={onClose} disabled={loading} className="rounded-pill px-4">
+      <Button
+        variant="outline"
+        onClick={onClose}
+        disabled={loading}
+        className="rounded-pill px-4 d-inline-flex align-items-center justify-content-center"
+        style={{ minWidth: '132px', height: '38px' }}
+      >
         Cancel
       </Button>
-      <Button variant="primary" onClick={handleSubmit} loading={loading} className="rounded-pill px-4">
+      <Button
+        variant="primary"
+        onClick={handleSubmit}
+        loading={loading}
+        disabled={isTimingInvalid}
+        className="rounded-pill px-4 d-inline-flex align-items-center justify-content-center"
+        style={{ minWidth: '132px', height: '38px' }}
+      >
         Add Category
       </Button>
     </div>
@@ -129,22 +146,22 @@ export const AddCategoryModal = ({
           {timingEnabled && (
             <div className="row g-2 mt-2">
               <div className="col-6">
-                <label className="form-label small fw-semibold text-secondary mb-1">Available From</label>
+                <label className="form-label small fw-semibold text-secondary mb-1">Available From *</label>
                 <input
                   type="time"
                   className="form-control form-control-sm rounded-3"
                   value={availableFrom}
-                  onChange={(e) => setAvailableFrom(e.target.value)}
+                  onChange={(e) => { setAvailableFrom(e.target.value); setErrorMsg(''); }}
                   required
                 />
               </div>
               <div className="col-6">
-                <label className="form-label small fw-semibold text-secondary mb-1">Available To</label>
+                <label className="form-label small fw-semibold text-secondary mb-1">Available To *</label>
                 <input
                   type="time"
                   className="form-control form-control-sm rounded-3"
                   value={availableTo}
-                  onChange={(e) => setAvailableTo(e.target.value)}
+                  onChange={(e) => { setAvailableTo(e.target.value); setErrorMsg(''); }}
                   required
                 />
               </div>

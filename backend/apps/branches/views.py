@@ -20,7 +20,7 @@ from apps.accounts.permissions import IsAdminLevel, IsOwnerLevel, IsStaffMember,
 # pyrefly: ignore[missing-import]
 from apps.accounts.scoping import BranchScopedMixin, allowed_branch_id
 # pyrefly: ignore[missing-import]
-from apps.accounts.services import client_ip
+from apps.accounts.services import client_ip, send_account_created_email
 # pyrefly: ignore[missing-import]
 from apps.orders.models import Order
 # pyrefly: ignore[missing-import]
@@ -74,31 +74,22 @@ class BranchViewSet(CatalogBroadcastMixin, AuditedMixin, viewsets.ModelViewSet):
         if user_email and user_email not in recipients:
             recipients.append(user_email)
         if not recipients:
-            recipients.append(getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@foodierestaurant.com"))
-        timestamp = timezone.localtime(branch.created_at).strftime("%Y-%m-%d %H:%M:%S %Z")
-        subject = f"New Branch Created: {branch.name}"
-        message = (
-            f"A new branch has been created in Foodie Restaurant.\n\n"
-            f"Branch Name: {branch.name}\n"
-            f"Branch Code: {branch.code}\n"
-            f"Location: {branch.city or 'N/A'}\n"
-            f"Address: {branch.address}\n"
-            f"Phone: {branch.contact_number}\n"
-            f"Email: {branch.email or 'N/A'}\n"
-            f"Manager: {branch.manager_name or 'N/A'}\n"
-            f"Status: {'Active' if branch.is_active else 'Inactive'}\n"
-            f"Created At: {timestamp}\n"
+            return
+        branch_name = branch.name
+        branch_code = branch.code
+        manager_name = branch.manager_name or branch.name
+        transaction.on_commit(
+            lambda: [
+                send_account_created_email(
+                    recipient_email=addr,
+                    account_type="Branch",
+                    recipient_name=manager_name,
+                    identifier=branch_code,
+                    branch_name=branch_name,
+                )
+                for addr in recipients
+            ]
         )
-        try:
-            send_mail(
-                subject=subject,
-                message=message,
-                from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@foodierestaurant.com"),
-                recipient_list=recipients,
-                fail_silently=True,
-            )
-        except Exception:
-            pass
 
     def destroy(self, request, *args, **kwargs):
         branch = self.get_object()
@@ -139,8 +130,52 @@ class TableViewSet(CatalogBroadcastMixin, AuditedMixin, BranchScopedMixin, views
     def get_queryset(self):
         return super().get_queryset()
 
+    def _sync_idle_occupied_tables(self, qs):
+        occupied_qs = qs.filter(status=DiningTable.Status.OCCUPIED)
+        occupied_ids = list(occupied_qs.values_list("id", flat=True))
+        if not occupied_ids:
+            return
+        blocking_orders = Order.objects.exclude(status=Order.Status.CANCELLED).filter(
+            Q(status__in=Order.ACTIVE_STATUSES) | ~Q(payment_status=Order.PaymentStatus.PAID)
+        ).filter(
+            Q(table_id__in=occupied_ids)
+            | Q(parent_order__table_id__in=occupied_ids, order_type=Order.Type.DINE_IN)
+        )
+        direct_ids = set(blocking_orders.filter(table__isnull=False).values_list("table_id", flat=True))
+        child_dinein_ids = set(
+            blocking_orders.filter(
+                parent_order__table__isnull=False,
+                order_type=Order.Type.DINE_IN,
+            ).values_list("parent_order__table_id", flat=True)
+        )
+        blocking_table_ids = direct_ids | child_dinein_ids
+        idle_ids = [tid for tid in occupied_ids if tid not in blocking_table_ids]
+        if idle_ids:
+            DiningTable.objects.filter(id__in=idle_ids, status=DiningTable.Status.OCCUPIED).update(
+                status=DiningTable.Status.AVAILABLE
+            )
+
+    def list(self, request, *args, **kwargs):
+        try:
+            self._sync_idle_occupied_tables(self.filter_queryset(self.get_queryset()))
+        except Exception:
+            pass
+        return super().list(request, *args, **kwargs)
+
+    def _table_occupant_filter(self, table):
+        """Direct orders on this table plus Dine-In continuations sharing the parent table."""
+        return Q(table=table) | (Q(parent_order__table=table) & Q(order_type=Order.Type.DINE_IN))
+
     def _active_orders(self, table):
-        return Order.objects.filter(table=table, status__in=Order.ACTIVE_STATUSES).exists()
+        return Order.objects.filter(
+            self._table_occupant_filter(table),
+            status__in=Order.ACTIVE_STATUSES,
+        ).exists()
+
+    def _unpaid_orders(self, table):
+        return Order.objects.filter(
+            self._table_occupant_filter(table),
+        ).exclude(status=Order.Status.CANCELLED).exclude(payment_status=Order.PaymentStatus.PAID).exists()
 
     def destroy(self, request, *args, **kwargs):
         """Deletes the table. Past orders keep their table label; an unfinished order blocks deletion."""
@@ -176,17 +211,36 @@ class TableViewSet(CatalogBroadcastMixin, AuditedMixin, BranchScopedMixin, views
             if new not in allowed[cur]:
                 return Response({"detail": f"Cannot change a table from {cur} to {new}."}, status=409)
             force = bool(request.data.get("force"))
-            # A table still used by an unfinished order must not be released unless forced
-            if new == S.AVAILABLE and self._active_orders(table) and not force:
-                return Response({
-                    "detail": "Table has unfinished orders and cannot be vacated yet.",
-                    "code": "unfinished_orders",
-                    "table_id": table.id,
-                    "table_number": table.table_number,
-                }, status=409)
+            if new == S.AVAILABLE:
+                has_unpaid = self._unpaid_orders(table)
+                has_active = self._active_orders(table)
+                if has_unpaid or has_active:
+                    if not force:
+                        if has_unpaid:
+                            return Response({
+                                "detail": "Table has unpaid orders and cannot be vacated until payment is settled.",
+                                "code": "unpaid_orders",
+                                "table_id": table.id,
+                                "table_number": table.table_number,
+                            }, status=409)
+                        return Response({
+                            "detail": "Table has unfinished orders and cannot be vacated yet.",
+                            "code": "unfinished_orders",
+                            "table_id": table.id,
+                            "table_number": table.table_number,
+                        }, status=409)
+                    if not IsAdminLevel().has_permission(request, self):
+                        return Response({
+                            "detail": "Only administrators can force-vacate a table with active or unpaid orders.",
+                            "code": "admin_only_force_vacate",
+                        }, status=status.HTTP_403_FORBIDDEN)
             table.status = new
             table.save(update_fields=["status", "updated_at"])
-        self.audit("set_status", table, {"from": cur, "to": new})
+        self.audit("set_status", table, {
+            "from": cur,
+            "to": new,
+            **({"forced": True} if force else {}),
+        })
         # pyrefly: ignore[missing-import]
         from apps.realtime.publish import publish_catalog_event
         publish_catalog_event(table.branch_id, "table", "updated")
@@ -205,7 +259,7 @@ class TableViewSet(CatalogBroadcastMixin, AuditedMixin, BranchScopedMixin, views
 
             # 1. Guard: Check if any order for this table is still in progress (PENDING, PREPARING, READY)
             in_progress = Order.objects.filter(
-                Q(table=table) | Q(parent_order__table=table),
+                self._table_occupant_filter(table),
                 status__in=[Order.Status.PENDING, Order.Status.PREPARING, Order.Status.READY]
             )
             if in_progress.exists():
@@ -214,9 +268,16 @@ class TableViewSet(CatalogBroadcastMixin, AuditedMixin, BranchScopedMixin, views
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
-            # 2. Complete any remaining SERVED orders for this table session
+            # 2. Guard: Check if any non-cancelled order for this table is still unpaid
+            if self._unpaid_orders(table):
+                return Response(
+                    {"detail": "Cannot clean table while orders are unpaid. Please settle payment first.", "code": "unpaid_orders"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # 3. Complete any remaining SERVED orders for this table session and ensure final invoice
             served_orders = Order.objects.filter(
-                Q(table=table) | Q(parent_order__table=table),
+                self._table_occupant_filter(table),
                 status=Order.Status.SERVED
             )
             for ord_obj in served_orders:
@@ -232,6 +293,11 @@ class TableViewSet(CatalogBroadcastMixin, AuditedMixin, BranchScopedMixin, views
                     note="Session closed and table cleaned",
                     changed_by=request.user
                 )
+                try:
+                    from apps.billing.services import ensure_final_invoice
+                    ensure_final_invoice(ord_obj.parent_order if ord_obj.parent_order_id else ord_obj)
+                except Exception:
+                    pass
                 # pyrefly: ignore[missing-import]
                 from apps.realtime.publish import publish_order_event
                 try:
@@ -321,8 +387,8 @@ class QRResolveView(APIView):
             auth_header = request.META.get("HTTP_AUTHORIZATION", "")
             if auth_header.startswith("Bearer "):
                 try:
-                    from rest_framework_simplejwt.authentication import JWTAuthentication
-                    validated = JWTAuthentication().authenticate(request)
+                    from apps.accounts.services import PasswordVersionJWTAuthentication
+                    validated = PasswordVersionJWTAuthentication().authenticate(request)
                     if validated:
                         req_user = validated[0]
                 except Exception:
@@ -423,12 +489,26 @@ class PublicAvailableTablesView(APIView):
         if branch is None:
             return Response({"detail": "Branch not found."}, status=status.HTTP_404_NOT_FOUND)
         try:
-            active_table_ids = Order.objects.filter(
+            blocking_orders = Order.objects.filter(
                 branch_id=branch_id,
-                status__in=Order.ACTIVE_STATUSES,
-                table__isnull=False
-            ).values_list("table_id", flat=True)
-            idle_ids = list(branch.tables.filter(status=DiningTable.Status.OCCUPIED).exclude(id__in=active_table_ids).values_list("id", flat=True))
+            ).exclude(status=Order.Status.CANCELLED).filter(
+                Q(status__in=Order.ACTIVE_STATUSES) | ~Q(payment_status=Order.PaymentStatus.PAID)
+            )
+            direct_ids = set(
+                blocking_orders.filter(table__isnull=False).values_list("table_id", flat=True)
+            )
+            child_dinein_ids = set(
+                blocking_orders.filter(
+                    parent_order__table__isnull=False,
+                    order_type=Order.Type.DINE_IN,
+                ).values_list("parent_order__table_id", flat=True)
+            )
+            blocking_table_ids = direct_ids | child_dinein_ids
+            idle_ids = list(
+                branch.tables.filter(status=DiningTable.Status.OCCUPIED)
+                .exclude(id__in=blocking_table_ids)
+                .values_list("id", flat=True)
+            )
             if idle_ids:
                 branch.tables.filter(id__in=idle_ids).update(status=DiningTable.Status.AVAILABLE)
         except Exception:

@@ -177,6 +177,18 @@ export const analyticsService = {
     };
     const preparingOrders = allOrders.filter(o => !isSuborder(o) && isPreparingOnlyStatus(o.status)).length;
 
+    const isReadyStatus = (st) => {
+      const s = String(st || '').toLowerCase().trim();
+      return s === 'ready' || s === 'prepared';
+    };
+    const readyOrders = allOrders.filter(o => !isSuborder(o) && isReadyStatus(o.status)).length;
+
+    const isCompletedStatus = (st) => {
+      const s = String(st || '').toLowerCase().trim();
+      return s === 'completed' || s === 'delivered' || s === 'done' || s === 'settled';
+    };
+    const completedOrders = allOrders.filter(o => !isSuborder(o) && isCompletedStatus(o.status)).length;
+
     // Available tables: synchronized directly with tableService.getTables() from Tables page
     const availableTables = (allTables || []).filter(t => {
       const s = String(t.status || '').trim().toLowerCase();
@@ -194,6 +206,8 @@ export const analyticsService = {
       pendingOrders,
       activeOrders,
       preparingOrders,
+      readyOrders,
+      completedOrders,
       availableTables,
       totalTables: (allTables || []).length
     };

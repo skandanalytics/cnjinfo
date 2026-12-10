@@ -76,15 +76,15 @@ export const TableCard = ({
         }
       }}
       style={{
-        minHeight: '176px',
+        minHeight: '140px',
         height: 'auto',
-        gap: '8px',
+        gap: '4px',
         borderRadius: '12px',
         backgroundColor: statusConfig.bg,
         border: `1.5px solid ${isHovered ? statusConfig.text : statusConfig.border}`,
         boxShadow: isHovered ? '0 4px 12px rgba(0, 0, 0, 0.08)' : undefined,
         transform: 'none',
-        padding: '16px 14px',
+        padding: '10px 10px',
         cursor: isInactive ? 'not-allowed' : 'pointer',
         userSelect: 'none',
         overflow: 'hidden',
@@ -124,7 +124,7 @@ export const TableCard = ({
         <span
           className="fw-bold"
           style={{
-            fontSize: '28px',
+            fontSize: '24px',
             letterSpacing: '-0.5px',
             color: statusConfig.text,
             lineHeight: 1,
@@ -155,8 +155,8 @@ export const TableCard = ({
 
       {/* Bottom Action Buttons: Edit (Admin), View/Take Order, Order Again, Delete (Admin) */}
       <div 
-        className="d-flex align-items-center justify-content-center gap-2 w-100 pt-2.5 pb-1 mt-auto border-top" 
-        style={{ borderColor: `${statusConfig.border}80`, paddingTop: '10px', paddingBottom: '4px' }}
+        className="d-flex align-items-center justify-content-center gap-2 w-100 mt-auto border-top" 
+        style={{ borderColor: `${statusConfig.border}80`, paddingTop: '6px', paddingBottom: '2px' }}
         onClick={(e) => e.stopPropagation()}
       >
         {canManage && !isOccupied && onEdit && (

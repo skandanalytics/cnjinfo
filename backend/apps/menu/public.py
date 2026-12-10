@@ -15,7 +15,7 @@ from apps.coupons.models import Coupon
 
 from .images import display_image, uploaded_url
 from .models import Category, Food
-from .pricing_helpers import current_discount, inventory_of, is_orderable, money, stock_status
+from .pricing_helpers import current_discount, inventory_of, is_dish_manually_overridden, is_orderable, money, stock_status
 
 MENU_SORTS = {"price", "-price", "discount", "name"}
 
@@ -39,7 +39,8 @@ def public_food(food, request, now=None):
         "discount_percent": str(percent), "has_discount": disc is not None,
         "calories": food.calories,
         "is_sold_out": bool(food.is_sold_out),
-        "is_orderable": is_orderable(food) and cat_avail, "stock_status": stock_status(food),
+        "manual_override": is_dish_manually_overridden(food),
+        "is_orderable": is_orderable(food, now), "stock_status": stock_status(food),
         "quantity": None if inventory_of(food) is None else inventory_of(food).quantity,
         "primary_image": display_image(food, request),
         "images": [{"id": i.id, "url": uploaded_url(request, i), "is_primary": i.is_primary} for i in imgs],
@@ -142,9 +143,6 @@ class PublicMenuView(PublicThrottled):
                     "dish_count": count
                 })
         categories.sort(key=lambda item: (0 if item["is_available_now"] else 1))
-
-        from apps.coupons.services import ensure_welcome100_coupon
-        ensure_welcome100_coupon(branch)
 
         coupon_branch_q = Q(branch=branch, is_active=True, valid_from__lte=now, valid_to__gte=now)
         raw_coupons = list(Coupon.objects.filter(coupon_branch_q).order_by("min_order_value", "code"))

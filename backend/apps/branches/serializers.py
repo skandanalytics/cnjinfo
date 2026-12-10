@@ -194,43 +194,59 @@ class TableSerializer(BranchBoundSerializerMixin, serializers.ModelSerializer):
         read_only_fields = ["id", "status", "qr_code", "created_at"]
         validators = []
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._session_order_cache = {}
+
     def get_qr_url(self, obj):
         return qr_url(obj)
 
     def _find_active_or_session_order(self, obj):
+        if obj.pk in self._session_order_cache:
+            return self._session_order_cache[obj.pk]
+
         from apps.orders.models import Order
         from apps.orders.lifecycle import is_continuation_eligible
+        result = None
+
         # 1. Any root order currently in ACTIVE_STATUSES (PENDING, PREPARING, READY, SERVED)
-        active_root = Order.objects.filter(
+        active_root = Order.objects.select_related(
+            "customer", "parent_order", "parent_order__customer"
+        ).filter(
             table=obj,
             status__in=Order.ACTIVE_STATUSES,
             parent_order__isnull=True
         ).exclude(payment_status=Order.PaymentStatus.PAID).order_by("-id").first()
         if active_root and is_continuation_eligible(active_root):
-            return active_root
-
-        # 2. Any continuation order currently in ACTIVE_STATUSES -> return its root
-        any_active = Order.objects.filter(
-            table=obj,
-            status__in=Order.ACTIVE_STATUSES
-        ).exclude(payment_status=Order.PaymentStatus.PAID).order_by("-id").first()
-        if any_active:
-            root = any_active.parent_order or any_active
-            if is_continuation_eligible(root):
-                return root
-
-        # 3. If table is still OCCUPIED (proceeded to bill / completed, awaiting table clean),
-        # return the latest completed root session order so staff can view invoice/details.
-        if obj.status == DiningTable.Status.OCCUPIED:
-            completed_root = Order.objects.filter(
+            result = active_root
+        else:
+            # 2. Any continuation order currently in ACTIVE_STATUSES -> return its root
+            any_active = Order.objects.select_related(
+                "customer", "parent_order", "parent_order__customer"
+            ).filter(
                 table=obj,
-                parent_order__isnull=True,
-                status=Order.Status.COMPLETED,
-            ).order_by("-id").first()
-            if completed_root:
-                return completed_root
+                status__in=Order.ACTIVE_STATUSES
+            ).exclude(payment_status=Order.PaymentStatus.PAID).order_by("-id").first()
+            if any_active:
+                root = any_active.parent_order or any_active
+                if (active_root is None or root.id != active_root.id) and is_continuation_eligible(root):
+                    result = root
 
-        return None
+            # 3. If table is still OCCUPIED (proceeded to bill / completed, awaiting table clean),
+            # return the latest completed root session order so staff can view invoice/details.
+            if result is None and obj.status == DiningTable.Status.OCCUPIED:
+                completed_root = Order.objects.select_related(
+                    "customer", "parent_order", "parent_order__customer"
+                ).filter(
+                    table=obj,
+                    parent_order__isnull=True,
+                    status=Order.Status.COMPLETED,
+                ).order_by("-id").first()
+                if completed_root:
+                    result = completed_root
+
+        self._session_order_cache[obj.pk] = result
+        return result
 
     def get_has_active_order(self, obj):
         return bool(self._find_active_or_session_order(obj))

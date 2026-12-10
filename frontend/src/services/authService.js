@@ -307,20 +307,8 @@ export const authService = {
 
       // 4. If matching employee found in directory, allow login
       if (matchedEmployee) {
-        // Validate password against stored employee password or overrides
-        const cleanId = String(matchedEmployee.email || '').trim().toLowerCase();
-        const cleanDigits = String(matchedEmployee.phone || '').replace(/\D/g, '').slice(-10);
-        
-        let passwordOverrides = {};
-        try {
-          const overrides1 = JSON.parse(localStorage.getItem('foodie_employee_passwords') || '{}');
-          const overrides2 = JSON.parse(localStorage.getItem('foodie_password_overrides') || '{}');
-          passwordOverrides = { ...overrides1, ...overrides2 };
-        } catch (e) {}
-
-        const expectedPassword = passwordOverrides[cleanId] || (cleanDigits && passwordOverrides[cleanDigits]) || matchedEmployee.password || '123456';
-        
-        if (targetPassword !== expectedPassword) {
+        // Validate password against stored employee password (no hardcoded fallback or localStorage overrides)
+        if (!matchedEmployee.password || targetPassword !== matchedEmployee.password) {
           throw new Error('Invalid email, phone number, or password.');
         }
 

@@ -20,6 +20,64 @@ const api = axios.create({
   timeout: 30000,
 });
 
+let customerRefreshPromise = null;
+
+function getStoredCustomerAccess() {
+  return sessionStorage.getItem('foodie_token_customer') || localStorage.getItem('foodie_token_customer') || '';
+}
+
+function getStoredCustomerRefresh() {
+  return sessionStorage.getItem('foodie_customer_refresh') || localStorage.getItem('foodie_customer_refresh') || '';
+}
+
+function clearCustomerSessionStorage() {
+  sessionStorage.removeItem('foodie_token_customer');
+  sessionStorage.removeItem('foodie_auth_customer');
+  sessionStorage.removeItem('foodie_customer_refresh');
+  localStorage.removeItem('foodie_token_customer');
+  localStorage.removeItem('foodie_auth_customer');
+  localStorage.removeItem('foodie_customer_refresh');
+}
+
+async function refreshCustomerSession(sentAccessToken = '') {
+  // Late-arriving 401: if another request already updated the access token, reuse it directly.
+  const latestAccess = getStoredCustomerAccess();
+  if (latestAccess && sentAccessToken && latestAccess !== sentAccessToken) {
+    return latestAccess;
+  }
+
+  if (!customerRefreshPromise) {
+    const refreshUsed = getStoredCustomerRefresh();
+    if (!refreshUsed) {
+      return Promise.reject(new Error('No customer refresh token'));
+    }
+    customerRefreshPromise = axios
+      .post(getApiUrl('/auth/refresh/'), { refresh: refreshUsed })
+      .then((res) => {
+        const nextAccess = res.data.access;
+        sessionStorage.setItem('foodie_token_customer', nextAccess);
+        localStorage.setItem('foodie_token_customer', nextAccess);
+        if (res.data.refresh) {
+          sessionStorage.setItem('foodie_customer_refresh', res.data.refresh);
+          localStorage.setItem('foodie_customer_refresh', res.data.refresh);
+        }
+        return nextAccess;
+      })
+      .catch((err) => {
+        // Never wipe a newer valid session if storage was updated concurrently.
+        const currentRefresh = getStoredCustomerRefresh();
+        if (!currentRefresh || currentRefresh === refreshUsed) {
+          clearCustomerSessionStorage();
+        }
+        throw err;
+      })
+      .finally(() => {
+        customerRefreshPromise = null;
+      });
+  }
+  return customerRefreshPromise;
+}
+
 /*
  * Request Interceptor
  *
@@ -46,6 +104,13 @@ api.interceptors.request.use(
       config.url = cleanUrl;
     }
 
+    const restaurantCode =
+      sessionStorage.getItem('foodie_restaurant_code') ||
+      localStorage.getItem('foodie_restaurant_code');
+    if (restaurantCode) {
+      config.headers['X-Restaurant-Code'] = restaurantCode;
+    }
+
     const currentPath = window.location.pathname;
 
     const staffOrdering = sessionStorage.getItem('foodie_staff_ordering') === '1';
@@ -54,9 +119,7 @@ api.interceptors.request.use(
 
     const adminToken =
       sessionStorage.getItem('foodie_staff_access') ||
-      sessionStorage.getItem('foodie_token_admin') ||
-      localStorage.getItem('foodie_staff_access') ||
-      localStorage.getItem('foodie_token_admin');
+      sessionStorage.getItem('foodie_token_admin');
     const customerToken =
       sessionStorage.getItem('foodie_token_customer') ||
       localStorage.getItem('foodie_token_customer');
@@ -69,12 +132,11 @@ api.interceptors.request.use(
     if (token && token !== 'dummy-token') {
       config.headers.Authorization = `Bearer ${token}`;
     } else {
-      let guestToken = sessionStorage.getItem('foodie_guest_token') || localStorage.getItem('foodie_guest_token');
+      let guestToken = sessionStorage.getItem('foodie_guest_token');
       if (!guestToken && !isAdminRoute) {
         guestToken = 'gst_' + Date.now() + '_' + Math.random().toString(36).substring(2) + Math.random().toString(36).substring(2);
         try {
           sessionStorage.setItem('foodie_guest_token', guestToken);
-          localStorage.setItem('foodie_guest_token', guestToken);
         } catch {}
       }
       if (guestToken) config.headers['X-Guest-Token'] = guestToken;
@@ -83,7 +145,7 @@ api.interceptors.request.use(
     // Attach active authoritative branch header to all requests
     try {
       const activeBranch = typeof window !== 'undefined'
-        ? (localStorage.getItem('foodie_admin_selected_branch') || sessionStorage.getItem('foodie_admin_selected_branch') || localStorage.getItem('foodie_public_branch') || sessionStorage.getItem('foodie_public_branch'))
+        ? (sessionStorage.getItem('foodie_admin_selected_branch') || sessionStorage.getItem('foodie_public_branch'))
         : null;
       if (activeBranch && activeBranch !== 'ALL' && /^\d+$/.test(String(activeBranch).trim())) {
         config.headers['X-Branch-Id'] = String(activeBranch).trim();
@@ -157,7 +219,14 @@ api.interceptors.response.use(
        * Unauthorized (401)
        */
       if (error.response.status === 401) {
-        const currentPath = window.location.pathname;
+        const restaurantCode =
+      sessionStorage.getItem('foodie_restaurant_code') ||
+      localStorage.getItem('foodie_restaurant_code');
+    if (restaurantCode) {
+      config.headers['X-Restaurant-Code'] = restaurantCode;
+    }
+
+    const currentPath = window.location.pathname;
         const isAdminRoute = currentPath.startsWith('/admin') || currentPath.startsWith('/employee') || currentPath.startsWith('/db') || currentPath === '/login';
         if ((currentPath.startsWith('/admin') || currentPath.startsWith('/employee') || currentPath.startsWith('/db')) && currentPath !== '/admin/login' && !error.config?._retried) {
           return import('./staffClient').then(async ({ refreshStaffSession, clearStaffSession }) => {
@@ -186,48 +255,35 @@ api.interceptors.response.use(
             }
           }
         } else {
-          const sentCustomerAuth = Boolean(error.config?.headers?.Authorization);
+          const sentAuthHeader = String(error.config?.headers?.Authorization || '');
+          const sentCustomerAuth = Boolean(sentAuthHeader);
+          const sentAccessToken = sentAuthHeader.replace(/^Bearer\s+/i, '').trim();
+          const isRefreshRequest = String(error.config?.url || '').includes('/auth/refresh');
           const isCustomerOpenRoute = currentPath === '/customer/cart' || currentPath === '/customer/home' || currentPath.startsWith('/customer/food/');
-          if (sentCustomerAuth && !error.config?._retried) {
-            const refresh = sessionStorage.getItem('foodie_customer_refresh') || localStorage.getItem('foodie_customer_refresh');
+          if (sentCustomerAuth && !error.config?._retried && !isRefreshRequest) {
+            const refresh = getStoredCustomerRefresh();
             if (refresh) {
-              return import('axios').then(async ({ default: axios }) => {
-                try {
-                  const res = await axios.post(getApiUrl('/auth/refresh/'), { refresh });
-                  const access = res.data.access;
-                  sessionStorage.setItem('foodie_token_customer', access);
-                  localStorage.setItem('foodie_token_customer', access);
-                  if (res.data.refresh) {
-                    sessionStorage.setItem('foodie_customer_refresh', res.data.refresh);
-                    localStorage.setItem('foodie_customer_refresh', res.data.refresh);
-                  }
+              return refreshCustomerSession(sentAccessToken)
+                .then((access) => {
                   error.config._retried = true;
                   error.config.headers.Authorization = `Bearer ${access}`;
                   return api(error.config);
-                } catch {
-                  sessionStorage.removeItem('foodie_token_customer');
-                  sessionStorage.removeItem('foodie_auth_customer');
-                  sessionStorage.removeItem('foodie_customer_refresh');
-                  localStorage.removeItem('foodie_token_customer');
-                  localStorage.removeItem('foodie_auth_customer');
-                  localStorage.removeItem('foodie_customer_refresh');
-                  if (!isCustomerOpenRoute && currentPath !== '/customer/welcome' && currentPath !== '/') {
+                })
+                .catch(() => {
+                  if (!getStoredCustomerAccess() && !isCustomerOpenRoute && currentPath !== '/customer/welcome' && currentPath !== '/') {
                     window.location.href = '/customer/welcome';
                   }
                   return Promise.reject(error);
-                }
-              });
+                });
             }
           }
           if (sentCustomerAuth && error.config?._retried !== true) {
-            sessionStorage.removeItem('foodie_token_customer');
-            sessionStorage.removeItem('foodie_auth_customer');
-            sessionStorage.removeItem('foodie_customer_refresh');
-            localStorage.removeItem('foodie_token_customer');
-            localStorage.removeItem('foodie_auth_customer');
-            localStorage.removeItem('foodie_customer_refresh');
-            if (!isCustomerOpenRoute && currentPath !== '/customer/welcome' && currentPath !== '/') {
-              window.location.href = '/customer/welcome';
+            const latestAccess = getStoredCustomerAccess();
+            if (!latestAccess || latestAccess === sentAccessToken) {
+              clearCustomerSessionStorage();
+              if (!isCustomerOpenRoute && currentPath !== '/customer/welcome' && currentPath !== '/') {
+                window.location.href = '/customer/welcome';
+              }
             }
           }
         }

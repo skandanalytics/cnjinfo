@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { orderService } from '../services/orderService';
 import { notificationService } from '../services/notificationService';
 import { startOrderEvents } from '../services/orderEventsSocket';
+import { isFreshSyncEvent } from '../utils/storageGovernance';
 import { useAuth } from '../hooks/useAuth';
 import { getActiveBranchId } from '../services/branchResolution';
 
@@ -30,16 +31,15 @@ export const OrderProvider = ({ children }) => {
     if (typeof window === 'undefined') return false;
     return Boolean(
       sessionStorage.getItem('foodie_staff_access') ||
-      sessionStorage.getItem('foodie_token_admin') ||
-      localStorage.getItem('foodie_staff_access') ||
-      localStorage.getItem('foodie_token_admin')
+      sessionStorage.getItem('foodie_token_admin')
     );
   };
 
   const lastFetchTimeRef = useRef(0);
   const lastFetchParamsRef = useRef('');
+  const fetchSeqRef = useRef(0);
 
-  const loadStaffOrders = useCallback(async (showLoading = false) => {
+  const loadStaffOrders = useCallback(async (showLoading = false, forceBypassCache = false) => {
     if (!staffHasSession()) {
       setLoading(false);
       return;
@@ -57,12 +57,13 @@ export const OrderProvider = ({ children }) => {
     }
     const fetchKey = `${currentBranch || 'ALL'}_${user?.id || ''}`;
     const now = Date.now();
-    // In-flight & rapid duplicate protection: if identical branch/user fetched in last 600ms without explicit showLoading, skip
-    if (!showLoading && fetchKey === lastFetchParamsRef.current && (now - lastFetchTimeRef.current < 600)) {
+    // In-flight & rapid duplicate protection: if identical branch/user fetched in last 600ms without explicit showLoading or force, skip
+    if (!showLoading && !forceBypassCache && fetchKey === lastFetchParamsRef.current && (now - lastFetchTimeRef.current < 600)) {
       setLoading(false);
       return;
     }
 
+    const reqSeq = ++fetchSeqRef.current;
     isFetchingRef.current = true;
     lastFetchParamsRef.current = fetchKey;
     lastFetchTimeRef.current = now;
@@ -81,8 +82,9 @@ export const OrderProvider = ({ children }) => {
       const data = await listOrdersForUi({
         ...(isEmployee ? { mine: true } : {}),
         branchId: currentBranch || undefined,
-        force: showLoading
+        force: showLoading || forceBypassCache
       });
+      if (reqSeq !== fetchSeqRef.current) return;
       let list = Array.isArray(data) ? data : [];
       if (isEmployee && currentUser?.id) {
         list = list.filter(o => {
@@ -148,11 +150,21 @@ export const OrderProvider = ({ children }) => {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
         debounceTimer = null;
-        loadStaffOrdersRef.current(false);
+        loadStaffOrdersRef.current(false, true);
       }, 300);
     };
     const handleStorage = (e) => {
-      if (e.key === 'foodie_orders_sync_trigger' || e.key === 'foodie_data_sync' || e.key === 'foodie_last_placed_order') {
+      if (e.key === 'foodie_orders_sync_trigger' || e.key === 'foodie_data_sync') {
+        try {
+          const raw = e.newValue;
+          let ts = Number(raw);
+          if (!Number.isFinite(ts) && raw && raw.startsWith('{')) {
+            ts = Number(JSON.parse(raw)?.t);
+          }
+          if (!isFreshSyncEvent(ts)) return;
+        } catch {
+          return;
+        }
         handleOrdersUpdated();
       }
     };
@@ -231,8 +243,10 @@ export const OrderProvider = ({ children }) => {
       throw new Error('This order is already being updated.');
     }
     pendingStatusIds.current.add(key);
+    fetchSeqRef.current += 1;
     try {
       const updated = await orderService.updateOrderStatus(id, status, reason);
+      fetchSeqRef.current += 1;
       if (updated) {
         setOrders((prevOrders) => uniqueById(prevOrders.map((o) => (
           String(o.id) === key ? { ...o, ...updated } : o

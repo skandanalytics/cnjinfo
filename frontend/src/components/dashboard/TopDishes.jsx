@@ -1,11 +1,9 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { getImageUrl } from '../../utils/imageUtils';
 import { useBranch } from '../../context/BranchContext';
 import { FiAward } from 'react-icons/fi';
 
 export const TopDishes = ({ dishes = [] }) => {
-  const navigate = useNavigate();
   const { branches, selectedBranch } = useBranch();
 
   const maxOrders = dishes.length > 0 ? Math.max(...dishes.map(d => d.count || 1), 1) : 1;
@@ -22,13 +20,6 @@ export const TopDishes = ({ dishes = [] }) => {
         <h5 className="fw-bold mb-0" style={{ fontSize: '18px', letterSpacing: '-0.3px', color: 'var(--text-primary)' }}>
           Top Selling Items
         </h5>
-        <button
-          onClick={() => navigate('/admin/menus')}
-          className="btn btn-sm btn-link text-decoration-none fw-bold p-0"
-          style={{ fontSize: '13px', color: 'var(--primary-color)' }}
-        >
-          View All
-        </button>
       </div>
       
       {dishes.length === 0 ? (
@@ -49,9 +40,8 @@ export const TopDishes = ({ dishes = [] }) => {
             return (
               <div 
                 key={dish.id || index} 
-                onClick={() => navigate('/admin/menus')}
-                className="d-flex align-items-center justify-content-between p-2 rounded-3 transition-all cursor-pointer hover-bg"
-                style={{ cursor: 'pointer', gap: '14px' }}
+                className="d-flex align-items-center justify-content-between p-2 rounded-3"
+                style={{ gap: '14px' }}
               >
                 {/* Food Image Thumbnail */}
                 <div className="flex-shrink-0" style={{ width: '48px', height: '48px' }}>

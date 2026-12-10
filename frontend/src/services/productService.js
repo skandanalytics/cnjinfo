@@ -12,14 +12,8 @@ const _isValidId = (id) => {
   return s !== '' && s !== 'undefined' && s !== 'null' && s !== 'NaN';
 };
 
-const mapStatusToFrontend = (status, stock) => {
-  if (stock !== undefined && stock !== null && stock !== '') return classifyStock(stock);
-  if (!status) return 'In Stock';
-  const s = String(status).toUpperCase();
-  if (s === 'IN_STOCK') return 'In Stock';
-  if (s === 'OUT_OF_STOCK') return 'Out of Stock';
-  if (s === 'LOW_STOCK') return 'Low Stock';
-  return status;
+const mapStatusToFrontend = () => {
+  return 'In Stock';
 };
 
 const mapProductToFrontend = (food, categories, inventory, images) => {
@@ -505,7 +499,6 @@ export const productService = {
       cachedMappedProductsTime = Date.now();
       cachedMappedProductsBranchId = String(branchId);
       sessionStorage.setItem('foodie_public_branch', String(branchId));
-      localStorage.setItem('foodie_public_branch', String(branchId));
       return mapped;
     }
 

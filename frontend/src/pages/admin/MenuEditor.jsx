@@ -29,7 +29,7 @@ export const MenuEditor = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
-  const { hasBranches, branchesLoading, branches, selectedBranch, isBranchReadOnly, isSelectedBranchReadOnly } = useBranch();
+  const { hasBranches, branchesLoading, branches, selectedBranch, setSelectedBranch, isBranchReadOnly, isSelectedBranchReadOnly } = useBranch();
 
   const [allMenus, setAllMenus] = useState([]);
   const [menu, setMenu] = useState(null);
@@ -37,6 +37,7 @@ export const MenuEditor = () => {
   const [dishes, setDishes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [selectedFoodTypes, setSelectedFoodTypes] = useState([]); // array of 'veg' | 'non-veg' | 'vegan'
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'in_stock' | 'low_stock' | 'out_of_stock'
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
@@ -68,13 +69,17 @@ export const MenuEditor = () => {
   }, [search, selectedFoodTypes, statusFilter, offersOnly, selectedCategories]);
 
   const isAllBranchesMode = Boolean(selectedBranch === 'ALL');
+  const selectedBranchRef = React.useRef(selectedBranch);
+  selectedBranchRef.current = selectedBranch;
   const activeBranchObj = (branches || []).find(b => String(b.id) === String(selectedBranch));
   const [expandedBranches, setExpandedBranches] = useState({});
 
   const toggleBranchAccordion = (bId) => {
-    setExpandedBranches(prev => ({
-      [String(bId)]: !prev[String(bId)]
-    }));
+    const isOpening = !expandedBranches[String(bId)];
+    setExpandedBranches({ [String(bId)]: isOpening });
+    if (isOpening && typeof setSelectedBranch === 'function') {
+      setSelectedBranch(String(bId));
+    }
   };
 
   const isBranchExpanded = (bId) => {
@@ -102,13 +107,21 @@ export const MenuEditor = () => {
   const fetchDetails = async (showLoading = true) => {
     if (showLoading) setLoading(true);
     try {
-      const branchToPass = selectedBranch === 'ALL' ? 'ALL' : selectedBranch;
+      const currentBranch = selectedBranchRef.current;
+      const branchToPass = currentBranch === 'ALL' ? 'ALL' : currentBranch;
       const [menuData, dishData] = await Promise.all([
         menuService.getMenus(branchToPass || true),
         productService.getProducts(true, branchToPass)
       ]);
-      setAllMenus(menuData || []);
-      setDishes(dishData || []);
+      const filterByBranch = (items) => {
+        if (!branchToPass || branchToPass === 'ALL') return items || [];
+        return (items || []).filter((item) => {
+          const bId = item?.branch?.id || item?.branch_id || item?.branchId || item?.branch;
+          return !bId || String(bId) === String(branchToPass);
+        });
+      };
+      setAllMenus(filterByBranch(menuData));
+      setDishes(filterByBranch(dishData));
 
       if (menuId && menuId !== 'all') {
         const matchedMenu = (menuData || []).find((m) =>
@@ -132,19 +145,28 @@ export const MenuEditor = () => {
 
   const fetchDetailsSilently = async () => {
     try {
-      const branchToPass = selectedBranch === 'ALL' ? 'ALL' : selectedBranch;
+      const currentBranch = selectedBranchRef.current;
+      const branchToPass = currentBranch === 'ALL' ? 'ALL' : currentBranch;
       const [menuData, dishData] = await Promise.all([
         menuService.getMenus(branchToPass || true),
         productService.getProducts(true, branchToPass)
       ]);
-      setAllMenus(menuData || []);
-      setDishes(dishData || []);
+      const filterByBranch = (items) => {
+        if (!branchToPass || branchToPass === 'ALL') return items || [];
+        return (items || []).filter((item) => {
+          const bId = item?.branch?.id || item?.branch_id || item?.branchId || item?.branch;
+          return !bId || String(bId) === String(branchToPass);
+        });
+      };
+      setAllMenus(filterByBranch(menuData));
+      setDishes(filterByBranch(dishData));
     } catch (e) {
       console.error("Error polling menu details:", e);
     }
   };
 
   useEffect(() => {
+    setSelectedCategories([]);
     fetchDetails(false);
   }, [selectedBranch]);
 
@@ -167,7 +189,12 @@ export const MenuEditor = () => {
       }
     };
 
-    const handleBranchSync = () => {
+    const handleBranchSync = (e) => {
+      const nextBranch = e?.detail?.branchId ?? localStorage.getItem('foodie_admin_selected_branch');
+      if (nextBranch) {
+        selectedBranchRef.current = String(nextBranch);
+      }
+      setSelectedCategories([]);
       fetchDetails(true);
     };
     window.addEventListener('foodie_branch_selected', handleBranchSync);
@@ -310,17 +337,33 @@ export const MenuEditor = () => {
     }
   };
 
-  // Derive unique categories from both menus and dishes
+  // Derive unique categories from both menus and dishes (scoped to active branch when not in ALL mode)
+  const scopedMenus = React.useMemo(() => {
+    if (isAllBranchesMode || !selectedBranch || selectedBranch === 'ALL') return allMenus || [];
+    return (allMenus || []).filter((m) => {
+      const bId = m?.branch?.id || m?.branch_id || m?.branchId || m?.branch;
+      return !bId || String(bId) === String(selectedBranch);
+    });
+  }, [allMenus, isAllBranchesMode, selectedBranch]);
+
+  const scopedDishes = React.useMemo(() => {
+    if (isAllBranchesMode || !selectedBranch || selectedBranch === 'ALL') return dishes || [];
+    return (dishes || []).filter((d) => {
+      const bId = d?.branch?.id || d?.branch_id || d?.branchId || d?.branch;
+      return !bId || String(bId) === String(selectedBranch);
+    });
+  }, [dishes, isAllBranchesMode, selectedBranch]);
+
   const categoriesList = React.useMemo(() => {
     const map = new Map();
-    (allMenus || []).forEach(m => {
+    scopedMenus.forEach(m => {
       const feName = getFrontendCategoryName(m.name);
       const norm = normalizeCategoryName(feName);
       if (!map.has(norm)) {
         map.set(norm, { id: m.id, name: feName, originalName: m.name, description: m.description || '', status: m.status });
       }
     });
-    (dishes || []).forEach(d => {
+    scopedDishes.forEach(d => {
       const cat = d.category || 'Other';
       const feName = getFrontendCategoryName(cat);
       const norm = normalizeCategoryName(feName);
@@ -329,7 +372,7 @@ export const MenuEditor = () => {
       }
     });
     return Array.from(map.values());
-  }, [allMenus, dishes]);
+  }, [scopedMenus, scopedDishes]);
 
   const isAllSelected = selectedCategories.length === 0;
 
@@ -354,7 +397,7 @@ export const MenuEditor = () => {
     : `${selectedCategoryObjs.length} Categories Selected`;
 
   // 1. Filter dishes that belong to ANY of the selected categories (or all if isAllSelected)
-  const menuDishes = dishes.filter((dish) => {
+  const menuDishes = scopedDishes.filter((dish) => {
     if (isAllSelected) return true;
     return selectedCategoryObjs.some(cat => isDishInCategory(dish, cat));
   });
@@ -691,9 +734,13 @@ export const MenuEditor = () => {
         }
       />
 
-      {/* Unified Filter Bar: Hidden when no categories exist or when in All Branches mode */}
-      {hasCategories && !isAllBranchesMode && (
-        <div className="card rounded-4 border-0 shadow-sm p-3 mb-4 bg-white">
+      {/* Unified Filter Bar: Hidden when no categories or no dishes exist, or when in All Branches mode */}
+      {hasCategories && !isAllBranchesMode && dishes.length > 0 && (
+        <div
+          className="card rounded-4 border-0 shadow-sm p-3 mb-4 bg-white"
+          style={{ position: 'sticky', top: '10px', zIndex: 20 }}
+          data-testid="menu-editor-sticky-filters"
+        >
           <div className="d-flex align-items-center justify-content-between flex-wrap gap-3">
             {/* Search Box */}
             <div className="flex-grow-1" style={{ minWidth: '240px', maxWidth: '420px' }}>
@@ -705,21 +752,61 @@ export const MenuEditor = () => {
                   style={{ height: '42px', fontSize: '13px' }}
                   placeholder="Search dishes (e.g. idli, pizza, burger...)"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onFocus={() => setShowSuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setShowSuggestions(true);
+                  }}
                 />
                 {search && (
                   <button
                     type="button"
                     className="btn btn-sm position-absolute top-50 end-0 translate-middle-y me-2 text-secondary p-0"
-                    onClick={() => setSearch('')}
+                    onClick={() => {
+                      setSearch('');
+                      setShowSuggestions(false);
+                    }}
                   >
                     <FiX />
                   </button>
                 )}
+                {showSuggestions && search.trim().length > 0 && (() => {
+                  const q = search.trim().toLowerCase();
+                  const matches = (dishes || [])
+                    .filter((d) => String(d.name || '').toLowerCase().includes(q) || String(d.category || '').toLowerCase().includes(q))
+                    .slice(0, 8);
+                  return (
+                    <div
+                      className="position-absolute start-0 end-0 mt-1 bg-white border rounded-3 shadow-sm overflow-auto"
+                      style={{ zIndex: 1030, maxHeight: '240px' }}
+                    >
+                      {matches.length === 0 ? (
+                        <div className="px-3 py-2 small text-muted">No matching dishes</div>
+                      ) : (
+                        matches.map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            className="w-100 text-start btn btn-sm btn-link text-decoration-none text-dark px-3 py-2 border-bottom d-flex justify-content-between align-items-center"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setSearch(m.name);
+                              setShowSuggestions(false);
+                            }}
+                          >
+                            <span className="fw-semibold text-truncate">{m.name}</span>
+                            <span className="small text-muted ms-2 flex-shrink-0">{m.category}</span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
-            <div className="d-flex align-items-center gap-2 flex-wrap">
+            <div className="d-flex align-items-center justify-content-end gap-2 flex-wrap ms-auto">
               {/* Food Type Buttons (Icon Only, Checkbox Toggle) */}
               <div className="d-inline-flex align-items-center gap-2.5 px-2 py-1 bg-light rounded-pill border border-light-subtle">
                 <button
@@ -900,7 +987,7 @@ export const MenuEditor = () => {
               : null;
 
             return (
-              <div key={b.id} className="card rounded-4 border shadow-xs overflow-hidden bg-white" style={{ borderColor: '#E2E8F0' }}>
+              <div key={b.id} className="card rounded-4 border shadow-xs bg-white" style={{ borderColor: '#E2E8F0', overflow: 'clip' }}>
                 <div 
                   className="card-header bg-light d-flex align-items-center justify-content-between p-3.5 user-select-none transition-all"
                   onClick={() => toggleBranchAccordion(b.id)}
@@ -923,9 +1010,14 @@ export const MenuEditor = () => {
                 {isExpanded && (
                   <div className="card-body p-3">
                     {/* Branch-scoped toolbar for All Branches Mode */}
-                    <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-2 border-bottom" style={{ borderColor: '#F1F5F9' }}>
+                    <div
+                      className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 py-2 border-bottom"
+                      style={{ position: 'sticky', top: '10px', zIndex: 20, backgroundColor: '#FFFFFF', borderColor: '#F1F5F9' }}
+                      data-testid={`menu-editor-branch-sticky-filters-${b.id}`}
+                    >
                       <div className="d-flex align-items-center gap-2 flex-grow-1 flex-wrap" style={{ minWidth: '240px' }}>
-                        {/* Search Box */}
+                        {/* Search Box (Hidden when branch has no dishes) */}
+                        {allBranchDishes.length > 0 && (
                         <div className="position-relative" style={{ minWidth: '200px', maxWidth: '320px', flex: '1 1 200px' }}>
                           <FiSearch className="position-absolute top-50 start-0 translate-middle-y ms-3 text-secondary" size={14} />
                           <input
@@ -946,6 +1038,7 @@ export const MenuEditor = () => {
                             </button>
                           )}
                         </div>
+                        )}
 
                         {/* Food Type Buttons (Icon Only, Checkbox Toggle) */}
                         <div className="d-inline-flex align-items-center gap-2.5 px-2 py-1 bg-light rounded-pill border border-light-subtle">
@@ -1033,6 +1126,7 @@ export const MenuEditor = () => {
                         */}
 
                         {/* View Mode Toggle: Grid Icon (Card View) vs Table/List Icon (List View) */}
+                        {allBranchDishes.length > 0 && (
                         <div className="btn-group p-1 bg-light rounded-pill border border-light-subtle shadow-xs" role="group" aria-label="Branch menu view mode">
                           <button
                             type="button"
@@ -1059,6 +1153,7 @@ export const MenuEditor = () => {
                             <FiList size={14} />
                           </button>
                         </div>
+                        )}
                       </div>
 
                       {isAdmin && !isBranchReadOnly(b) && (
@@ -1098,7 +1193,7 @@ export const MenuEditor = () => {
                         className="card rounded-3 border shadow-xs p-2.5 mb-3"
                         style={{ backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }}
                       >
-                        <div className="d-flex align-items-center gap-2 flex-wrap">
+                        <div className="d-flex align-items-center justify-content-start gap-2 flex-wrap">
                           <span className="small fw-bold me-1 text-secondary" style={{ fontSize: '12.5px' }}>
                             Categories:
                           </span>
@@ -1185,7 +1280,7 @@ export const MenuEditor = () => {
                                 className="btn btn-sm btn-outline-danger d-flex align-items-center gap-1 py-1 px-2.5 rounded-pill fw-bold"
                                 style={{ fontSize: '11.5px' }}
                               >
-                                <FiEdit2 size={12} /> Rename
+                                <FiEdit2 size={12} /> Edit
                               </button>
                               <button
                                 type="button"
@@ -1405,7 +1500,7 @@ export const MenuEditor = () => {
                   title={`Rename / Edit category "${currentCategoryName}"`}
                 >
                   <FiEdit2 size={13} className="me-1" />
-                  <span>Rename Category</span>
+                  <span>Edit Category</span>
                 </button>
 
                 <button
