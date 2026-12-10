@@ -102,16 +102,22 @@ export const AddDishModal = ({
           unique.push({ value: 'Combo Offer', label: 'Combo Offer' });
           seen.add('Combo Offer');
         }
-        if (defaultCategory && !defaultCategory.includes('Categories Selected') && !seen.has(defaultCategory)) {
+        const isRealDefaultCategory = Boolean(
+          defaultCategory &&
+          defaultCategory !== 'All' &&
+          defaultCategory !== 'All Categories' &&
+          !defaultCategory.includes('Categories Selected')
+        );
+        if (isRealDefaultCategory && !seen.has(defaultCategory)) {
           unique.push({ value: defaultCategory, label: defaultCategory });
           seen.add(defaultCategory);
         }
         if (unique.length === 0) {
           setCategories([{ value: '', label: 'No categories available — create a category first', disabled: true }]);
         } else {
-          setCategories(unique);
-          if (!defaultCategory || defaultCategory.includes('Categories Selected')) {
-            setCategory(unique[0].value);
+          setCategories([{ value: '', label: 'Select Category', disabled: true }, ...unique]);
+          if (!isRealDefaultCategory) {
+            setCategory('');
           }
         }
       } catch (e) {
@@ -125,7 +131,13 @@ export const AddDishModal = ({
     };
     if (isOpen) {
       loadCategories();
-      if (defaultCategory && !defaultCategory.includes('Categories Selected')) {
+      const isRealDefault = Boolean(
+        defaultCategory &&
+        defaultCategory !== 'All' &&
+        defaultCategory !== 'All Categories' &&
+        !defaultCategory.includes('Categories Selected')
+      );
+      if (isRealDefault) {
         setCategory(defaultCategory);
       } else {
         setCategory('');

@@ -807,8 +807,7 @@ export const Kitchen = () => {
               {/* Column 1: New Tickets */}
               <div className={`col-12 col-md-6 col-xl-3 flex-column ${activeStageTab === 'ALL' || activeStageTab === 'NEW' ? 'd-flex' : 'd-none'}`}>
               <div className="card border-0 rounded-0 shadow-xs overflow-hidden d-flex flex-column h-100 w-100" style={{ backgroundColor: '#F8FAFC', minHeight: '460px', height: '100%' }}>
-                {/* Color Accent Bar (Single heading set is in sticky status bar above) */}
-                <div style={{ height: '4px', backgroundColor: '#EF4444' }} />
+                {/* Single heading set is in sticky status bar above */}
 
                 <div className="p-2.5 d-flex flex-column gap-3 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
                   {pendingOrders.length === 0 ? (
@@ -927,8 +926,7 @@ export const Kitchen = () => {
             {/* Column 2: Preparing */}
             <div className={`col-12 col-md-6 col-xl-3 flex-column ${activeStageTab === 'ALL' || activeStageTab === 'PREPARING' ? 'd-flex' : 'd-none'}`}>
               <div className="card border-0 rounded-0 shadow-xs overflow-hidden d-flex flex-column h-100 w-100" style={{ backgroundColor: '#F8FAFC', minHeight: '460px', height: '100%' }}>
-                {/* Color Accent Bar (Single heading set is in sticky status bar above) */}
-                <div style={{ height: '4px', backgroundColor: '#F59E0B' }} />
+                {/* Single heading set is in sticky status bar above */}
 
                 <div className="p-2.5 d-flex flex-column gap-3 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
                   {preparingOrders.length === 0 ? (
@@ -1046,8 +1044,7 @@ export const Kitchen = () => {
             {/* Column 3: Ready / Serving */}
             <div className={`col-12 col-md-6 col-xl-3 flex-column ${activeStageTab === 'ALL' || activeStageTab === 'READY' ? 'd-flex' : 'd-none'}`}>
               <div className="card border-0 rounded-0 shadow-xs overflow-hidden d-flex flex-column h-100 w-100" style={{ backgroundColor: '#F8FAFC', minHeight: '460px', height: '100%' }}>
-                {/* Color Accent Bar (Single heading set is in sticky status bar above) */}
-                <div style={{ height: '4px', backgroundColor: '#0284C7' }} />
+                {/* Single heading set is in sticky status bar above */}
 
                 <div className="p-2.5 d-flex flex-column gap-3 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
                   {readyOrders.length === 0 ? (
@@ -1165,8 +1162,7 @@ export const Kitchen = () => {
             {/* Column 4: Completed */}
             <div className={`col-12 col-md-6 col-xl-3 flex-column ${activeStageTab === 'ALL' || activeStageTab === 'COMPLETED' ? 'd-flex' : 'd-none'}`}>
               <div className="card border-0 rounded-0 shadow-xs overflow-hidden d-flex flex-column h-100 w-100" style={{ backgroundColor: '#F8FAFC', minHeight: '460px', height: '100%' }}>
-                {/* Color Accent Bar (Single heading set is in sticky status bar above) */}
-                <div style={{ height: '4px', backgroundColor: '#16A34A' }} />
+                {/* Single heading set is in sticky status bar above */}
 
                 <div className="p-2.5 d-flex flex-column gap-3 flex-grow-1" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0 }}>
                   {completedOrders.length === 0 ? (

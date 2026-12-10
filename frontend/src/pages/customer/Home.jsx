@@ -59,6 +59,36 @@ export const Home = () => {
   const isMenuLoading = loading || catLoading;
 
   useEffect(() => {
+    // Real-time availability sync for customer menu (Bug 6: no manual refresh needed)
+    const syncMenuAvailability = () => {
+      if (typeof refetch === 'function') refetch(true);
+      if (typeof refetchCategories === 'function') refetchCategories(true);
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncMenuAvailability();
+    };
+    window.addEventListener('foodie_products_updated', syncMenuAvailability);
+    window.addEventListener('foodie_categories_updated', syncMenuAvailability);
+    window.addEventListener('foodie_data_sync_refetch', syncMenuAvailability);
+    window.addEventListener('focus', syncMenuAvailability);
+    document.addEventListener('visibilitychange', handleVisibility);
+    const pollTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        syncMenuAvailability();
+      }
+    }, 5000);
+
+    return () => {
+      window.removeEventListener('foodie_products_updated', syncMenuAvailability);
+      window.removeEventListener('foodie_categories_updated', syncMenuAvailability);
+      window.removeEventListener('foodie_data_sync_refetch', syncMenuAvailability);
+      window.removeEventListener('focus', syncMenuAvailability);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      clearInterval(pollTimer);
+    };
+  }, [refetch, refetchCategories]);
+
+  useEffect(() => {
     if (!isMenuLoading && !error && (!products || products.length === 0)) {
       listOpenBranches().then(rows => setOpenBranches(rows || [])).catch(() => {});
     }

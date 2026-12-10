@@ -692,6 +692,7 @@ function mapFood(f, stockByFood) {
     calories: f.calories,
     is_orderable: f.is_orderable,
     is_sold_out: f.is_sold_out,
+    menu_available: f.menu_available !== false,
     category_timing_enabled: Boolean(f.category_timing_enabled),
     category_available_from: f.category_available_from || null,
     category_available_to: f.category_available_to || null,

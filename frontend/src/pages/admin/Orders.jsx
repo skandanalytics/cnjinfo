@@ -990,8 +990,8 @@ export const Orders = () => {
         </div>
       )}
 
-      {/* Order List / Table */}
-      {loading ? (
+      {/* Order List / Table (Hidden when All Branches accordions are displayed) */}
+      {effectiveBranch === 'ALL' && restaurants.length > 1 ? null : loading ? (
         <Loader />
       ) : filteredParentOrders.length === 0 ? (
         <EmptyState

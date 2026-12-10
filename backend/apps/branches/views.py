@@ -488,31 +488,7 @@ class PublicAvailableTablesView(APIView):
         branch = Branch.objects.filter(pk=branch_id, is_active=True).first()
         if branch is None:
             return Response({"detail": "Branch not found."}, status=status.HTTP_404_NOT_FOUND)
-        try:
-            blocking_orders = Order.objects.filter(
-                branch_id=branch_id,
-            ).exclude(status=Order.Status.CANCELLED).filter(
-                Q(status__in=Order.ACTIVE_STATUSES) | ~Q(payment_status=Order.PaymentStatus.PAID)
-            )
-            direct_ids = set(
-                blocking_orders.filter(table__isnull=False).values_list("table_id", flat=True)
-            )
-            child_dinein_ids = set(
-                blocking_orders.filter(
-                    parent_order__table__isnull=False,
-                    order_type=Order.Type.DINE_IN,
-                ).values_list("parent_order__table_id", flat=True)
-            )
-            blocking_table_ids = direct_ids | child_dinein_ids
-            idle_ids = list(
-                branch.tables.filter(status=DiningTable.Status.OCCUPIED)
-                .exclude(id__in=blocking_table_ids)
-                .values_list("id", flat=True)
-            )
-            if idle_ids:
-                branch.tables.filter(id__in=idle_ids).update(status=DiningTable.Status.AVAILABLE)
-        except Exception:
-            pass
+        # Tables remain OCCUPIED after payment/completion until staff clicks "Ready To Clean" (/api/tables/<id>/clean/).
         tables = branch.tables.filter(is_active=True).order_by("table_number")
         return Response([{
             "id": t.id, "table_number": t.table_number, "location": t.location, "capacity": t.capacity,

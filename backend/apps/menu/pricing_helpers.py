@@ -60,9 +60,26 @@ def set_dish_manual_override(food, enabled: bool):
         cache.delete(_override_cache_key(food.id))
 
 
+def _menu_disabled_cache_key(food_id):
+    return f"dish_menu_disabled:{food_id}"
+
+
+def is_dish_menu_available(food):
+    from django.core.cache import cache
+    return not bool(cache.get(_menu_disabled_cache_key(food.id), False))
+
+
+def set_dish_menu_available(food, enabled: bool):
+    from django.core.cache import cache
+    if enabled:
+        cache.delete(_menu_disabled_cache_key(food.id))
+    else:
+        cache.set(_menu_disabled_cache_key(food.id), True, timeout=86400)
+
+
 def is_orderable(food, now=None):
-    """Visible, dish availability ON (with unlimited stock), and either category is open OR dish has manual override."""
-    if not food.is_active or food.is_sold_out:
+    """Visible, not out-of-stock, menu availability ON, and either category is open OR dish has manual override."""
+    if not food.is_active or food.is_sold_out or not is_dish_menu_available(food):
         return False
     cat_avail = food.category.is_available_now(now) if getattr(food, "category_id", None) and food.category else True
     if cat_avail:

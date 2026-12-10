@@ -681,8 +681,8 @@ export const OrderDetailsModal = ({
           }
           return (
             <span
-              className="badge rounded-pill fw-semibold px-2.5 py-1"
-              style={{ fontSize: '11.5px', color: stColor, backgroundColor: `${stColor}15`, border: `1px solid ${stColor}40` }}
+              className="fw-semibold"
+              style={{ fontSize: '12.5px', color: stColor, cursor: 'default' }}
               data-testid="order-details-status-pill"
             >
               {stLabel}

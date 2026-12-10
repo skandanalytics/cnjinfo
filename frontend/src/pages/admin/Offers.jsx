@@ -389,7 +389,7 @@ export const Offers = () => {
         showBackButton
         actions={
           <div className="directory-toolbar">
-            {((activeTab === 'dishes' && discountedDishes.length > 0) || (activeTab === 'coupons' && coupons.length > 0)) && (
+            {((activeTab === 'dishes' && discountedDishes.length > 0) || (activeTab === 'coupons' && coupons.length > 3)) && (
             <SearchBar
               placeholder={activeTab === 'dishes' ? "Search dish offers..." : "Search coupons..."}
               value={search}

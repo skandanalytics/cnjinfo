@@ -183,6 +183,7 @@ class FoodSerializer(BranchBoundSerializerMixin, serializers.ModelSerializer):
     stock = serializers.SerializerMethodField()
     is_orderable = serializers.SerializerMethodField()
     manual_override = serializers.SerializerMethodField()
+    menu_available = serializers.SerializerMethodField()
     category_timing_enabled = serializers.BooleanField(source="category.timing_enabled", read_only=True)
     category_available_from = serializers.TimeField(source="category.available_from", read_only=True)
     category_available_to = serializers.TimeField(source="category.available_to", read_only=True)
@@ -197,7 +198,7 @@ class FoodSerializer(BranchBoundSerializerMixin, serializers.ModelSerializer):
                   "category_is_available_now", "category_available_from_display",
                   "name", "description", "ingredients", "diet_type",
                   "price", "original_price", "discounted_price", "current_discount", "calories",
-                  "is_active", "is_sold_out", "stock_status", "stock", "is_orderable", "manual_override", "initial_stock", "image_url", "images",
+                  "is_active", "is_sold_out", "menu_available", "stock_status", "stock", "is_orderable", "manual_override", "initial_stock", "image_url", "images",
                   "primary_image", "customizations", "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
         validators = []
@@ -211,6 +212,10 @@ class FoodSerializer(BranchBoundSerializerMixin, serializers.ModelSerializer):
     def get_stock(self, obj):
         inv = getattr(obj, "inventory", None)
         return inv.quantity if inv else None
+
+    def get_menu_available(self, obj):
+        from .pricing_helpers import is_dish_menu_available
+        return is_dish_menu_available(obj)
 
     def create(self, validated_data):
         initial_stock = validated_data.pop("initial_stock", None)

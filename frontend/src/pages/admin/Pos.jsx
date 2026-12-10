@@ -9,7 +9,7 @@ import Badge from '../../components/common/Badge';
 import formatCurrency from '../../utils/formatCurrency';
 import { useAuth } from '../../hooks/useAuth';
 import { tableService } from '../../services/tableService';
-import { productService } from '../../services/productService';
+import { productService, clearStaticProductCache } from '../../services/productService';
 import { menuService } from '../../services/menuService';
 import { couponService } from '../../services/couponService';
 import { branchService } from '../../services/branchService';
@@ -369,6 +369,30 @@ export const Pos = () => {
     window.addEventListener('foodie_branch_selected', handleBranchSync);
     return () => window.removeEventListener('foodie_branch_selected', handleBranchSync);
   }, [user, branches, selectedBranchId]);
+
+  const previousBranchIdRef = useRef(undefined);
+  useEffect(() => {
+    const prev = previousBranchIdRef.current;
+    previousBranchIdRef.current = selectedBranchId;
+    if (prev === undefined || prev === null || String(prev) === String(selectedBranchId)) return;
+    // Bug 10: Clear previous branch selections, table, customer details, cart & draft when switching branches
+    const isContinueUrl = searchParams.get('continue') === '1' || Boolean(searchParams.get('order'));
+    if (isContinueUrl) return;
+    setSelectedTable(null);
+    previouslySelectedTableRef.current = null;
+    setCustomerPhone('');
+    setCustomerName('');
+    setCartItems([]);
+    setAppliedCoupon(null);
+    setHasSavedCart(false);
+    setParentOrder(null);
+    setOrderError('');
+    try {
+      sessionStorage.removeItem(getDraftKey());
+      sessionStorage.removeItem('foodie_pos_cart');
+    } catch {}
+    clearStaticProductCache();
+  }, [selectedBranchId]);
 
   const getSelectedTableLabel = (tbl) => {
     if (!tbl) return '';

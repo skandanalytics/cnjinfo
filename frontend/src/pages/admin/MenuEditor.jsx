@@ -510,24 +510,18 @@ export const MenuEditor = () => {
   };
 
   const handleToggleOutOfStock = async (dish) => {
-    const currentlyOutOfStock =
-      dish.is_sold_out === true ||
-      dish.is_orderable === false ||
-      dish.status === 'Out of Stock' ||
-      dish.status === 'OUT_OF_STOCK' ||
-      dish.stock_status === 'OUT_OF_STOCK' ||
-      (dish.stock !== undefined && dish.stock !== null && dish.stock !== '' && Number.isFinite(Number(dish.stock)) && Number(dish.stock) <= 0);
+    const currentlyOutOfStock = dish.is_sold_out === true;
+    const nextSoldOut = !currentlyOutOfStock;
     try {
-      await productService.updateProduct(dish.id, {
-        is_sold_out: !currentlyOutOfStock,
-        is_orderable: currentlyOutOfStock,
-        status: currentlyOutOfStock ? 'In Stock' : 'Out of Stock',
-        stock: currentlyOutOfStock ? Math.max(Number(dish.stock) || 0, 50) : 0,
+      const { staffJson } = await import('../../services/adminApi');
+      await staffJson(`/foods/${dish.id}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_sold_out: nextSoldOut }),
       });
       clearStaticProductCache();
       await fetchDetailsSilently();
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('foodie_inventory_updated'));
+        window.dispatchEvent(new CustomEvent('foodie_products_updated'));
       }
     } catch (err) {
       console.error('Failed to toggle out of stock status:', err);
@@ -555,13 +549,7 @@ export const MenuEditor = () => {
       finalPrice = Math.round(baseOriginalPrice * (1 - discPct / 100));
     }
 
-    const isConfirmedOutOfStock =
-      dish.is_sold_out === true ||
-      dish.is_orderable === false ||
-      dish.status === 'Out of Stock' ||
-      dish.status === 'OUT_OF_STOCK' ||
-      dish.stock_status === 'OUT_OF_STOCK' ||
-      (dish.stock !== undefined && dish.stock !== null && dish.stock !== '' && Number.isFinite(Number(dish.stock)) && Number(dish.stock) <= 0);
+    const isConfirmedOutOfStock = dish.is_sold_out === true;
 
     const currentStock = dish.stock !== undefined && dish.stock !== null && dish.stock !== '' ? Number(dish.stock) : 10;
     const isOutOfStock = isConfirmedOutOfStock;

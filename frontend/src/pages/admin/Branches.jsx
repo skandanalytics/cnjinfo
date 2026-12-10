@@ -56,6 +56,7 @@ export const Branches = () => {
   } = useBranch();
 
   const [search, setSearch] = useState('');
+  const [showLocationDropdown, setShowLocationDropdown] = useState(false);
 
   const navigate = useNavigate();
   const isSuperAdmin = Boolean(
@@ -493,36 +494,69 @@ export const Branches = () => {
             )}
 
             {/* Row 2: Location * | Status * */}
-            <div className="col-12 col-md-6">
+            <div className="col-12 col-md-6 position-relative">
               <label className="form-label text-dark fw-normal small mb-1" style={{ fontSize: '13px' }}>
                 Location <span className="text-danger">*</span>
               </label>
               <input
                 type="text"
                 name="city"
-                list="branch-location-suggestions"
-                autoComplete="on"
+                autoComplete="off"
                 className="form-control rounded-3"
                 style={{ minHeight: '42px', border: '1.5px solid #CBD5E1', fontSize: '14px' }}
                 placeholder="Enter city name"
                 value={formData.city}
-                onChange={handleFormChange}
+                onFocus={() => setShowLocationDropdown(true)}
+                onBlur={() => setTimeout(() => setShowLocationDropdown(false), 150)}
+                onChange={(e) => {
+                  handleFormChange(e);
+                  setShowLocationDropdown(true);
+                }}
                 required
               />
-              <datalist id="branch-location-suggestions">
-                <option value="Bengaluru" />
-                <option value="Tumakuru" />
-                <option value="Mysuru" />
-                <option value="Hyderabad" />
-                <option value="Chennai" />
-                <option value="Mumbai" />
-                <option value="Delhi" />
-                <option value="Pune" />
-                <option value="Kolkata" />
-                <option value="Ahmedabad" />
-                <option value="Jaipur" />
-                <option value="Kochi" />
-              </datalist>
+              {showLocationDropdown && (() => {
+                const CITY_SUGGESTIONS = [
+                  'Bengaluru', 'Tumakuru', 'Mysuru', 'Mangalore', 'Hyderabad',
+                  'Chennai', 'Mumbai', 'Delhi', 'Pune', 'Kolkata',
+                  'Ahmedabad', 'Jaipur', 'Kochi', 'Madurai', 'Coimbatore',
+                ];
+                const q = String(formData.city || '').trim().toLowerCase();
+                const startsWith = [];
+                const contains = [];
+                for (const city of CITY_SUGGESTIONS) {
+                  const lc = city.toLowerCase();
+                  if (!q || lc.startsWith(q)) {
+                    startsWith.push(city);
+                  } else if (lc.includes(q)) {
+                    contains.push(city);
+                  }
+                }
+                const ranked = [...startsWith, ...contains];
+                if (ranked.length === 0) return null;
+                return (
+                  <div
+                    className="position-absolute start-0 end-0 bg-white border rounded-3 shadow-sm mt-1 overflow-auto"
+                    style={{ zIndex: 1060, maxHeight: '180px' }}
+                    data-testid="location-suggestions-dropdown"
+                  >
+                    {ranked.map((city) => (
+                      <button
+                        key={city}
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setFormData((prev) => ({ ...prev, city }));
+                          setShowLocationDropdown(false);
+                        }}
+                        className="w-100 text-start btn btn-sm btn-link text-decoration-none text-dark px-3 py-2 border-bottom border-light-subtle rounded-0"
+                        style={{ fontSize: '13.5px' }}
+                      >
+                        {city}
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="col-12 col-md-6">

@@ -55,11 +55,17 @@ export const Inventory = () => {
 
   const handleToggleDishAvailability = async (dish) => {
     if (!isAdmin || !dish?.id) return;
-    const nextSoldOut = !(dish.is_sold_out === true || dish.isSoldOut === true);
+    const currentlyAvailable = dish.menu_available !== false;
+    const nextMenuAvailable = !currentlyAvailable;
     setDishes((prev) =>
       (prev || []).map((d) =>
         String(d.id) === String(dish.id)
-          ? { ...d, is_sold_out: nextSoldOut, isSoldOut: nextSoldOut, is_orderable: !nextSoldOut }
+          ? {
+              ...d,
+              menu_available: nextMenuAvailable,
+              manual_override: nextMenuAvailable ? true : false,
+              is_orderable: nextMenuAvailable && d.is_sold_out !== true,
+            }
           : d
       )
     );
@@ -67,7 +73,7 @@ export const Inventory = () => {
       const { staffJson } = await import('../../services/adminApi');
       await staffJson(`/foods/${dish.id}/`, {
         method: 'PATCH',
-        body: JSON.stringify({ is_sold_out: nextSoldOut }),
+        body: JSON.stringify({ menu_available: nextMenuAvailable }),
       });
       clearStaticProductCache();
       window.dispatchEvent(new CustomEvent('foodie_products_updated'));
@@ -438,8 +444,8 @@ export const Inventory = () => {
                                   ) : (
                                     <div className="row g-2">
                                       {cat.dishes.map((dish) => {
-                                        const isDishOn = !(dish.is_sold_out === true || dish.isSoldOut === true);
-                                        const dishAvail = isDishOn && (dish.is_orderable !== false) && (cat.catAvailableNow || Boolean(dish.manual_override));
+                                        const isDishOn = dish.menu_available !== false;
+                                        const dishAvail = isDishOn && (cat.catAvailableNow || Boolean(dish.manual_override));
                                         return (
                                           <div key={dish.id} className="col-12 col-sm-6 col-md-4 col-lg-3">
                                             <div className={`px-3 py-2.5 rounded-3 border d-inline-flex w-100 align-items-center gap-3 ${dishAvail ? 'bg-white' : 'bg-light opacity-75'}`}>
@@ -578,8 +584,8 @@ export const Inventory = () => {
                       ) : (
                         <div className="row g-2">
                           {cat.dishes.map((dish) => {
-                            const isDishOn = !(dish.is_sold_out === true || dish.isSoldOut === true);
-                            const dishAvail = isDishOn && (dish.is_orderable !== false) && (cat.catAvailableNow || Boolean(dish.manual_override));
+                            const isDishOn = dish.menu_available !== false;
+                            const dishAvail = isDishOn && (cat.catAvailableNow || Boolean(dish.manual_override));
                             return (
                               <div key={dish.id} className="col-12 col-sm-6 col-md-4 col-lg-3">
                                 <div

@@ -15,7 +15,8 @@ from apps.coupons.models import Coupon
 
 from .images import display_image, uploaded_url
 from .models import Category, Food
-from .pricing_helpers import current_discount, inventory_of, is_dish_manually_overridden, is_orderable, money, stock_status
+from .pricing_helpers import (current_discount, inventory_of, is_dish_manually_overridden,
+                              is_dish_menu_available, is_orderable, money, stock_status)
 
 MENU_SORTS = {"price", "-price", "discount", "name"}
 
@@ -39,6 +40,7 @@ def public_food(food, request, now=None):
         "discount_percent": str(percent), "has_discount": disc is not None,
         "calories": food.calories,
         "is_sold_out": bool(food.is_sold_out),
+        "menu_available": is_dish_menu_available(food),
         "manual_override": is_dish_manually_overridden(food),
         "is_orderable": is_orderable(food, now), "stock_status": stock_status(food),
         "quantity": None if inventory_of(food) is None else inventory_of(food).quantity,

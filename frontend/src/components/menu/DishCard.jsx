@@ -38,14 +38,10 @@ export const DishCard = ({
     finalPrice = Math.round(baseOriginalPrice * (1 - discPct / 100));
   }
 
-  const isConfirmedOutOfStock =
-    dish.is_sold_out === true ||
-    dish.is_orderable === false;
-
-  const isOutOfStock = isConfirmedOutOfStock;
+  const isOutOfStock = dish.is_sold_out === true;
   const isLowStock = false;
 
-  const stockLabel = isOutOfStock ? 'Not Available' : 'Available';
+  const stockLabel = isOutOfStock ? 'Out Of Stock' : 'Available';
 
   const stockBadgeStyle = isOutOfStock
     ? { backgroundColor: '#1E293B', color: '#FFFFFF', border: '1px solid #334155' }
@@ -63,7 +59,8 @@ export const DishCard = ({
       style={{ 
         backgroundColor: '#FFFFFF', 
         borderColor: '#E2E8F0',
-        borderRadius: '16px'
+        borderRadius: '16px',
+        opacity: isOutOfStock ? 0.65 : 1,
       }}
     >
       {/* Dish Image Box with Badges (Visible and functional in Menu Management) */}
@@ -182,7 +179,7 @@ export const DishCard = ({
               }}
               data-testid={`dish-stock-toggle-${dish.id}`}
             >
-              {togglingStock ? 'Updating...' : isOutOfStock ? 'Make Available' : 'Not Available'}
+              {togglingStock ? 'Updating...' : isOutOfStock ? 'Restock' : 'Out Of Stock'}
             </button>
           )}
 

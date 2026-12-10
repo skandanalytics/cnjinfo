@@ -185,7 +185,8 @@ export const AvailableCouponsModal = ({
             </button>
           </div>
 
-          {/* Search bar */}
+          {/* Search bar: shown only when more than 3 coupons exist */}
+          {(coupons || []).length > 3 && (
           <div className="p-3 bg-light border-bottom">
             <div className="position-relative">
               <FiSearch
@@ -213,6 +214,7 @@ export const AvailableCouponsModal = ({
               )}
             </div>
           </div>
+          )}
 
           {/* Body / Coupon List */}
           <div className="modal-body p-3 bg-light" style={{ maxHeight: '420px', overflowY: 'auto' }}>

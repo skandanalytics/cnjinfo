@@ -62,7 +62,11 @@ export const Users = () => {
     designation: 'Steward',
     department: 'Dining Floor',
     billAccess: 'counter_payment,print_bill',
-    branch: actorBranchId ? String(actorBranchId) : String(branches.find((b) => b.isMainBranch)?.id || branches[0]?.id || ''),
+    branch: actorBranchId
+      ? String(actorBranchId)
+      : (selectedBranch && selectedBranch !== 'ALL'
+          ? String(selectedBranch)
+          : String(branches.find((b) => b.isMainBranch)?.id || branches[0]?.id || '')),
     status: 'ACTIVE',
   });
 
