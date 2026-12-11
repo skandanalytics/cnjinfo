@@ -3204,3 +3204,5 @@ django.db.utils.OperationalError: (1213, 'Deadlock found when trying to get lock
 [2026-12-10 16:24:43,386] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
 [2026-12-10 17:29:47,201] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
 [2026-12-11 00:50:48,702] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-11 02:07:52,139] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-11 02:09:04,567] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/

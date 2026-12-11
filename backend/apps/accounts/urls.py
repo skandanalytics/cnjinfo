@@ -1,5 +1,5 @@
 from django.urls import include, path
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import SimpleRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from .views import (
@@ -14,7 +14,7 @@ from .views import (
     VerifyOTPView,
 )
 
-router = DefaultRouter()
+router = SimpleRouter()
 router.register("employees", EmployeeViewSet, basename="employees")
 
 urlpatterns = [

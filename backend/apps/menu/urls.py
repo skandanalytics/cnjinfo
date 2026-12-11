@@ -1,10 +1,10 @@
 from django.urls import include, path
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import SimpleRouter
 
 from .public import PublicFoodView, PublicMenuView
 from .views import CategoryViewSet, CustomizationViewSet, DishDiscountViewSet, FoodImageViewSet, FoodViewSet
 
-router = DefaultRouter()
+router = SimpleRouter()
 router.register("categories", CategoryViewSet, basename="categories")
 router.register("foods", FoodViewSet, basename="foods")
 router.register("food-images", FoodImageViewSet, basename="food-images")

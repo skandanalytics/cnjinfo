@@ -1,12 +1,12 @@
 from django.urls import include, path
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import SimpleRouter
 
 from .views import (
     BranchViewSet, DiningAreaViewSet, PublicAvailableTablesView, PublicBranchListView, PublicRestaurantSettingsView,
     QRResolveView, RestaurantSettingsView, TableViewSet,
 )
 
-router = DefaultRouter()
+router = SimpleRouter()
 router.register("branches", BranchViewSet, basename="branches")
 router.register("tables", TableViewSet, basename="tables")
 router.register("table-views", DiningAreaViewSet, basename="table-views")
