@@ -1029,6 +1029,7 @@ export const MenuEditor = () => {
                         )}
 
                         {/* Food Type Buttons (Icon Only, Checkbox Toggle) */}
+                        {allBranchDishes.length > 0 && (
                         <div className="d-inline-flex align-items-center gap-2.5 px-2 py-1 bg-light rounded-pill border border-light-subtle">
                           <button
                             type="button"
@@ -1097,6 +1098,7 @@ export const MenuEditor = () => {
                             </button>
                           )}
                         </div>
+                        )}
 
                         {/* Temporary Inventory Disable Mode: Status Dropdown hidden
                         <select
@@ -1158,6 +1160,7 @@ export const MenuEditor = () => {
                           >
                             <FiPlus size={14} /> Add Category
                           </Button>
+                          {branchCategories.length > 0 && (
                           <Button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -1171,6 +1174,7 @@ export const MenuEditor = () => {
                           >
                             <FiPlus size={14} /> Add Dish
                           </Button>
+                          )}
                         </div>
                       )}
                     </div>

@@ -37,6 +37,10 @@ export const AddCategoryModal = ({
       return;
     }
 
+    if (!timingEnabled) {
+      setErrorMsg('Please enable Category Timing and configure Start Time and End Time.');
+      return;
+    }
     if (timingEnabled && (!availableFrom || !availableTo)) {
       setErrorMsg('Please select both Available From and Available To times.');
       return;

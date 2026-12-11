@@ -30,25 +30,6 @@ class CategoryViewSet(CatalogBroadcastMixin, AuditedMixin, BranchScopedMixin, vi
     def get_queryset(self):
         return super().get_queryset().distinct()
 
-    def perform_update(self, serializer):
-        from .pricing_helpers import set_dish_manual_override, set_dish_menu_available
-
-        food = serializer.save()
-        cat_avail = food.category.is_available_now() if food.category_id else True
-        if "menu_available" in self.request.data:
-            raw_ma = self.request.data.get("menu_available")
-            ma_enabled = raw_ma if isinstance(raw_ma, bool) else str(raw_ma).strip().lower() in ("true", "1", "yes")
-            set_dish_menu_available(food, ma_enabled)
-            if ma_enabled and not cat_avail:
-                set_dish_manual_override(food, True)
-            elif not ma_enabled:
-                set_dish_manual_override(food, False)
-        if "is_sold_out" in serializer.validated_data:
-            if not food.is_sold_out and not cat_avail:
-                set_dish_manual_override(food, True)
-            elif food.is_sold_out:
-                set_dish_manual_override(food, False)
-
     def destroy(self, request, *args, **kwargs):
         """A category that still lists dishes is not deleted; the admin deletes or moves them first. Dishes that
         were already removed from the menu (inactive) are deleted with it."""

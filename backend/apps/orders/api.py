@@ -817,7 +817,7 @@ class OrderEligibleCouponsView(APIView):
         from apps.coupons.models import Coupon
         from apps.coupons.services import ineligible_reason, discount_for, is_first_time
 
-        first_time = is_first_time(customer)
+        first_time = True if (customer is None and not (root.customer_phone or "").strip()) else is_first_time(customer)
 
         branch_coupons = Coupon.objects.filter(
             branch=branch, is_active=True, valid_from__lte=now, valid_to__gte=now

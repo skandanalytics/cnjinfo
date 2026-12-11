@@ -1808,7 +1808,7 @@ export const Pos = () => {
         });
       }
 
-      // Clear current cart & inputs
+      // Clear current cart, inputs & all continue-order/draft state (Bug 10)
       userDismissedCouponRef.current = false;
       setCartItems([]);
       setAppliedCoupon(null);
@@ -1818,6 +1818,10 @@ export const Pos = () => {
       purgeDraft();
       try {
         sessionStorage.removeItem('foodie_pos_cart');
+        sessionStorage.removeItem('foodie_pos_continue_order');
+        Object.keys(sessionStorage).forEach((k) => {
+          if (k.startsWith('foodie_pos_draft_')) sessionStorage.removeItem(k);
+        });
       } catch (e) { }
       setHasSavedCart(false);
       setSelectedTable(null);

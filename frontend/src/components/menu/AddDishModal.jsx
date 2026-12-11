@@ -518,9 +518,6 @@ export const AddDishModal = ({
                 {categoryError && (
                   <div className="text-danger small mt-n2 mb-2">{categoryError}</div>
                 )}
-                {!loadingCategories && !categoryError && categories.length > 0 && categories[0].disabled && (
-                  <div className="text-muted small mt-n2 mb-2">Create a category in Menu Management first.</div>
-                )}
               </div>
               <div className="col-12 col-sm-6">
                 <Select 

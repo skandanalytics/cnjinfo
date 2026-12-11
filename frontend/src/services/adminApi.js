@@ -1009,6 +1009,8 @@ export async function setStock(foodId, nextQuantity) {
 function mapCoupon(c) {
   return {
     id: c.id,
+    branch: c.branch,
+    branch_name: c.branch_name || '',
     code: c.code,
     discount: Number(c.discount_value),
     type: c.discount_type === 'PERCENT' ? 'percentage' : 'Flat',

@@ -629,9 +629,10 @@ export const Cart = () => {
                                     setOtpCode('');
                                   } catch (err) {
                                     setOtpError(err?.response?.data?.detail || err?.message || 'Invalid OTP.');
+                                    setPostOtpSyncing(false);
                                   } finally {
                                     setOtpLoading(false);
-                                    setPostOtpSyncing(false);
+                                    setTimeout(() => setPostOtpSyncing(false), 350);
                                   }
                                 }}
                               >
