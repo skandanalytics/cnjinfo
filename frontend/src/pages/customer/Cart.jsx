@@ -714,7 +714,7 @@ export const Cart = () => {
                     )}
 
                     {!canApplyMore ? (
-                      <form className="d-flex align-items-center flex-nowrap gap-2 w-100">
+                      <form className="d-flex align-items-center flex-nowrap gap-2 w-100 mb-4">
                         <input
                           type="text"
                           disabled
@@ -732,7 +732,7 @@ export const Cart = () => {
                         </button>
                       </form>
                     ) : (
-                      <form onSubmit={handleApplyPromo} className="d-flex align-items-center flex-nowrap gap-2 w-100">
+                      <form onSubmit={handleApplyPromo} className="d-flex align-items-center flex-nowrap gap-2 w-100 mb-4">
                         <input
                           type="text"
                           className="form-control rounded-pill text-uppercase py-1.5 ps-3 flex-grow-1"
@@ -773,7 +773,7 @@ export const Cart = () => {
               })()}
 
               {/* Available Coupons Section */}
-              <div className="mt-3 pt-3 border-top text-start">
+              <div className="mt-4 pt-4 border-top text-start">
                 <span className="small fw-semibold text-secondary mb-2 d-block">
                   {(appliedList || []).length > 0 ? 'More Coupons:' : 'Available Coupons:'}
                 </span>

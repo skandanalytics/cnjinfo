@@ -251,11 +251,105 @@ class TableViewSet(CatalogBroadcastMixin, AuditedMixin, BranchScopedMixin, views
         """Mark table as cleaned / cleared, resetting status to AVAILABLE immediately.
         REQ-16: Table Cleaned persistence and order completion guard."""
         from django.utils import timezone
+        from django.db import models
         # pyrefly: ignore[missing-import]
         from apps.orders.models import Order, OrderStatusHistory
         table = self.get_object()
+        order_id = request.data.get("order_id") if isinstance(request.data, dict) else None
         with transaction.atomic():
             table = DiningTable.objects.select_for_update().get(pk=table.pk)
+            cur = table.status
+
+            if order_id is not None:
+                target_order = (
+                    Order.objects.select_for_update()
+                    .filter(pk=order_id)
+                    .filter(models.Q(table=table) | models.Q(parent_order__table=table))
+                    .first()
+                )
+                if target_order is None:
+                    return Response(
+                        {"detail": "Order not found for this table.", "code": "order_not_found"},
+                        status=status.HTTP_404_NOT_FOUND,
+                    )
+                if target_order.status in (Order.Status.PENDING, Order.Status.PREPARING, Order.Status.READY):
+                    return Response(
+                        {"detail": "Cannot clean table while this order is still preparing or ready to serve.", "code": "orders_incomplete"},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                paid_statuses = (Order.PaymentStatus.PAID, "COUNTER_PAID")
+                is_target_paid = (
+                    target_order.payment_status in paid_statuses
+                    or target_order.payments.filter(status="SUCCESS").exists()
+                    or (
+                        target_order.parent_order_id is not None
+                        and (
+                            target_order.parent_order.payment_status in paid_statuses
+                            or target_order.parent_order.payments.filter(status="SUCCESS").exists()
+                        )
+                    )
+                )
+                if not is_target_paid:
+                    return Response(
+                        {"detail": "Cannot clean table while order is unpaid. Please settle payment first.", "code": "unpaid_orders"},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+                if target_order.status == Order.Status.SERVED:
+                    prev_st = target_order.status
+                    target_order.status = Order.Status.COMPLETED
+                    if not target_order.completed_at:
+                        target_order.completed_at = timezone.now()
+                    target_order.save(update_fields=["status", "completed_at", "updated_at"])
+                    OrderStatusHistory.objects.create(
+                        order=target_order,
+                        from_status=prev_st,
+                        to_status=Order.Status.COMPLETED,
+                        note="Session closed and table cleaned",
+                        changed_by=request.user,
+                    )
+                    try:
+                        from apps.billing.services import ensure_final_invoice
+                        ensure_final_invoice(target_order.parent_order if target_order.parent_order_id else target_order)
+                    except Exception:
+                        pass
+                else:
+                    already_cleaned = OrderStatusHistory.objects.filter(
+                        order=target_order,
+                        note__in=["Order table marked cleaned", "Session closed and table cleaned"],
+                    ).exists()
+                    if not already_cleaned:
+                        OrderStatusHistory.objects.create(
+                            order=target_order,
+                            from_status=target_order.status,
+                            to_status=target_order.status,
+                            note="Order table marked cleaned",
+                            changed_by=request.user,
+                        )
+
+                from apps.realtime.publish import publish_order_event
+                try:
+                    publish_order_event(target_order)
+                except Exception:
+                    pass
+
+                other_in_progress = (
+                    Order.objects.filter(
+                        self._table_occupant_filter(table),
+                        status__in=[Order.Status.PENDING, Order.Status.PREPARING, Order.Status.READY],
+                    )
+                    .exclude(pk=target_order.pk)
+                    .exists()
+                )
+                other_unpaid = self._unpaid_orders(table)
+                if not other_in_progress and not other_unpaid and table.status != DiningTable.Status.AVAILABLE:
+                    table.status = DiningTable.Status.AVAILABLE
+                    table.save(update_fields=["status", "updated_at"])
+
+                self.audit("clean_table", table, {"from": cur, "to": table.status, "order_id": target_order.id})
+                from apps.realtime.publish import publish_catalog_event
+                publish_catalog_event(table.branch_id, "table", "updated")
+                return Response(self.get_serializer(table).data)
 
             # 1. Guard: Check if any order for this table is still in progress (PENDING, PREPARING, READY)
             in_progress = Order.objects.filter(

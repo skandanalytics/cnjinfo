@@ -198,7 +198,7 @@ export const Orders = () => {
     setCleaningOrderId(ord.id);
     try {
       const { tableService } = await import('../../services/tableService');
-      await tableService.cleanTable(tableId);
+      await tableService.cleanTable(tableId, ord.id);
       setToast({ show: true, message: 'Table marked as Cleaned!', type: 'add' });
       window.dispatchEvent(new CustomEvent('foodie_tables_updated'));
       window.dispatchEvent(new CustomEvent('foodie_orders_updated'));
@@ -265,7 +265,10 @@ export const Orders = () => {
       order.table_current_status === 'AVAILABLE' ||
       (typeof order.table === 'object' && order.table?.status === 'AVAILABLE');
 
-    const isCleaned = isTableAvailableInDb;
+    const isCleaned =
+      order.is_table_cleaned !== undefined
+        ? Boolean(order.is_table_cleaned)
+        : (order.isTableCleaned !== undefined ? Boolean(order.isTableCleaned) : isTableAvailableInDb);
     const isCleaning = cleaningOrderId === order.id;
 
     if (isCleaned) {
@@ -781,11 +784,15 @@ export const Orders = () => {
                   <option value="CUSTOM">Custom Range</option>
                   <option value="ALL">All Dates</option>
                 </select>
-                {dateFilter === 'CUSTOM' && (
+                {dateFilter === 'CUSTOM' && (() => {
+                  const now = new Date();
+                  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                  return (
                   <div className="d-flex align-items-center gap-2 flex-wrap">
                     <input
                       type="date"
                       value={customStartDate}
+                      max={todayIso}
                       onChange={(e) => setCustomStartDate(e.target.value)}
                       className="form-control form-control-sm rounded-pill border-secondary-subtle px-2.5"
                       style={{ width: 'auto', fontSize: '11.5px' }}
@@ -795,13 +802,15 @@ export const Orders = () => {
                     <input
                       type="date"
                       value={customEndDate}
+                      max={todayIso}
                       onChange={(e) => setCustomEndDate(e.target.value)}
                       className="form-control form-control-sm rounded-pill border-secondary-subtle px-2.5"
                       style={{ width: 'auto', fontSize: '11.5px' }}
                       aria-label="End Date"
                     />
                   </div>
-                )}
+                  );
+                })()}
               </div>
               <div className="d-flex align-items-center gap-2 flex-wrap">
                 <select
@@ -1322,8 +1331,25 @@ export const Orders = () => {
                                 )}
                               </div>
                             </td>
-                            <td className="py-2.5 text-muted small">
-                              —
+                            <td className="py-2.5" onClick={(e) => e.stopPropagation()}>
+                              {(() => {
+                                const subTypeRaw = String(sub.order_type || sub.orderType || '').toUpperCase();
+                                const subIsSelfService = subTypeRaw.includes('SELF_SERVICE') || subTypeRaw.includes('SELF SERVICE');
+                                const subIsTakeaway = !subIsSelfService && subTypeRaw.includes('TAKEAWAY');
+                                return renderTableStatusBadge(
+                                  {
+                                    ...sub,
+                                    table: sub.table || order.table,
+                                    tableId: sub.tableId || sub.table_id || order.tableId || order.table_id,
+                                    tableStatus: sub.tableStatus || sub.table_status || order.tableStatus || order.table_status,
+                                    table_status: sub.table_status || sub.tableStatus || order.table_status || order.tableStatus,
+                                    table_current_status: sub.table_current_status || order.table_current_status,
+                                  },
+                                  subIsPaid,
+                                  subIsSelfService,
+                                  subIsTakeaway
+                                );
+                              })()}
                             </td>
                             <td className="text-end pe-4 py-2.5">
                               <div className="d-flex align-items-center justify-content-end" style={{ gap: '8px' }}>

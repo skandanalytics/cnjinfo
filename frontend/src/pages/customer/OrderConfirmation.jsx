@@ -468,47 +468,55 @@ export const OrderConfirmation = () => {
           </div>
 
           {/* Action Pill Buttons */}
-          <div className="d-flex flex-column flex-md-row align-items-stretch justify-content-center pt-3" style={{ gap: '14px' }}>
-            <button
-              type="button"
-              onClick={handleOpenBill}
-              className="btn btn-outline-danger rounded-pill px-3 py-2.5 fw-bold d-flex align-items-center justify-content-center gap-2 flex-grow-1"
-              style={{ borderColor: '#F20D2D', color: '#F20D2D', fontSize: '13px', backgroundColor: '#FFFFFF' }}
-            >
-              <FiFileText size={16} />
-              <span>View E-Bill / Receipt</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate(`/customer/order-tracking/${raw?.id || orderId}`, { state: { order: raw } })}
-              className="btn btn-outline-danger rounded-pill px-3 py-2.5 fw-bold d-flex align-items-center justify-content-center gap-2 flex-grow-1"
-              style={{ borderColor: '#F20D2D', color: '#F20D2D', fontSize: '13px', backgroundColor: '#FFFFFF' }}
-              data-testid="track-order-btn"
-            >
-              <span>Track Order</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate('/customer/orders')}
-              className="btn btn-outline-danger rounded-pill px-3 py-2.5 fw-bold d-flex align-items-center justify-content-center gap-2 flex-grow-1"
-              style={{ borderColor: '#F20D2D', color: '#F20D2D', fontSize: '13px', backgroundColor: '#FFFFFF' }}
-              data-testid="view-my-orders-btn"
-            >
-              <span>View My Orders</span>
-            </button>
-
-            {!isPaid && (
+          <div className="row g-2 pt-3">
+            <div className="col-6">
               <button
                 type="button"
-                onClick={orderAgain}
-                className="btn btn-outline-danger rounded-pill px-3 py-2.5 fw-bold d-flex align-items-center justify-content-center gap-2 flex-grow-1"
-                style={{ borderColor: '#F20D2D', color: '#F20D2D', fontSize: '13px', backgroundColor: '#FFFFFF' }}
+                onClick={handleOpenBill}
+                className="btn btn-outline-danger rounded-pill px-2.5 py-2 fw-bold d-flex align-items-center justify-content-center gap-1.5 w-100"
+                style={{ borderColor: '#F20D2D', color: '#F20D2D', fontSize: '12.5px', backgroundColor: '#FFFFFF' }}
               >
-                <TakeOrderIcon size={16} />
-                <span>Order Again</span>
+                <FiFileText size={15} />
+                <span>View E-Bill / Receipt</span>
               </button>
+            </div>
+
+            <div className="col-6">
+              <button
+                type="button"
+                onClick={() => navigate(`/customer/order-tracking/${raw?.id || orderId}`, { state: { order: raw } })}
+                className="btn btn-outline-danger rounded-pill px-2.5 py-2 fw-bold d-flex align-items-center justify-content-center gap-1.5 w-100"
+                style={{ borderColor: '#F20D2D', color: '#F20D2D', fontSize: '12.5px', backgroundColor: '#FFFFFF' }}
+                data-testid="track-order-btn"
+              >
+                <span>Track Order</span>
+              </button>
+            </div>
+
+            <div className={isPaid ? 'col-12' : 'col-6'}>
+              <button
+                type="button"
+                onClick={() => navigate('/customer/orders')}
+                className="btn btn-outline-danger rounded-pill px-2.5 py-2 fw-bold d-flex align-items-center justify-content-center gap-1.5 w-100"
+                style={{ borderColor: '#F20D2D', color: '#F20D2D', fontSize: '12.5px', backgroundColor: '#FFFFFF' }}
+                data-testid="view-my-orders-btn"
+              >
+                <span>View My Orders</span>
+              </button>
+            </div>
+
+            {!isPaid && (
+              <div className="col-6">
+                <button
+                  type="button"
+                  onClick={orderAgain}
+                  className="btn btn-outline-danger rounded-pill px-2.5 py-2 fw-bold d-flex align-items-center justify-content-center gap-1.5 w-100"
+                  style={{ borderColor: '#F20D2D', color: '#F20D2D', fontSize: '12.5px', backgroundColor: '#FFFFFF' }}
+                >
+                  <TakeOrderIcon size={15} />
+                  <span>Order Again</span>
+                </button>
+              </div>
             )}
           </div>
         </div>

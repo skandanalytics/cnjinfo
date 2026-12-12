@@ -229,8 +229,8 @@ export const Users = () => {
       setFormError('Select at least one bill option for a cashier.');
       return;
     }
-    if (!formData.branch || (formData.branch === 'ALL' && !['ADMIN', 'SUPER_ADMIN'].includes(formData.role))) {
-      setFormError('Please select a branch.');
+    if (!formData.branch || formData.branch === 'Choose a Branch' || (formData.branch === 'ALL' && !['ADMIN', 'SUPER_ADMIN'].includes(formData.role))) {
+      setFormError('Please select a valid branch.');
       return;
     }
 
@@ -886,7 +886,7 @@ export const Users = () => {
                         disabled={Boolean(actorBranchId)}
                         onChange={(e) => setFormData({ ...formData, branch: e.target.value })}
                       >
-                        <option value="" disabled>Choose a Branch</option>
+                        <option value="" disabled hidden>Choose a Branch</option>
                         {['ADMIN', 'SUPER_ADMIN'].includes(formData.role) && !actorBranchId && (
                           <option value="ALL">All branches (owner-level administrator)</option>
                         )}

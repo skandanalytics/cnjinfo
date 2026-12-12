@@ -247,6 +247,10 @@ def serialize_order(order):
         ]
     except Exception:
         history = []
+    is_table_cleaned = any(
+        (h.get("note") or "") in ("Order table marked cleaned", "Session closed and table cleaned")
+        for h in history
+    )
 
     diner_count = order.number_of_diners or (getattr(safe_table, "capacity", None) if safe_table else None)
 
@@ -408,6 +412,7 @@ def serialize_order(order):
         "table_number": table_label_val or "",
         "table_status": table_status_val,
         "table_current_status": table_status_val,
+        "is_table_cleaned": is_table_cleaned,
         "number_of_diners": diner_count,
         "diners": diner_count,
         "customer_phone": contact_data.get("customer_phone", ""),

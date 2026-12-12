@@ -411,7 +411,8 @@ class OrderDetailView(APIView):
                 pre_coupon_total = (pre_taxable + pre_gst + pre_service).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
 
                 from apps.coupons.models import Coupon, CouponRedemption
-                from apps.coupons.services import apply_coupons
+                from apps.coupons.services import apply_coupons, NewCustomer
+                coupon_customer = root.customer if (root.customer is not None or (root.customer_phone or "").strip()) else NewCustomer()
 
                 remove_code = request.data.get("remove_code")
                 if remove_coupon and not remove_code:
@@ -422,7 +423,7 @@ class OrderDetailView(APIView):
                     remaining_codes = list(CouponRedemption.objects.filter(order=root).values_list("coupon_code", flat=True))
                     CouponRedemption.objects.filter(order=root).delete()
                     if remaining_codes:
-                        outcome = apply_coupons(branch, qualifying_amount, root.customer, remaining_codes, allow_auto=False, exclude_order=root, threshold_amount=pre_coupon_total)
+                        outcome = apply_coupons(branch, qualifying_amount, coupon_customer, remaining_codes, allow_auto=False, exclude_order=root, threshold_amount=pre_coupon_total)
                         root.coupon_discount_total = sum((a.amount for a in outcome.applied), Decimal("0.00"))
                         for a in outcome.applied:
                             CouponRedemption.objects.create(
@@ -455,7 +456,7 @@ class OrderDetailView(APIView):
                         root.coupon_discount_total = Decimal("0.00")
                         CouponRedemption.objects.filter(order=root).delete()
                     else:
-                        outcome = apply_coupons(branch, qualifying_amount, root.customer, req_codes, allow_auto=False, exclude_order=root, threshold_amount=pre_coupon_total)
+                        outcome = apply_coupons(branch, qualifying_amount, coupon_customer, req_codes, allow_auto=False, exclude_order=root, threshold_amount=pre_coupon_total)
                         if outcome.rejected:
                             return Response({"detail": outcome.rejected[0][1], "code": "coupon_rejected"}, status=status.HTTP_400_BAD_REQUEST)
                         if not outcome.applied:

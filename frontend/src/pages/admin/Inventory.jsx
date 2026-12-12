@@ -36,6 +36,7 @@ export const Inventory = () => {
   const [currentTimeLabel, setCurrentTimeLabel] = useState(() =>
     new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
   );
+  const [nowTick, setNowTick] = useState(() => Date.now());
 
   // Timing edit modal state (Category-level control only)
   const [editingCategory, setEditingCategory] = useState(null);
@@ -48,14 +49,16 @@ export const Inventory = () => {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setCurrentTimeLabel(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
-    }, 60000);
+      const now = new Date();
+      setCurrentTimeLabel(now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+      setNowTick(now.getTime());
+    }, 5000);
     return () => clearInterval(timer);
   }, []);
 
-  const handleToggleDishAvailability = async (dish) => {
+  const handleToggleDishAvailability = async (dish, currentlyDisplayedOn) => {
     if (!isAdmin || !dish?.id) return;
-    const currentlyAvailable = dish.menu_available !== false;
+    const currentlyAvailable = currentlyDisplayedOn !== undefined ? Boolean(currentlyDisplayedOn) : (dish.menu_available !== false);
     const nextMenuAvailable = !currentlyAvailable;
     setDishes((prev) =>
       (prev || []).map((d) =>
@@ -95,6 +98,7 @@ export const Inventory = () => {
     const activeBranch = branchOverride !== undefined ? branchOverride : targetBranchRef.current;
     if (showLoader) setLoading(true);
     try {
+      clearStaticProductCache();
       const [cats, prods] = await Promise.all([
         menuService.getMenus(activeBranch),
         productService.getProducts(true, activeBranch),
@@ -124,7 +128,11 @@ export const Inventory = () => {
     window.addEventListener('foodie_branch_selected', handleBranchSync);
     window.addEventListener('foodie_categories_updated', handleSync);
     window.addEventListener('foodie_products_updated', handleSync);
+    const intervalId = setInterval(() => {
+      loadCategoryAvailability(false);
+    }, 15000);
     return () => {
+      clearInterval(intervalId);
       window.removeEventListener('foodie_branch_selected', handleBranchSync);
       window.removeEventListener('foodie_categories_updated', handleSync);
       window.removeEventListener('foodie_products_updated', handleSync);
@@ -150,7 +158,24 @@ export const Inventory = () => {
             (String(d.category || '').trim().toLowerCase() === String(cat.name || '').trim().toLowerCase() &&
               (!cat.branch || !d.branch || String(d.branch) === String(cat.branch)))
         );
-        const catAvailableNow = cat.is_available_now !== false && cat.status !== 'Inactive';
+        const nowDate = new Date(nowTick);
+        let catAvailableNow = cat.is_available_now !== false && cat.status !== 'Inactive';
+        if (cat.status !== 'Inactive' && cat.timing_enabled && cat.available_from && cat.available_to) {
+          const [fh, fm] = String(cat.available_from).split(':').map(Number);
+          const [th, tm] = String(cat.available_to).split(':').map(Number);
+          if (!Number.isNaN(fh) && !Number.isNaN(fm) && !Number.isNaN(th) && !Number.isNaN(tm)) {
+            const curMin = nowDate.getHours() * 60 + nowDate.getMinutes();
+            const startMin = fh * 60 + fm;
+            const endMin = th * 60 + tm;
+            if (startMin === endMin) {
+              catAvailableNow = true;
+            } else if (startMin < endMin) {
+              catAvailableNow = curMin >= startMin && curMin <= endMin;
+            } else {
+              catAvailableNow = curMin >= startMin || curMin <= endMin;
+            }
+          }
+        }
         const branchObj = (branches || []).find((b) => String(b.id) === String(cat.branch));
         const branchName = branchObj?.name || (cat.branch ? `Branch #${cat.branch}` : 'Main Branch');
         return {
@@ -161,7 +186,7 @@ export const Inventory = () => {
         };
       })
       .sort((a, b) => (a.catAvailableNow === b.catAvailableNow ? 0 : a.catAvailableNow ? -1 : 1));
-  }, [categories, dishes, branches, targetBranch]);
+  }, [categories, dishes, branches, targetBranch, nowTick]);
 
   // Unique Category Names for Top Filter Chips (Category Name Only, no branch name)
   const categoryChips = useMemo(() => {
@@ -458,8 +483,8 @@ export const Inventory = () => {
                                               {isAdmin ? (
                                                 <div className="flex-shrink-0">
                                                   <Toggle
-                                                    checked={isDishOn}
-                                                    onChange={() => handleToggleDishAvailability(dish)}
+                                                    checked={dishAvail}
+                                                    onChange={() => handleToggleDishAvailability(dish, dishAvail)}
                                                     className="mb-0"
                                                     aria-label={`Toggle availability for ${dish.name}`}
                                                   />
@@ -607,8 +632,8 @@ export const Inventory = () => {
                                   {isAdmin ? (
                                     <div className="flex-shrink-0">
                                       <Toggle
-                                        checked={isDishOn}
-                                        onChange={() => handleToggleDishAvailability(dish)}
+                                        checked={dishAvail}
+                                        onChange={() => handleToggleDishAvailability(dish, dishAvail)}
                                         className="mb-0"
                                         aria-label={`Toggle availability for ${dish.name}`}
                                       />

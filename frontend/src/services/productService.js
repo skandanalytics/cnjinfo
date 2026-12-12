@@ -244,6 +244,8 @@ const mapProductToFrontend = (food, categories, inventory, images) => {
     stock,
     status,
     is_sold_out: Boolean(food.is_sold_out || food.isSoldOut),
+    menu_available: food.menu_available !== false,
+    manual_override: Boolean(food.manual_override),
     is_orderable: food.is_orderable !== false,
     image,
     type: resolvedType,

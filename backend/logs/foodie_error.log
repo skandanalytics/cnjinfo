@@ -3364,3 +3364,6 @@ Traceback (most recent call last):
 AttributeError: 'Category' object has no attribute 'category_id'
 [2026-12-11 14:41:45,101] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
 [2026-12-11 14:43:26,380] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-11 19:32:06,813] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-11 19:32:51,798] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/
+[2026-12-12 13:03:38,204] ERROR [django.request:253] Service Unavailable: /api/auth/otp/send/

@@ -553,11 +553,11 @@ export async function updateTableStatus(id, status) {
   return mapTable(data);
 }
 
-export async function cleanTable(id) {
+export async function cleanTable(id, orderId = null) {
   invalidateTablesCache();
   const data = await staffJson(`/tables/${id}/clean/`, {
     method: 'POST',
-    body: JSON.stringify({}),
+    body: JSON.stringify(orderId ? { order_id: orderId } : {}),
   });
   invalidateTablesCache();
   return mapTable(data);
@@ -693,6 +693,7 @@ function mapFood(f, stockByFood) {
     is_orderable: f.is_orderable,
     is_sold_out: f.is_sold_out,
     menu_available: f.menu_available !== false,
+    manual_override: Boolean(f.manual_override),
     category_timing_enabled: Boolean(f.category_timing_enabled),
     category_available_from: f.category_available_from || null,
     category_available_to: f.category_available_to || null,
@@ -1399,6 +1400,8 @@ export function mapOrder(o) {
     tableStatus: o.table_status || o.table_current_status || (typeof o.table === 'object' ? o.table?.status : null) || null,
     table_status: o.table_status || o.table_current_status || (typeof o.table === 'object' ? o.table?.status : null) || null,
     table_current_status: o.table_current_status || o.table_status || (typeof o.table === 'object' ? o.table?.status : null) || null,
+    is_table_cleaned: o.is_table_cleaned,
+    isTableCleaned: o.is_table_cleaned,
     order_type: o.order_type,
     placedById: o.placed_by || null,
     placedByName: o.placed_by_name || '',

@@ -728,11 +728,11 @@ export const tableService = {
     return tableService.updateTableStatus(id, 'Available');
   },
 
-  cleanTable: async (id) => {
+  cleanTable: async (id, orderId = null) => {
     const { isStaffScreen, cleanTable, explain } = await import('./adminApi');
     if (isStaffScreen()) {
       try {
-        const res = await cleanTable(id);
+        const res = await cleanTable(id, orderId);
         try {
           window.dispatchEvent(new CustomEvent('foodie_tables_updated'));
           window.dispatchEvent(new CustomEvent('foodie_orders_updated'));

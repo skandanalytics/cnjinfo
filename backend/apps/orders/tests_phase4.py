@@ -390,3 +390,63 @@ class Phase4OrdersAndBillsTests(TestCase):
         self.assertIn("combined_items", first)
         self.assertIn("applied_coupons", first)
         self.assertIn("continuations", first)
+
+    def test_admin_can_apply_first_time_coupon_without_phone(self):
+        from apps.coupons.models import Coupon
+        from django.utils import timezone
+        from datetime import timedelta
+
+        now = timezone.now()
+        Coupon.objects.create(
+            branch=self.branch,
+            code="WELCOME100",
+            discount_type=Coupon.Type.FLAT,
+            discount_value=Decimal("50.00"),
+            min_order_value=Decimal("100.00"),
+            is_first_time_auto=True,
+            auto_apply=True,
+            is_active=True,
+            valid_from=now - timedelta(days=1),
+            valid_to=now + timedelta(days=30),
+        )
+        from apps.orders.models import OrderItem
+        order = self._make_order(
+            status=Order.Status.PENDING,
+            items_subtotal=Decimal("200.00"),
+            taxable_amount=Decimal("200.00"),
+            total_amount=Decimal("210.00"),
+        )
+        OrderItem.objects.create(
+            order=order,
+            food=self.food,
+            food_name=self.food.name,
+            unit_price=Decimal("100.00"),
+            quantity=2,
+            line_total=Decimal("200.00"),
+        )
+        self._auth(self.admin_token)
+        res = self.client.patch(f"/api/orders/{order.id}/", {"coupon_code": "WELCOME100"}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(Decimal(str(res.data["coupon_discount_total"])), Decimal("50.00"))
+        self.assertEqual(res.data["coupon_code"], "WELCOME100")
+
+    def test_per_order_clean_isolation_with_sibling_pending_order(self):
+        from apps.orders.lifecycle import serialize_order
+        order_a = self._make_order(status=Order.Status.COMPLETED, payment_status=Order.PaymentStatus.PAID)
+        order_b = self._make_order(status=Order.Status.PENDING, payment_status=Order.PaymentStatus.UNPAID)
+        self.table.status = DiningTable.Status.OCCUPIED
+        self.table.save(update_fields=["status"])
+
+        self.assertFalse(serialize_order(order_a)["is_table_cleaned"])
+
+        self._auth(self.admin_token)
+        res = self.client.post(f"/api/tables/{self.table.id}/clean/", {"order_id": order_a.id}, format="json")
+        self.assertEqual(res.status_code, 200)
+
+        order_a.refresh_from_db()
+        order_b.refresh_from_db()
+        self.table.refresh_from_db()
+        self.assertTrue(serialize_order(order_a)["is_table_cleaned"])
+        self.assertFalse(serialize_order(order_b)["is_table_cleaned"])
+        # Table stays OCCUPIED while Order B is still Pending & Unpaid
+        self.assertEqual(self.table.status, DiningTable.Status.OCCUPIED)

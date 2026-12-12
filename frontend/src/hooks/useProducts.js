@@ -64,6 +64,6 @@ export const useProducts = () => {
     };
   }, []);
 
-  return { products, loading, error, refetch: () => fetchProducts(true) };
+  return { products, loading, error, refetch: (showLoading = false) => fetchProducts(Boolean(showLoading)) };
 };
 export default useProducts;

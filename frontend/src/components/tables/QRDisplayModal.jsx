@@ -286,7 +286,6 @@ export const QRDisplayModal = ({
           )}
 
           <div className="d-flex align-items-center justify-content-center gap-2 mb-3">
-            <span className="fw-bold text-dark fs-5">Table {table.number || table.id}</span>
             <span className={`badge rounded-pill ${isActive ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle'} px-3 py-1 fw-bold`} style={{ fontSize: '11px' }}>
               {qrRecord ? (isActive ? 'Active & Scannable' : 'Disabled') : 'Status unavailable'}
             </span>

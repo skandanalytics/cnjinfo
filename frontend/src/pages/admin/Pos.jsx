@@ -173,7 +173,7 @@ export const Pos = () => {
           timestamp: Date.now(),
         };
         sessionStorage.setItem(key, JSON.stringify(payload));
-        setHasSavedCart(true);
+        setHasSavedCart(cartItems.length > 0);
       } else {
         sessionStorage.removeItem(key);
         setHasSavedCart(false);
@@ -687,9 +687,10 @@ export const Pos = () => {
 
       setCoupons(Array.isArray(couponList) ? couponList : []);
 
-      // Auto-select table from URL query param if present (strict table.id === table.id)
-      const rawQueryTable = searchParams.get('table');
-    const queryTableId = (rawQueryTable && !['Takeaway', 'Self Service', 'null', 'undefined'].includes(rawQueryTable)) ? rawQueryTable : null;
+      // Auto-select table from URL query param on initial load only (not on silent background sync)
+      const currentParams = new URLSearchParams(window.location.search);
+      const rawQueryTable = !isSilent ? currentParams.get('table') : null;
+      const queryTableId = (rawQueryTable && !['Takeaway', 'Self Service', 'null', 'undefined'].includes(rawQueryTable)) ? rawQueryTable : null;
       if (queryTableId) {
         const found = filteredTables.find(t => String(t.id) === String(queryTableId));
         if (found) {
@@ -996,6 +997,16 @@ export const Pos = () => {
       window.alert(table.status === 'Reserved' ? 'Table is reserved.' : 'Table is occupied.');
       return;
     }
+    const isSwitchingTable = Boolean(
+      parentOrder ||
+      (selectedTable && String(selectedTable.id) !== String(table.id)) ||
+      (previouslySelectedTableRef.current && String(previouslySelectedTableRef.current.id) !== String(table.id))
+    );
+    if (isSwitchingTable) {
+      setCustomerPhone('');
+      setCustomerName('');
+      setParentOrder(null);
+    }
     setSelectedTable(table);
     previouslySelectedTableRef.current = table;
     setOrderType('DINE_IN');
@@ -1008,6 +1019,7 @@ export const Pos = () => {
         ...parsedPosCart,
         tableId: table.id,
         tableNumber: table.number || table.table_number || '',
+        ...(isSwitchingTable ? { customerPhone: '', customerName: '' } : {}),
       }));
     } catch (e) { }
     setSearchParams(prev => {
@@ -3244,6 +3256,14 @@ export const Pos = () => {
                   <label className="form-label mb-1 fw-bold text-dark" style={{ fontSize: '11.5px', color: '#1E293B' }}>
                     Customer (Optional)
                   </label>
+                  {(() => {
+                    const parentNameVal = String(parentOrder?.customer_name || parentOrder?.customerName || '').trim();
+                    const isNameLockedByParent = Boolean(
+                      parentOrder &&
+                      parentNameVal &&
+                      !['guest', 'walk-in', 'walkin', '-'].includes(parentNameVal.toLowerCase())
+                    );
+                    return (
                   <div className="position-relative">
                     <FiUser className="position-absolute text-muted" style={{ left: '11px', top: '12px', fontSize: '14px' }} />
                     <input
@@ -3255,15 +3275,17 @@ export const Pos = () => {
                         paddingLeft: '32px',
                         fontSize: '12.5px',
                         borderColor: '#E2E8F0',
-                        backgroundColor: parentOrder ? '#F1F5F9' : '#FFFFFF',
-                        cursor: parentOrder ? 'not-allowed' : 'text'
+                        backgroundColor: isNameLockedByParent ? '#F1F5F9' : '#FFFFFF',
+                        cursor: isNameLockedByParent ? 'not-allowed' : 'text'
                       }}
                       placeholder="Customer Name"
                       value={customerName}
-                      disabled={Boolean(parentOrder)}
+                      disabled={isNameLockedByParent}
                       onChange={(e) => setCustomerName(e.target.value)}
                     />
                   </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Customer Mobile (required for order record if new order) */}

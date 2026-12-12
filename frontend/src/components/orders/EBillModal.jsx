@@ -369,8 +369,8 @@ export const EBillModal = ({ isOpen, order, onClose, onProceedToBill }) => {
             <tr>
               <th>Item</th>
               <th className="text-center">Qty</th>
-              <th className="text-end">Unit price</th>
-              <th className="text-end">Amount</th>
+              <th className="text-end text-nowrap" style={{ whiteSpace: 'nowrap' }}>Unit price</th>
+              <th className="text-end text-nowrap" style={{ whiteSpace: 'nowrap' }}>Amount</th>
             </tr>
           </thead>
           <tbody>
@@ -392,8 +392,8 @@ export const EBillModal = ({ isOpen, order, onClose, onProceedToBill }) => {
                   )}
                 </td>
                 <td className="text-center">{item.quantity || 1}</td>
-                <td className="text-end">{money(item.price != null ? item.price : item.unit_price || 0)}</td>
-                <td className="text-end">{money(((item.price != null ? item.price : item.unit_price) || 0) * (item.quantity || 1))}</td>
+                <td className="text-end text-nowrap" style={{ whiteSpace: 'nowrap' }}>{money(item.price != null ? item.price : item.unit_price || 0)}</td>
+                <td className="text-end text-nowrap" style={{ whiteSpace: 'nowrap' }}>{money(((item.price != null ? item.price : item.unit_price) || 0) * (item.quantity || 1))}</td>
               </tr>
             ))}
           </tbody>

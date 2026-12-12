@@ -201,9 +201,16 @@ export const filterAndSortProducts = (products, options = {}) => {
 
   const isOutOfStock = (p) => isDishOutOfStock(p);
 
-  // Keep toggled-OFF dishes (is_sold_out) visible on Customer Menu so FoodCard renders them greyed out & unavailable;
+  // Keep toggled-OFF / category-scheduled-later dishes visible on Customer Menu so FoodCard renders them greyed out & unavailable;
   // only hide truly out-of-stock (0 stock) items if not toggled via Menu Availability.
-  return result.filter((p) => (p.is_sold_out === true || p.isSoldOut === true) || !isOutOfStock(p));
+  return result.filter(
+    (p) =>
+      p.is_sold_out === true ||
+      p.isSoldOut === true ||
+      p.category_is_available_now === false ||
+      p.menu_available === false ||
+      !isOutOfStock(p)
+  );
 };
 
 export default filterAndSortProducts;
